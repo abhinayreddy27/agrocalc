@@ -1,0 +1,16 @@
+# Node & IDE
+node_modules/
+.vscode/
+.idea/
+
+# OS temporary files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Temporary scratch & test logs
+*.log
+check_audit.js
+verify_dispatcher.js
+audit_renderers.js
+make_screenshots.js

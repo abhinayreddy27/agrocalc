@@ -1,0 +1,98 @@
+{
+  "name": "AgroCalc - Kisan & Universal Calculator",
+  "short_name": "AgroCalc",
+  "description": "Offline & Online Kisan, Agriculture, Loans, Gold, Land Survey, Current Bill & Financial Super Calculator",
+  "id": "/",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui", "tabbed"],
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#15803d",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": ["finance", "productivity", "utilities", "business"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/screenshot-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "AgroCalc Kisan & Financial Calculator Desktop View"
+    },
+    {
+      "src": "screenshots/screenshot-narrow.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "AgroCalc Kisan Mobile App"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Village Monthly Vaddi",
+      "short_name": "Vaddi",
+      "description": "Monthly interest calculation with calendar dates",
+      "url": "./index.html?tool=vaddi",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Tractor & JCB Rent",
+      "short_name": "Tractor",
+      "description": "Machinery rental time and diesel calculation",
+      "url": "./index.html?tool=tractor",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Grain Kata & Hamali",
+      "short_name": "Kata",
+      "description": "Weighbridge tare and moisture deductions",
+      "url": "./index.html?tool=kata",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Farmers News & Schemes",
+      "short_name": "News",
+      "description": "Telangana schemes, rain alerts & mandi prices",
+      "url": "./index.html?tool=news",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "launch_handler": {
+    "client_mode": "auto"
+  },
+  "edge_side_panel": {
+    "preferred_width": 400
+  },
+  "prefer_related_applications": false
+}

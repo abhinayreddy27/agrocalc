@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#15803d">
+  <meta name="description" content="AgroCalc - Kisan & Universal Offline & Online Multi-Calculator for Telangana, All-India, and Global International calculations.">
+  <title>AgroCalc - Kisan & Universal Super Calculator</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+</head>
+<body class="light-theme">
+  <div class="app-container">
+    
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-main-bar">
+        <div class="brand" id="brand-home-btn" title="Back to Home Dashboard">
+          <img src="icons/logo.png" class="brand-logo-img" alt="AgroCalc Logo">
+          <div>
+            <h1 class="brand-title">AgroCalc</h1>
+            <span class="brand-subtitle" id="txt-app-sub">Kisan & Universal Super Calculator</span>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <!-- Language Toggle (English <-> Telugu) -->
+          <button class="lang-switch-btn" id="lang-toggle-btn" title="Switch Language">
+            <span class="lang-globe">🌐</span>
+            <span id="lang-btn-text">తెలుగు</span>
+          </button>
+          
+          <!-- History Button -->
+          <button class="icon-btn" id="history-toggle-btn" title="Calculation History">
+            <span>📜</span>
+            <span class="badge" id="history-count">0</span>
+          </button>
+
+          <!-- Theme Palette Selector Button -->
+          <button class="icon-btn theme-palette-btn" id="palette-toggle-btn" title="Choose Theme & Color Palette">
+            <span class="palette-icon">🎨</span>
+          </button>
+
+          <!-- Theme Toggle -->
+          <button class="icon-btn" id="theme-toggle" title="Toggle Dark/Light Mode">
+            <span class="theme-icon">🌙</span>
+          </button>
+
+          <!-- Push Notifications Bell Button -->
+          <button class="icon-btn" id="notif-bell-btn" title="Push Notifications / నోటిఫికేషన్లు">
+            <span class="notif-icon">🔔</span>
+          </button>
+
+          <!-- Sound / Haptics Toggle -->
+          <button class="icon-btn" id="sound-toggle" title="Toggle Sound & Haptic Clicks">
+            <span class="sound-icon" id="sound-icon">🔊</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="tool-search" placeholder="Search: vaddi, gold, currency, chit, margin, speed, storage, temp, volume, fertilizer, borewell..." autocomplete="off">
+        <kbd class="search-kbd" title="Press / to search">/</kbd>
+        <button id="clear-search" class="clear-btn" style="display:none;">✕</button>
+      </div>
+
+      <!-- Regional Tabs (All, Telangana, India, International) -->
+      <nav class="region-tabs" id="region-nav">
+        <button class="region-pill active" data-region="all">
+          <span class="r-icon">🌟</span>
+          <span class="r-label" data-i18n="tab_all">All Tools</span>
+        </button>
+        <button class="region-pill" data-region="telangana">
+          <span class="r-icon">🌾</span>
+          <span class="r-label" data-i18n="tab_tg">Telangana</span>
+        </button>
+        <button class="region-pill" data-region="india">
+          <span class="r-icon">🇮🇳</span>
+          <span class="r-label" data-i18n="tab_india">India</span>
+        </button>
+        <button class="region-pill" data-region="intl">
+          <span class="r-icon">🌐</span>
+          <span class="r-label" data-i18n="tab_intl">International</span>
+        </button>
+        <button class="region-pill" data-region="news" id="pill-news">
+          <span class="r-icon">📰</span>
+          <span class="r-label" data-i18n="tab_news">Farmers News & Schemes</span>
+        </button>
+      </nav>
+
+      <!-- Theme Palette Dropdown Popover -->
+      <div class="theme-palette-popover" id="theme-palette-popover" style="display: none;">
+        <div class="theme-popover-header">
+          <div class="theme-popover-title-row">
+            <span class="palette-title-icon">🎨</span>
+            <span class="theme-popover-title">App Theme & Appearance</span>
+          </div>
+          <button class="theme-popover-close" id="theme-popover-close" title="Close Theme Picker">✕</button>
+        </div>
+        
+        <!-- Light / Dark Mode Switcher Row -->
+        <div class="theme-mode-row">
+          <button class="theme-mode-btn" id="btn-mode-light" data-mode="light">
+            <span>☀️</span> Light Mode
+          </button>
+          <button class="theme-mode-btn" id="btn-mode-dark" data-mode="dark">
+            <span>🌙</span> Dark Mode
+          </button>
+        </div>
+
+        <div class="theme-swatches-label">Select Color Theme</div>
+        <div class="theme-swatches-grid" id="theme-swatches-grid">
+          <!-- Populated by JavaScript -->
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+
+      <!-- ======================================================== -->
+      <!-- VIEW 1: HOME DASHBOARD (ORGANIZED BY 3 REGIONS) -->
+      <!-- ======================================================== -->
+      <div id="view-dashboard" class="view-active">
+
+        <!-- Welcome Banner -->
+        <div class="welcome-banner">
+          <div class="hero-chip">✨ 70 Super Calculators • Live Bullion & Forex</div>
+          <div class="welcome-text">
+            <h2 id="txt-banner-title">Select Any Calculator</h2>
+            <p id="txt-banner-sub">Organized for Telangana local needs, All-India standards, and International tools.</p>
+          </div>
+        </div>
+
+        <!-- Live Online Market Rates Bar -->
+        <div class="live-rates-bar" id="live-rates-bar">
+          <div class="live-status-indicator">
+            <span class="live-dot" id="live-dot">🟢</span>
+            <span class="live-status-text" id="live-status-text">Live Rates Active</span>
+          </div>
+          <div class="live-rates-items">
+            <div class="live-rate-item" title="Click to open currency converter" data-open="tool-currency">
+              <span class="rate-label">USD:</span>
+              <span class="rate-value" id="ticker-usd">₹84.65</span>
+            </div>
+            <div class="live-rate-item" title="Click to open currency converter" data-open="tool-currency">
+              <span class="rate-label">SGD:</span>
+              <span class="rate-value" id="ticker-sgd">₹73.20</span>
+            </div>
+            <div class="live-rate-item" title="Click to open Hyderabad gold calculator (Groww Benchmark)" data-open="tool-gold">
+              <span class="rate-label">Gold 24K:</span>
+              <span class="rate-value" id="ticker-gold">₹1,37,620</span>
+              <span class="rate-sub">/10g</span>
+            </div>
+            <div class="live-rate-item" title="Click to open Hyderabad gold calculator (Groww Benchmark)" data-open="tool-gold">
+              <span class="rate-label">Gold 22K:</span>
+              <span class="rate-value" id="ticker-gold-22k">₹1,26,150</span>
+              <span class="rate-sub">/10g</span>
+            </div>
+            <div class="live-rate-item" title="Click to open Hyderabad gold & silver calculator" data-open="tool-gold">
+              <span class="rate-label">Silver:</span>
+              <span class="rate-value" id="ticker-silver">₹1,10,000</span>
+              <span class="rate-sub">/kg</span>
+            </div>
+          </div>
+          <button class="btn-refresh-rates" id="btn-refresh-rates" title="Refresh Live Online Rates">
+            <span class="refresh-icon">🔄</span> <span id="txt-refresh-label">Refresh</span>
+          </button>
+        </div>
+
+        <!-- Quick Access Popular Chips -->
+        <div class="quick-chips-row">
+          <span class="quick-title" id="txt-popular-label">Popular:</span>
+          <button class="quick-chip" id="chip-open-news" data-open-view="news" style="background:rgba(5, 150, 105, 0.12); border:1.5px solid #059669; color:#059669; font-weight:750;">📰 Farmers News & Schemes</button>
+          <button class="quick-chip" data-open="tool-calc">🧮 Calculator</button>
+          <button class="quick-chip" data-open="tool-currency">💱 Currency</button>
+          <button class="quick-chip" data-open="tool-fuel-economy">⛽ Mileage</button>
+          <button class="quick-chip" data-open="tool-car-loan">🚗 Car Loan</button>
+          <button class="quick-chip" data-open="tool-gold-loan">🪙 Gold Loan</button>
+          <button class="quick-chip" data-open="tool-land-partition">👨‍👩‍👦 Joint Land</button>
+          <button class="quick-chip" data-open="tool-vaddi">💰 Monthly Vaddi</button>
+          <button class="quick-chip" data-open="tool-meter-vaddi">⚡ Meter Vaddi</button>
+          <button class="quick-chip" data-open="tool-fertilizer">🌱 Fertilizer</button>
+          <button class="quick-chip" data-open="tool-spray">🚜 Spray Pump</button>
+          <button class="quick-chip" data-open="tool-paddy">🌾 Paddy Yield</button>
+          <button class="quick-chip" data-open="tool-kata">⚖️ Grain Kata</button>
+          <button class="quick-chip" data-open="tool-mirchi">🌶️ Mirchi & Cotton</button>
+          <button class="quick-chip" data-open="tool-dharani">🗺️ Dharani Land</button>
+          <button class="quick-chip" data-open="tool-gold">✨ Gold Jewellery</button>
+          <button class="quick-chip" data-open="tool-gst">🧾 GST & Tax</button>
+          <button class="quick-chip" data-open="tool-chit">💰 Chit Funds</button>
+          <button class="quick-chip" data-open="tool-margin">📈 Margin & Markup</button>
+          <button class="quick-chip" data-open="tool-speed">🚀 Speed & Pace</button>
+          <button class="quick-chip" data-open="tool-storage">🔄 Digital Data</button>
+          <button class="quick-chip" data-open="tool-temp">🌡️ Temperature</button>
+          <button class="quick-chip" data-open="tool-volume">💧 Liquid Volume</button>
+          <button class="quick-chip" data-open="tool-weight">⚖️ Weight & Mass</button>
+        </div>
+
+        <!-- Pinned Favorites Shelf (Visible when user stars any tools) -->
+        <div id="favorites-section" class="dashboard-category" style="display:none;" data-region-group="all">
+          <div class="cat-header">
+            <div class="cat-icon-badge" style="background:#fef08a; color:#854d0e;">⭐</div>
+            <div>
+              <h3 class="cat-title" id="txt-fav-title">Pinned Favorites</h3>
+              <p class="cat-desc" id="txt-fav-desc">Your personal quick-access starred tools</p>
+            </div>
+          </div>
+          <div class="tools-grid" id="favorites-grid"></div>
+        </div>
+
+        <!-- ==================================================== -->
+        <!-- SECTION 1: TELANGANA CALCULATIONS -->
+        <!-- ==================================================== -->
+        <div class="dashboard-category" data-region-group="telangana">
+          <div class="cat-header">
+            <div class="cat-icon-badge rural-badge">🌾</div>
+            <div>
+              <h3 class="cat-title" data-i18n="tg_sec_title">Telangana Local Calculations</h3>
+              <p class="cat-desc" data-i18n="tg_sec_desc">Gajalu, Gunthas, Dharani, Paddy, Cotton, Mirchi, Meter Vaddi & Farm Tools</p>
+            </div>
+          </div>
+
+          <div class="tools-grid">
+            <!-- 1. Village Monthly Interest (Vaddi) -->
+            <div class="tool-card" data-open="tool-vaddi">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#d97706;">💰</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="vaddi_name">Village Monthly Interest (Vaddi)</h4>
+                <p data-i18n="vaddi_desc">Calculate ₹1, ₹1.5, ₹2, ₹3 per ₹100 per month with exact calendar dates or months/days.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 2. Daily Loan / Meter Vaddi -->
+            <div class="tool-card" data-open="tool-meter-vaddi">
+              <div class="tool-card-icon" style="background:#fee2e2; color:#dc2626;">⚡</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="meter_vaddi_name">Daily Loan / Meter Vaddi</h4>
+                <p data-i18n="meter_vaddi_desc">Market daily micro-loan interest (e.g. ₹1,000 repaid ₹100 daily for 12 days) & true APR.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 3. Fertilizer NPK Dosage -->
+            <div class="tool-card" data-open="tool-fertilizer">
+              <div class="tool-card-icon" style="background:#dcfce7; color:#15803d;">🌱</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="fertilizer_name">Crop Fertilizer NPK Dosage</h4>
+                <p data-i18n="fertilizer_desc">Bags of Urea, DAP, Potash per acre and guntha for Paddy, Cotton, Mirchi, Maize.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 3b. Pesticide & Spray Pump Dosage -->
+            <div class="tool-card" data-open="tool-spray">
+              <div class="tool-card-icon" style="background:#e0f2fe; color:#0369a1;">🚜</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="spray_name">Pesticide & Spray Pump Dosage</h4>
+                <p data-i18n="spray_desc">Backpack 16L/20L spray tank count, chemical dosage (ml/gm per pump), and total water needed.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 4. Telangana Paddy & Rice Mills -->
+            <div class="tool-card" data-open="tool-paddy">
+              <div class="tool-card-icon" style="background:#fef9c3; color:#a16207;">🌾</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="paddy_name">Telangana Paddy & Rice Mill Yield</h4>
+                <p data-i18n="paddy_desc">40kg standard / 75kg bags, gunny tare, moisture %, MSP revenue, hamali & raw/boiled rice output.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 4b. Grain Kata, Moisture Cut & Hamali Deductions -->
+            <div class="tool-card" data-open="tool-kata">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#d97706;">⚖️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="kata_name">Grain Kata, Moisture Cut & Hamali</h4>
+                <p data-i18n="kata_desc">Net bag weight, tare deduction, moisture cut %, hamali charges, weighbridge fee & net farmer payout.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 5. Chilli (Mirchi) Market Kaata Deduction -->
+            <div class="tool-card" data-open="tool-mirchi">
+              <div class="tool-card-icon" style="background:#fee2e2; color:#dc2626;">🌶️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="mirchi_name">Chilli (Mirchi) Market Kaata Deduction</h4>
+                <p data-i18n="mirchi_desc">Warangal & Khammam Teja mirchi standards: 40kg bag tare, moisture deduction %, hamali & net cash.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Cotton (Kapas) Market Yard & Ginning Kaata -->
+            <div class="tool-card" data-open="tool-cotton">
+              <div class="tool-card-icon" style="background:#f1f5f9; color:#475569;">☁️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="cotton_name">Cotton (Kapas) Market Yard Kaata</h4>
+                <p data-i18n="cotton_desc">Gross quintals, moisture deduction (8-12%), tare, hamali charges, and net farmer settlement.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 6. Telangana Dharani Land Unit Converter -->
+            <div class="tool-card" data-open="tool-dharani">
+              <div class="tool-card-icon" style="background:#e0e7ff; color:#4338ca;">🗺️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="dharani_name">Dharani Land Unit Converter</h4>
+                <p data-i18n="dharani_desc">Instant conversion: Gunthas, Gajalu (Sq. Yd), Acres, Cents, Ankanam, and Bigha.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 7. Borewell Drilling, Casing & Pump Sizing -->
+            <div class="tool-card" data-open="tool-borewell">
+              <div class="tool-card-icon" style="background:#e0f2fe; color:#0369a1;">🕳️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="borewell_name">Borewell Drilling & Pump Cost</h4>
+                <p data-i18n="borewell_desc">Per-foot drilling cost, PVC casing pipes, welding, and submersible motor HP sizing.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 7B. TSMIP Drip & Sprinkler Irrigation Subsidy -->
+            <div class="tool-card" data-open="tool-drip">
+              <div class="tool-card-icon" style="background:#e0f2fe; color:#0284c7;">💧</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="drip_name">TSMIP Drip & Sprinkler Subsidy</h4>
+                <p data-i18n="drip_desc">Telangana drip subsidy (100% SC/ST, 90% BC/small farmer, 80% others), pipe spacing & farmer share.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 8. Sheep & Cattle Livestock Weight & Meat Yield -->
+            <div class="tool-card" data-open="tool-livestock">
+              <div class="tool-card-icon" style="background:#f1f5f9; color:#334155;">🐑</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="livestock_name">Livestock Live Weight & Meat Yield</h4>
+                <p data-i18n="livestock_desc">Sheep/goat/cattle live weight to dressing meat percentage & trading market valuation.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 9. Tractor, JCB & Harvester Rent -->
+            <div class="tool-card" data-open="tool-tractor">
+              <div class="tool-card-icon" style="background:#dcfce7; color:#15803d;">🚜</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="tractor_name">Tractor, JCB & Harvester Rent</h4>
+                <p data-i18n="tractor_desc">Hourly with minutes or per-acre rate with Gunthas and driver batta.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 10. Plot Area & Dharani Registration -->
+            <div class="tool-card" data-open="tool-plot">
+              <div class="tool-card-icon" style="background:#dcfce7; color:#166534;">📐</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="plot_name">Plot Area & Registration Breakdown</h4>
+                <p data-i18n="plot_desc">Gajalu (Sq. Yd), Gunthas (121 sq. yd), Acres with 7.5% Stamp Duty, mutation, and brokerage.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 11. Layout Plotting & Road Deduction -->
+            <div class="tool-card" data-open="tool-layout">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#b45309;">🛣️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="layout_name">Layout Plotting & Road Deduction</h4>
+                <p data-i18n="layout_desc">Net usable residential plotting area after DTCP/HMDA 30%-40% road & park space deductions.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 11B. Gram Panchayat & Municipal Property House Tax -->
+            <div class="tool-card" data-open="tool-house-tax">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#b45309;">🏡</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="house_tax_name">Gram Panchayat & House Property Tax</h4>
+                <p data-i18n="house_tax_desc">Plinth area, annual rental/capital value, 8% library cess, lighting & 5% early-bird rebate.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 12. Irregular 4-Sided Land Survey -->
+            <div class="tool-card" data-open="tool-survey">
+              <div class="tool-card-icon" style="background:#ffedd5; color:#c2410c;">🧭</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="survey_name">Irregular 4-Sided Land Survey</h4>
+                <p data-i18n="survey_desc">Calculate area for non-square plots with 4 boundary sides and diagonal into Gajalu & Gunthas.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 13. Milk Dairy Monthly Bill -->
+            <div class="tool-card" data-open="tool-dairy">
+              <div class="tool-card-icon" style="background:#e0f2fe; color:#0284c7;">🥛</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="dairy_name">Monthly Milk Dairy Bill</h4>
+                <p data-i18n="dairy_desc">Morning/evening liters, rate per liter, absent days, and monthly total.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 13B. Dairy Cattle & Buffalo Daily Feed Ration & Profit -->
+            <div class="tool-card" data-open="tool-cattle-feed">
+              <div class="tool-card-icon" style="background:#f0fdf4; color:#166534;">🐄</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="cattle_feed_name">Cattle & Buffalo Daily Feed & Profit</h4>
+                <p data-i18n="cattle_feed_desc">Murrah buffalo / Jersey cow feed ration: green fodder, dry straw, concentrate & net daily milk profit.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 14. Land Leveling & Soil / Murrum Filling -->
+            <div class="tool-card" data-open="tool-leveling">
+              <div class="tool-card-icon" style="background:#dcfce7; color:#15803d;">🏗️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="leveling_name">Land Leveling & Soil/Murrum Filling</h4>
+                <p data-i18n="leveling_desc">Plot filling depth in feet to cubic feet, brass, and tractor/tipper loads.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Joint Land Partition & Family Shares -->
+            <div class="tool-card" data-open="tool-land-partition">
+              <div class="tool-card-icon" style="background:#e0e7ff; color:#3730a3;">👨‍👩‍👦</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="land_partition_name">Joint Land Partition & Family Shares</h4>
+                <p data-i18n="land_partition_desc">Divide family land among heirs/brothers with road frontage division & front vs back plot cash compensation.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Kisan Credit Card (KCC) Crop Loan -->
+            <div class="tool-card" data-open="tool-agri-loan">
+              <div class="tool-card-icon" style="background:#dcfce7; color:#15803d;">🌾</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="agri_loan_name">KCC Farmer Crop Loan (4% Interest)</h4>
+                <p data-i18n="agri_loan_desc">Scale of finance per acre for Paddy, Cotton, Mirchi with 3% prompt repayment subvention.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================================================== -->
+        <!-- SECTION 2: ALL-INDIA CALCULATIONS -->
+        <!-- ==================================================== -->
+        <div class="dashboard-category" data-region-group="india">
+          <div class="cat-header">
+            <div class="cat-icon-badge finance-badge">🇮🇳</div>
+            <div>
+              <h3 class="cat-title" data-i18n="india_sec_title">All-India National Calculations</h3>
+              <p class="cat-desc" data-i18n="india_sec_desc">Gold 22K/24K, Chit funds, Post Office RD/SSY, GST, Loan EMI, Indian Salary & Construction</p>
+            </div>
+          </div>
+
+          <div class="tools-grid">
+            <!-- 15. Gold & Silver Jewellery Billing -->
+            <div class="tool-card" data-open="tool-gold">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#b45309;">✨</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="gold_name">Gold & Silver Jewellery Purchase Bill</h4>
+                <p data-i18n="gold_desc">Hyderabad daily rates (Groww 22K/24K), wastage (VA%), making charges, 3% GST, and old gold exchange.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Old Gold Exchange & Melting Loss -->
+            <div class="tool-card" data-open="tool-gold-exchange">
+              <div class="tool-card-icon" style="background:#ffedd5; color:#c2410c;">🔄</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="gold_exchange_name">Old Gold Exchange & Melting Loss</h4>
+                <p data-i18n="gold_exchange_desc">Gross weight, stone/wax deduction, melting purity loss %, and exchange valuation.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 16. Gold Chit Monthly Savings Scheme -->
+            <div class="tool-card" data-open="tool-gold-chit">
+              <div class="tool-card-icon" style="background:#ffedd5; color:#c2410c;">🪙</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="gold_chit_name">Gold Chit Monthly Savings Scheme</h4>
+                <p data-i18n="gold_chit_desc">11+1 month bonus schemes, total cash deposited, and accumulated gold weight in grams.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Gold Loan / Girvi Calculator -->
+            <div class="tool-card" data-open="tool-gold-loan">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#b45309;">🪙</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="gold_loan_name">Gold Loan / Girvi (75% RBI LTV)</h4>
+                <p data-i18n="gold_loan_desc">Maximum eligible cash, 75% LTV, 18K/22K purity, monthly interest vs bullet repayment.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 17. Chit Fund Auction & Dividend -->
+            <div class="tool-card" data-open="tool-chit">
+              <div class="tool-card-icon" style="background:#ede9fe; color:#6d28d9;">📋</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="chit_name">Chit Fund Auction & Dividend</h4>
+                <p data-i18n="chit_desc">Bid discount, 5% foreman commission, member dividend, and net installment payable.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 18. Post Office 5-Year RD -->
+            <div class="tool-card" data-open="tool-post-office">
+              <div class="tool-card-icon" style="background:#fee2e2; color:#b91c1c;">📮</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="post_office_name">Post Office 5-Year RD</h4>
+                <p data-i18n="post_office_desc">National Savings 5-Year Recurring Deposit (6.7% p.a.) with quarterly compounding.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 18b. Sukanya Samriddhi Yojana (SSY) -->
+            <div class="tool-card" data-open="tool-ssy">
+              <div class="tool-card-icon" style="background:#fce7f3; color:#db2777;">👧</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="ssy_name">Sukanya Samriddhi Yojana (SSY)</h4>
+                <p data-i18n="ssy_desc">Government girl-child savings scheme (8.2% p.a.) 15-year deposit & 21-year tax-free wealth.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 19. GST & Sales Tax Calculator -->
+            <div class="tool-card" data-open="tool-gst">
+              <div class="tool-card-icon" style="background:#dbeafe; color:#1d4ed8;">🧾</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="gst_name">GST & Sales Tax (Add / Remove)</h4>
+                <p data-i18n="gst_desc">5%, 12%, 18%, 28% GST with CGST + SGST breakdown or reverse tax deduction.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 20. Loan EMI & Mortgage -->
+            <div class="tool-card" data-open="tool-loan">
+              <div class="tool-card-icon" style="background:#ccfbf1; color:#0f766e;">🏦</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="loan_name">Home Loan EMI & Prepayment Saver</h4>
+                <p data-i18n="loan_desc">Home loan monthly EMI, total interest, and tenure reduction savings simulator.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Flat Rate vs Reducing APR & Personal Loan -->
+            <div class="tool-card" data-open="tool-flat-loan">
+              <div class="tool-card-icon" style="background:#fee2e2; color:#b91c1c;">📊</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="flat_loan_name">Flat vs Reducing APR & Personal Loan</h4>
+                <p data-i18n="flat_loan_desc">Uncover hidden bank rates: convert quoted flat % into true reducing APR and EMI.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- PM Mudra Small Business Loan (PMMY) -->
+            <div class="tool-card" data-open="tool-mudra">
+              <div class="tool-card-icon" style="background:#ede9fe; color:#6d28d9;">🏢</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="mudra_name">PM Mudra Small Business Loan (PMMY)</h4>
+                <p data-i18n="mudra_desc">Shishu (₹50k), Kishore (₹5L), Tarun (₹10L) with zero collateral and CGTMSE guarantee.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Car & Bike Vehicle Loan -->
+            <div class="tool-card" data-open="tool-car-loan">
+              <div class="tool-card-icon" style="background:#e0f2fe; color:#0369a1;">🚗</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="car_loan_name">Car & Bike Loan On-Road & EMI</h4>
+                <p data-i18n="car_loan_desc">Ex-showroom price, RTO road tax, insurance, accessories, down payment, and monthly EMI.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 21. Bank Fixed Deposit (FD) -->
+            <div class="tool-card" data-open="tool-fd">
+              <div class="tool-card-icon" style="background:#dbeafe; color:#1e40af;">🏛️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="fd_name">Bank Fixed Deposit (FD)</h4>
+                <p data-i18n="fd_desc">Lump-sum deposit with quarterly compounding interest or monthly payout & senior citizen rate.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 21b. Bank Recurring Deposit (RD) -->
+            <div class="tool-card" data-open="tool-bank-rd">
+              <div class="tool-card-icon" style="background:#ede9fe; color:#6d28d9;">🏦</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="bank_rd_name">Bank Recurring Deposit (RD)</h4>
+                <p data-i18n="bank_rd_desc">Monthly systematic bank deposits (6-120 months) with quarterly compounding returns.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 22. Indian Salary CTC to In-Hand -->
+            <div class="tool-card" data-open="tool-salary">
+              <div class="tool-card-icon" style="background:#f1f5f9; color:#334155;">💵</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="salary_name">Indian Salary In-Hand (Take-Home)</h4>
+                <p data-i18n="salary_desc">Monthly take-home cash after PF, Professional Tax (PT), and income tax deductions.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 23. Wholesale Multi-Buy Check ("3 for ₹199") -->
+            <div class="tool-card" data-open="tool-multi-buy">
+              <div class="tool-card-icon" style="background:#fae8ff; color:#a21caf;">🏷️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="multi_buy_name">Multi-Buy Deal Check (3 for ₹199)</h4>
+                <p data-i18n="multi_buy_desc">Check real savings on combo packs vs individual piece price in shopping.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 24. Grocery Market Bill -->
+            <div class="tool-card" data-open="tool-grocery">
+              <div class="tool-card-icon" style="background:#f1f5f9; color:#475569;">🛒</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="grocery_name">Grocery Market Bill</h4>
+                <p data-i18n="grocery_desc">Calculate total market grocery list items by kg/grams/packets.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 25. House Construction Estimator -->
+            <div class="tool-card" data-open="tool-house">
+              <div class="tool-card-icon" style="background:#e0e7ff; color:#4338ca;">🏗️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="house_name">House Construction Estimator</h4>
+                <p data-i18n="house_desc">Estimate total budget, cement bags, steel tons, bricks, and contractor labor.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 26. Concrete Mix Material Estimator -->
+            <div class="tool-card" data-open="tool-concrete">
+              <div class="tool-card-icon" style="background:#f1f5f9; color:#475569;">🧱</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="concrete_name">Concrete Mix Material Estimator</h4>
+                <p data-i18n="concrete_desc">Cement bags, sand tons, and gravel aggregate for 1:1.5:3 (M20) or 1:2:4 (M15) mixes.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 27. Boundary Wall & Wire Fencing -->
+            <div class="tool-card" data-open="tool-fencing">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#b45309;">🚧</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="fencing_name">Boundary Wall & Wire Fencing</h4>
+                <p data-i18n="fencing_desc">Perimeter boundary wall bricks/blocks or barbed wire fencing cost.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 28. Electricity (Power) Bill -->
+            <div class="tool-card" data-open="tool-power">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#ca8a04;">💡</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="power_name">Electricity (Power) Bill</h4>
+                <p data-i18n="power_desc">Calculate domestic telescopic slab bill, commercial shop bill, and 24-hr agri free power value.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Rooftop Solar Net Metering & PM Surya Ghar Subsidy -->
+            <div class="tool-card" data-open="tool-solar">
+              <div class="tool-card-icon" style="background:#fef08a; color:#854d0e;">☀️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="solar_name">Rooftop Solar & PM Surya Ghar Subsidy</h4>
+                <p data-i18n="solar_desc">1kW-10kW plant generation, ₹78,000 central subsidy, net bill offset & payback years.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- Home Appliance Wattage & Units Audit -->
+            <div class="tool-card" data-open="tool-appliances">
+              <div class="tool-card-icon" style="background:#ccfbf1; color:#0d9488;">🔌</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="appliances_name">Home Appliance Wattage & Units Audit</h4>
+                <p data-i18n="appliances_desc">AC, fridge, fans, TV, motor daily hours, monthly kWh units, and itemized bill breakdown.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 29. Municipal Water Bill -->
+            <div class="tool-card" data-open="tool-water-bill">
+              <div class="tool-card-icon" style="background:#e0f2fe; color:#0284c7;">💧</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="water_bill_name">Water Bill (Domestic & Commercial)</h4>
+                <p data-i18n="water_bill_desc">Municipal water supply monthly charges or metered consumption billing.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 30. Water Tank Capacity & Motor Fill Time -->
+            <div class="tool-card" data-open="tool-water">
+              <div class="tool-card-icon" style="background:#ccfbf1; color:#0f766e;">🚰</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="water_tank_name">Water Tank Capacity & Motor Time</h4>
+                <p data-i18n="water_tank_desc">Tank volume in liters/gallons and time taken by motor pump to fill.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 31. Indian Number to Words -->
+            <div class="tool-card" data-open="tool-words">
+              <div class="tool-card-icon" style="background:#fdf2f8; color:#be185d;">🔤</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="words_name">Indian Number to Words (Rupees)</h4>
+                <p data-i18n="words_desc">Convert numbers into written words with Lakhs, Crores, Rupees and Paise.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 32. Tiles Flooring & Skirting -->
+            <div class="tool-card" data-open="tool-tiles">
+              <div class="tool-card-icon" style="background:#fed7aa; color:#c2410c;">🧱</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="tiles_name">Tiles Flooring & Skirting</h4>
+                <p data-i18n="tiles_desc">Room floor dimensions, tile sizes (2x2, 4x2), box packaging, wastage %, adhesive & grout.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 32b. Wall & Ceiling Paint & Putty -->
+            <div class="tool-card" data-open="tool-paint">
+              <div class="tool-card-icon" style="background:#fce7f3; color:#be185d;">🎨</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="paint_name">Wall Paint & Putty Estimator</h4>
+                <p data-i18n="paint_desc">Paintable wall & ceiling area, primer liters, 2-coat paint buckets, and wall putty bags.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================================================== -->
+        <!-- SECTION 3: INTERNATIONAL CALCULATIONS -->
+        <!-- ==================================================== -->
+        <div class="dashboard-category" data-region-group="intl">
+          <div class="cat-header">
+            <div class="cat-icon-badge daily-badge">🌐</div>
+            <div>
+              <h3 class="cat-title" data-i18n="intl_sec_title">International Calculations</h3>
+              <p class="cat-desc" data-i18n="intl_sec_desc">Scientific math, Global converters, SIP wealth, Profit & Margin, BMI, Pace & Travel</p>
+            </div>
+          </div>
+
+          <div class="tools-grid">
+            <!-- 33. Standard & Scientific Calculator -->
+            <div class="tool-card" data-open="tool-calc">
+              <div class="tool-card-icon" style="background:#e0e7ff; color:#4338ca;">🧮</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="calc_name">Standard & Scientific Calculator</h4>
+                <p data-i18n="calc_desc">Trigonometry (Deg/Rad), powers, roots, log, ln, factorials, and constants.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 34. SIP & Compound Wealth Planner -->
+            <div class="tool-card" data-open="tool-sip">
+              <div class="tool-card-icon" style="background:#dcfce7; color:#15803d;">📈</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="sip_name">SIP & Compound Wealth Planner</h4>
+                <p data-i18n="sip_desc">Calculate compounding wealth from monthly systematic investments over time.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 35. Profit, Margin & ROI -->
+            <div class="tool-card" data-open="tool-margin">
+              <div class="tool-card-icon" style="background:#fae8ff; color:#a21caf;">📊</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="margin_name">Profit, Margin & ROI</h4>
+                <p data-i18n="margin_desc">Cost price, selling price, profit margin %, markup %, and Return on Investment (ROI).</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 36. Percentage & Discount -->
+            <div class="tool-card" data-open="tool-percentage">
+              <div class="tool-card-icon" style="background:#fce7f3; color:#be185d;">٪</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="pct_name">Percentage & Discount</h4>
+                <p data-i18n="pct_desc">Calculate X% of Y, shopping discount sale prices, and % increase/decrease.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 37. Universal Unit Converter -->
+            <div class="tool-card" data-open="tool-converter">
+              <div class="tool-card-icon" style="background:#e0e7ff; color:#4338ca;">🔄</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="converter_name">Universal Unit Converter</h4>
+                <p data-i18n="converter_desc">Global conversion: Land, Weight, Length, Volume, Temperature, Pressure, and Speed.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 38. Fuel Trip Cost & Splitter -->
+            <div class="tool-card" data-open="tool-fuel">
+              <div class="tool-card-icon" style="background:#fee2e2; color:#b91c1c;">⛽</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="fuel_name">Fuel Trip Cost & Splitter</h4>
+                <p data-i18n="fuel_desc">Distance, fuel efficiency, fuel price, passengers, and toll charges per person.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 39. Restaurant Bill & Tip Splitter -->
+            <div class="tool-card" data-open="tool-restaurant">
+              <div class="tool-card-icon" style="background:#ffedd5; color:#c2410c;">🍽️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="restaurant_name">Restaurant Bill & Tip Splitter</h4>
+                <p data-i18n="restaurant_desc">Split dining bills, service taxes, and tip percentages among diners.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 40. Speed, Distance, Time & Pace -->
+            <div class="tool-card" data-open="tool-speed">
+              <div class="tool-card-icon" style="background:#f1f5f9; color:#475569;">🚀</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="speed_name">Speed, Distance, Time & Pace</h4>
+                <p data-i18n="speed_desc">Calculate travel time, required speed, distance, and running/walking pace.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 41A. Time Difference & Clock Duration -->
+            <div class="tool-card" data-open="tool-time-diff">
+              <div class="tool-card-icon" style="background:#ede9fe; color:#7c3aed;">⏱️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="time_diff_name">Time Difference & Clock Hours</h4>
+                <p data-i18n="time_diff_desc">Hours, minutes, seconds between two times, overnight shifts, decimal hours, and add/subtract time.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 41B. Date Duration, Age & Calendar -->
+            <div class="tool-card" data-open="tool-date-calc">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#b45309;">📅</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="date_calc_name">Date Duration & Age Calculator</h4>
+                <p data-i18n="date_calc_desc">Exact years, months, days, age, business working days vs weekends, and add/subtract days from a date.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 42. Work Shift & Overtime Pay -->
+            <div class="tool-card" data-open="tool-work">
+              <div class="tool-card-icon" style="background:#dbeafe; color:#1e40af;">💼</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="work_name">Work Shift & Overtime Pay</h4>
+                <p data-i18n="work_desc">Calculate standard hourly wages plus overtime 1.5x / 2.0x multipliers.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 43. Health BMI & Ideal Weight -->
+            <div class="tool-card" data-open="tool-bmi">
+              <div class="tool-card-icon" style="background:#dcfce7; color:#15803d;">⚖️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="bmi_name">Body Mass Index (BMI) & Ideal Weight</h4>
+                <p data-i18n="bmi_desc">Calculate WHO BMI classification, healthy weight target range, and weight difference.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 43b. Daily Calorie Needs & TDEE -->
+            <div class="tool-card" data-open="tool-calorie">
+              <div class="tool-card-icon" style="background:#fef08a; color:#854d0e;">🥗</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="calorie_name">Daily Calorie Needs & TDEE Planner</h4>
+                <p data-i18n="calorie_desc">BMR metabolic rate, daily maintenance calories, and deficit/surplus for weight loss or gain.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 44. Statistics & Data Analysis -->
+            <div class="tool-card" data-open="tool-stats">
+              <div class="tool-card-icon" style="background:#ede9fe; color:#6d28d9;">📊</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="stats_name">Statistics & Data Analysis</h4>
+                <p data-i18n="stats_desc">Average (Mean), Median, Mode, Standard Deviation, Variance, and Quartiles.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 45. 2D Area & 3D Volume Geometry -->
+            <div class="tool-card" data-open="tool-geom">
+              <div class="tool-card-icon" style="background:#e0f2fe; color:#0284c7;">📐</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="geom_name">2D Area & 3D Volume Geometry</h4>
+                <p data-i18n="geom_desc">Circle, Triangle, Rectangle, Cylinder, Sphere, Cube, Cone surface area and volume.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 46. Global Currency Exchange -->
+            <div class="tool-card" data-open="tool-currency">
+              <div class="tool-card-icon" style="background:#fef3c7; color:#b45309;">💱</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="curr_name">Global Currency Converter</h4>
+                <p data-i18n="curr_desc">Live online rates: SGD (₹73.20), USD, EUR, GBP, AED, SAR to INR & two-way forex swap.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 46b. Vehicle Mileage & Fuel Economy -->
+            <div class="tool-card" data-open="tool-fuel-economy">
+              <div class="tool-card-icon" style="background:#ffedd5; color:#ea580c;">⛽</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="fuel_economy_name">Vehicle Mileage & Fuel Economy</h4>
+                <p data-i18n="fuel_economy_desc">Convert KM/L ⇄ US MPG ⇄ UK MPG ⇄ L/100km & calculate exact fuel running cost per KM.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 47. Digital Storage (Data) -->
+            <div class="tool-card" data-open="tool-storage">
+              <div class="tool-card-icon" style="background:#e0e7ff; color:#4338ca;">🔄</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="storage_name">Digital Storage (Data)</h4>
+                <p data-i18n="storage_desc">Bits, Bytes, KB, MB, GB, TB, PB (Decimal vs Binary) and download time estimator.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 48. Temperature Converter -->
+            <div class="tool-card" data-open="tool-temp">
+              <div class="tool-card-icon" style="background:#fee2e2; color:#dc2626;">🌡️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="temp_name">Temperature Converter</h4>
+                <p data-i18n="temp_desc">Instant conversion between Celsius (°C), Fahrenheit (°F), Kelvin (K), and thermometer benchmarks.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 49. Liquid & Volume Converter -->
+            <div class="tool-card" data-open="tool-volume">
+              <div class="tool-card-icon" style="background:#e0f2fe; color:#0369a1;">💧</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="volume_name">Liquid & Volume Converter</h4>
+                <p data-i18n="volume_desc">Liters, Milliliters, Gallons (US/UK), Barrels, Cubic Feet (CFT), Brass, and water tank volume.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+
+            <!-- 50. Weight & Mass Converter -->
+            <div class="tool-card" data-open="tool-weight">
+              <div class="tool-card-icon" style="background:#ede9fe; color:#6d28d9;">⚖️</div>
+              <div class="tool-card-info">
+                <h4 data-i18n="weight_name">Weight & Mass Converter</h4>
+                <p data-i18n="weight_desc">Gram, kg, quintal, tonne, tola, sovereign (pavan), pav, ounce, and pound live conversion table.</p>
+              </div>
+              <span class="arrow-indicator">➔</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 2: DEDICATED TOOL DETAIL VIEW -->
+      <!-- ======================================================== -->
+      <div id="view-tool-detail" class="view-hidden">
+        <div class="tool-view-top-bar">
+          <button class="btn-back" id="btn-back-home">
+            <span class="back-arrow">←</span>
+            <span id="txt-back-home">Back to All Tools</span>
+          </button>
+          <span class="tool-view-tag" id="tool-view-category-badge">Category</span>
+        </div>
+
+        <div class="tool-view-body" id="tool-view-content">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- ======================================================== -->
+      <!-- VIEW 3: FARMERS NEWS & GOVERNMENT SCHEMES HUB -->
+      <!-- ======================================================== -->
+      <div id="view-farmers-news" class="view-hidden">
+        <div class="tool-view-top-bar">
+          <button class="btn-back" id="btn-back-news-home">
+            <span class="back-arrow">←</span>
+            <span id="txt-back-news">Back to All Tools</span>
+          </button>
+          <span class="tool-view-tag" style="background:#059669; color:#fff;">📰 Farmers Hub</span>
+        </div>
+
+        <div class="news-hub-container" id="news-hub-content">
+          <!-- Dynamically populated by renderFarmersNewsHub() in app.js -->
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Bottom Navigation Bar for Mobile -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-nav="home">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label" id="lbl-nav-home">Home</span>
+      </button>
+      <button class="nav-item" data-nav="calc">
+        <span class="nav-icon">🧮</span>
+        <span class="nav-label" id="lbl-nav-calc">Calculator</span>
+      </button>
+      <button class="nav-item" data-nav="vaddi">
+        <span class="nav-icon">💰</span>
+        <span class="nav-label" id="lbl-nav-vaddi">Vaddi</span>
+      </button>
+      <button class="nav-item" data-nav="fertilizer">
+        <span class="nav-icon">🌱</span>
+        <span class="nav-label" id="lbl-nav-fertilizer">Agri</span>
+      </button>
+      <button class="nav-item" data-nav="news">
+        <span class="nav-icon">📰</span>
+        <span class="nav-label" id="lbl-nav-news">News</span>
+      </button>
+      <button class="nav-item" data-nav="gold">
+        <span class="nav-icon">✨</span>
+        <span class="nav-label" id="lbl-nav-gold">Gold</span>
+      </button>
+    </nav>
+
+    <!-- Slide-over Calculation History Drawer -->
+    <aside class="history-drawer" id="history-drawer">
+      <div class="history-header">
+        <div class="drawer-title">
+          <span>📜</span>
+          <h3 id="txt-history-title">Calculation History</h3>
+        </div>
+        <div class="drawer-actions">
+          <button class="icon-btn small" id="clear-history-btn" title="Clear All">🗑️</button>
+          <button class="icon-btn small" id="export-history-btn" title="Export CSV">📥</button>
+          <button class="icon-btn small" id="close-history-btn">✕</button>
+        </div>
+      </div>
+      <div class="history-body" id="history-list">
+        <div class="empty-history" id="txt-empty-history">No calculations recorded yet.</div>
+      </div>
+    </aside>
+
+    <div class="drawer-backdrop" id="drawer-backdrop"></div>
+
+    <!-- Developer News Publisher Modal -->
+    <div class="modal-backdrop" id="modal-dev-publisher" style="display: none;">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div class="modal-title-row">
+            <span class="modal-icon">📢</span>
+            <h3 class="modal-title" id="dev-pub-title">Developer / Admin News Publisher</h3>
+          </div>
+          <button class="modal-close-btn" id="close-dev-publisher">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-hint">Publish breaking agricultural news, Telangana schemes, rain alerts, or mandi crop price updates directly to all AgroCalc users.</p>
+          
+          <div class="form-group">
+            <label class="form-lbl">Article / Alert Title *</label>
+            <input type="text" id="dev-news-title" class="form-control" placeholder="e.g. తెలంగాణలో సన్న వడ్లకు ₹500 బోనస్ విడుదల">
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-lbl">Category *</label>
+              <select id="dev-news-category" class="select-control">
+                <option value="tg-news">🌾 Telangana Farming News</option>
+                <option value="india-news">🇮🇳 All-India Agri News</option>
+                <option value="weather">🌧️ Rain & Weather Alert</option>
+                <option value="mandi">💰 Live Mandi Crop Price</option>
+                <option value="schemes">🏛️ Govt Scheme & Subsidy</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-lbl">Badge / Tag *</label>
+              <input type="text" id="dev-news-tag" class="form-control" value="⚡ BREAKING" placeholder="e.g. 🌧️ RAIN ALERT, 💰 MSP UPDATE">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-lbl">Detailed News / Step-by-Step Instructions *</label>
+            <textarea id="dev-news-content" class="form-control" rows="4" placeholder="Enter complete details, guidelines, farmer instructions, or procurement process..."></textarea>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-lbl">YouTube Video Guide URL (Optional)</label>
+              <input type="url" id="dev-news-video" class="form-control" placeholder="https://www.youtube.com/watch?v=...">
+            </div>
+            <div class="form-group">
+              <label class="form-lbl">Official Portal URL (Optional)</label>
+              <input type="url" id="dev-news-link" class="form-control" placeholder="https://dharani.telangana.gov.in">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:0.5rem; display:flex; align-items:center; gap:0.5rem;">
+            <input type="checkbox" id="dev-news-send-push" checked style="width:18px; height:18px; accent-color:#059669;">
+            <label for="dev-news-send-push" style="font-size:0.88rem; font-weight:600; cursor:pointer;">
+              🔔 Send Instant Push Notification Alert to Users
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-modal-secondary" id="btn-cancel-dev-news">Cancel</button>
+          <button type="button" class="btn-modal-primary" id="btn-submit-dev-news">📢 Publish Article Now</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video Process Guide Modal -->
+    <div class="modal-backdrop" id="modal-video-guide" style="display: none;">
+      <div class="modal-dialog modal-dialog-lg">
+        <div class="modal-header">
+          <div class="modal-title-row">
+            <span class="modal-icon">🎥</span>
+            <h3 class="modal-title" id="video-guide-title">Scheme Application Video Process</h3>
+          </div>
+          <button class="modal-close-btn" id="close-video-guide">✕</button>
+        </div>
+        <div class="modal-body" id="video-guide-body">
+          <!-- Dynamic Video Content / Instructions -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
