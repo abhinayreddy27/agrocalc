@@ -88,7 +88,12 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
 
   if (!apiKey && (!state || state.toLowerCase() === "telangana" || state.toLowerCase() === "all")) {
     try {
-      const r1 = await fetch(TG_MARKETING_URL);
+      const browserHeaders = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-IN,en;q=0.9",
+      };
+      const r1 = await fetch(TG_MARKETING_URL, { headers: browserHeaders });
       if (!r1.ok) throw new Error(`TG Marketing HTTP ${r1.status}`);
       const html1 = await r1.text();
       const vs = (html1.match(/id="__VIEWSTATE"\s+value="([^"]*)"/) || [])[1] || "";
@@ -108,7 +113,13 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
         });
         const r2 = await fetch(TG_MARKETING_URL, {
           method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded", ...(cookie ? { Cookie: cookie } : {}) },
+          headers: {
+            ...browserHeaders,
+            Referer: TG_MARKETING_URL,
+            Origin: "http://183.82.5.184",
+            "Content-Type": "application/x-www-form-urlencoded",
+            ...(cookie ? { Cookie: cookie } : {}),
+          },
           body: form.toString(),
         });
         if (!r2.ok) continue;
