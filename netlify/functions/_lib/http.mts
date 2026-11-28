@@ -18,5 +18,6 @@ export function sanitizeText(input: unknown, maxLen = 500): string {
 
 export function readEnv(name: string): string {
   const netlifyGet = (globalThis as { Netlify?: { env?: { get: (k: string) => string | undefined } } }).Netlify?.env?.get;
-  return (netlifyGet ? netlifyGet(name) : undefined) ?? process.env[name] ?? "";
+  const nodeVal = typeof process !== "undefined" ? process.env?.[name] : undefined;
+  return (netlifyGet ? netlifyGet(name) : undefined) ?? nodeVal ?? "";
 }
