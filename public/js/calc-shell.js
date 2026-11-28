@@ -1299,6 +1299,18 @@
       const m = document.getElementById('onboarding-modal');
       if (m) m.style.display = 'none';
     });
+
+    const syncNetlifyHudOffset = () => {
+      try {
+        const hasHud = Boolean(
+          document.querySelector('script[src*="/.netlify/scripts/hud"]') ||
+          document.querySelector('[data-nf-variant="public"]')
+        );
+        document.body?.classList.toggle('has-netlify-hud', hasHud);
+      } catch {}
+    };
+    syncNetlifyHudOffset();
+    setTimeout(syncNetlifyHudOffset, 600);
   }
 
   global.AgroShell = {

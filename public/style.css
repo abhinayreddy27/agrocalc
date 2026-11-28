@@ -8545,4 +8545,10 @@ textarea:focus-visible {
   #view-tool-detail .result-export-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
+  body.has-netlify-hud .bottom-nav {
+    padding-bottom: calc(46px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.has-netlify-hud .app-shell > .app-container {
+    padding-bottom: 136px !important;
+  }
 }
