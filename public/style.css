@@ -7305,21 +7305,56 @@ body.dark-theme .app-header.slim-header {
   box-shadow: var(--shadow-sm);
 }
 
+@media (max-width: 1024px) {
+  .app-header.slim-header .header-main-bar {
+    flex-wrap: wrap !important;
+  }
+}
+
 @media (max-width: 767px) {
-  .header-main-bar {
+  .app-header.slim-header .header-main-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    flex-wrap: wrap !important;
     gap: 10px !important;
+  }
+  .header-greeting-wrap {
+    width: 100% !important;
+  }
+  .greeting-serif {
+    font-size: 1.12rem !important;
   }
   .greeting-sub {
     font-size: 0.76rem;
+    white-space: normal !important;
   }
   .header-right-controls {
-    width: 100%;
-    min-width: 0;
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
   }
   .slim-header-search {
-    max-width: none;
-    flex: 1;
-    min-width: 0;
+    max-width: none !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .slim-header-search .search-box {
+    min-height: 40px !important;
+    padding: 0 8px 0 10px !important;
+  }
+  .header-actions {
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+  }
+  .lang-switch-btn,
+  .settings-trigger-btn {
+    min-height: 40px !important;
+    height: 40px !important;
+  }
+  .settings-trigger-btn {
+    width: 40px !important;
   }
   .search-kbd {
     display: none;
