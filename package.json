@@ -1,0 +1,20 @@
+{
+  "name": "agrocalc",
+  "version": "2.0.0",
+  "description": "AgroCalc 2.0 - India's All-in-One Calculator & Farmer Platform",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run-all.js",
+    "test:regression": "node tests/regression-71.js",
+    "test:functions": "node tests/functions.test.js",
+    "dev": "netlify dev",
+    "build": "node scripts/verify-build.js"
+  },
+  "dependencies": {
+    "@netlify/database": "^1.0.0",
+    "@netlify/functions": "^3.0.0"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  }
+}

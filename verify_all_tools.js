@@ -53,7 +53,7 @@ global.document = {
 global.navigator = { onLine: true };
 
 // Eval app.js directly in scope
-const appSource = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+const appSource = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
 eval(appSource);
 
 console.log("=== Verifying Upgraded Functions Exist in Scope ===");

@@ -1,6 +1,6 @@
 param(
     [int]$Port = 8080,
-    [string]$Root = $PSScriptRoot
+    [string]$Root = (Join-Path $PSScriptRoot "public")
 )
 
 $mimeTypes = @{

@@ -1,0 +1,1328 @@
+/**
+ * AgroCalc 2.0 - Unified Task-First UI Shell, Category Views, Settings, Onboarding & Two-Panel Calculator Template
+ * Preserves all 76 calculator formulas, DOM IDs, and localStorage formats.
+ */
+(function (global) {
+  'use strict';
+
+  const STORAGE_KEYS = {
+    themeMode: 'agrocalc_theme_mode',
+    fontScale: 'agrocalc_font_scale',
+    quickTiles: 'agrocalc_quick_tiles_v1',
+    recentTools: 'agrocalc_recent_tools',
+    recentSearches: 'agrocalc_recent_searches',
+    onboarded: 'agrocalc_onboarded_v1',
+    role: 'agrocalc_user_role_v1'
+  };
+
+  const ROLE_QUICK_TILES = {
+    farmer: ['tool-vaddi', 'tool-dharani', 'tool-gold', 'tool-paddy', 'tool-fertilizer', 'tool-loan', 'tool-kata', 'tool-gst'],
+    shop: ['tool-gst', 'tool-margin', 'tool-discount', 'tool-vaddi', 'tool-gold', 'tool-calc', 'tool-loan', 'tool-words'],
+    student: ['tool-calc', 'tool-percent', 'tool-stats', 'tool-geometry', 'tool-currency', 'tool-unit', 'tool-speed', 'tool-temp']
+  };
+
+  const CATEGORIES = [
+    { id: 'farm', en: 'Farm & Crops', te: 'వ్యవసాయం & పంటలు', icon: 'leaf', tone: 'farm' },
+    { id: 'land', en: 'Land & Registration', te: 'భూమి & రిజిస్ట్రేషన్', icon: 'map', tone: 'earth' },
+    { id: 'money', en: 'Money & Loans', te: 'డబ్బు & రుణాలు', icon: 'rupee', tone: 'money' },
+    { id: 'gold', en: 'Gold & Silver', te: 'బంగారం & వెండి', icon: 'gem', tone: 'gold' },
+    { id: 'home', en: 'Home & Construction', te: 'ఇల్లు & నిర్మాణం', icon: 'brick', tone: 'orange' },
+    { id: 'conv', en: 'Everyday', te: 'నిత్య లెక్కలు', icon: 'convert', tone: 'conv' },
+    { id: 'health', en: 'Health', te: 'ఆరోగ్యం', icon: 'health', tone: 'health' },
+    { id: 'sci', en: 'Scientific', te: 'సైంటిఫిక్', icon: 'calc', tone: 'conv' }
+  ];
+
+  const TOOL_CATEGORY_MAP = {
+    'tool-vaddi': 'money', 'tool-meter-vaddi': 'money', 'tool-emi': 'money', 'tool-car-loan': 'money',
+    'tool-home-loan': 'money', 'tool-gold-loan': 'money', 'tool-flat-loan': 'money', 'tool-loan': 'money',
+    'tool-mudra': 'money', 'tool-sip': 'money', 'tool-fd': 'money', 'tool-rd': 'money',
+    'tool-bank-rd': 'money', 'tool-po-rd': 'money', 'tool-post-office': 'money', 'tool-ssy': 'money',
+    'tool-ppf': 'money', 'tool-epf': 'money', 'tool-nps': 'money', 'tool-lumpsum': 'money',
+    'tool-stepup-sip': 'money', 'tool-swp': 'money', 'tool-hra': 'money', 'tool-gratuity': 'money',
+    'tool-loan-compare': 'money', 'tool-break-even': 'money', 'tool-roi': 'money', 'tool-compound': 'money',
+    'tool-chit': 'money', 'tool-margin': 'money', 'tool-discount': 'conv', 'tool-salary': 'money',
+    'tool-pension': 'money', 'tool-simple-interest': 'money', 'tool-work': 'money',
+    'tool-currency': 'money', 'tool-tip': 'money', 'tool-grocery': 'money', 'tool-multi-buy': 'conv',
+    'tool-restaurant': 'conv', 'tool-group-split': 'conv',
+    'tool-gold': 'gold', 'tool-gold-exchange': 'gold', 'tool-gold-chit': 'gold',
+    'tool-gst': 'gold', 'tool-income-tax': 'gold', 'tool-inflation': 'gold', 'tool-sgb-gold': 'gold',
+    'tool-dharani': 'land', 'tool-land-partition': 'land', 'tool-plot': 'land', 'tool-land-area': 'land',
+    'tool-layout': 'land', 'tool-survey': 'land', 'tool-leveling': 'land', 'tool-ts-reg': 'land',
+    'tool-fertilizer': 'farm', 'tool-spray': 'farm', 'tool-paddy': 'farm', 'tool-kata': 'farm',
+    'tool-mirchi': 'farm', 'tool-cotton': 'farm', 'tool-tractor': 'farm', 'tool-drip': 'farm',
+    'tool-borewell': 'farm', 'tool-livestock': 'farm', 'tool-dairy': 'farm', 'tool-cattle-feed': 'farm',
+    'tool-house-tax': 'home', 'tool-agri-loan': 'farm', 'tool-seed-rate': 'farm', 'tool-irrigation': 'farm',
+    'tool-crop-profit': 'farm', 'tool-plant-population': 'farm', 'tool-machinery-labour': 'farm',
+    'tool-rythu-bharosa': 'farm', 'tool-cold-storage': 'farm', 'tool-rainwater': 'farm',
+    'tool-house': 'home', 'tool-fencing': 'home', 'tool-power': 'home', 'tool-appliances': 'home',
+    'tool-water': 'home', 'tool-brick': 'home', 'tool-concrete': 'home', 'tool-paint': 'home',
+    'tool-tile': 'home', 'tool-tiles': 'home', 'tool-plaster': 'home', 'tool-rebar': 'home',
+    'tool-inverter': 'home', 'tool-electricity': 'home', 'tool-solar': 'home', 'tool-water-bill': 'home',
+    'tool-ac-ton': 'home',
+    'tool-calc': 'sci', 'tool-percent': 'conv', 'tool-percentage': 'conv', 'tool-words': 'conv',
+    'tool-weight': 'conv', 'tool-volume': 'conv', 'tool-temp': 'conv', 'tool-data': 'conv',
+    'tool-storage': 'conv', 'tool-unit': 'conv', 'tool-converter': 'conv', 'tool-speed': 'conv',
+    'tool-fuel': 'conv', 'tool-fuel-economy': 'conv', 'tool-fuel-cost': 'conv', 'tool-time-diff': 'conv',
+    'tool-date-calc': 'conv', 'tool-date-diff': 'conv', 'tool-password': 'conv',
+    'tool-ratio': 'sci', 'tool-fraction-ratio': 'sci', 'tool-number-base': 'sci',
+    'tool-cgpa': 'sci', 'tool-stats': 'sci', 'tool-geometry': 'sci', 'tool-geom': 'sci', 'tool-roman': 'sci',
+    'tool-bmi': 'health', 'tool-bmr': 'health', 'tool-calorie': 'health', 'tool-health': 'health',
+    'tool-water-intake': 'health', 'tool-age': 'health'
+  };
+
+  function getLang() {
+    return global.STATE?.lang === 'te' ? 'te' : 'en';
+  }
+
+  function getToolCategory(toolId) {
+    if (TOOL_CATEGORY_MAP[toolId]) return TOOL_CATEGORY_MAP[toolId];
+    if (/farm|crop|seed|irrig|paddy|fertil|spray|kata|mirchi|cotton|tractor|drip|agri/i.test(toolId)) return 'farm';
+    if (/dharani|land|plot|reg/i.test(toolId)) return 'land';
+    if (/gold|silver|gst|tax/i.test(toolId)) return 'gold';
+    if (/vaddi|emi|loan|sip|fd|rd|ssy|ppf|chit|salary|margin|discount|currency|interest|roi/i.test(toolId)) return 'money';
+    if (/brick|concrete|paint|tile|solar|elect|water-bill|ac-ton/i.test(toolId)) return 'home';
+    if (/bmi|bmr|age|date|cgpa|stats|geom|health/i.test(toolId)) return 'health';
+    return 'conv';
+  }
+
+  function getToolIconName(toolId) {
+    const EXACT_MAP = {
+      'tool-vaddi': 'coins',
+      'tool-meter-vaddi': 'zap',
+      'tool-simple-interest': 'coins',
+      'tool-compound': 'chart',
+      'tool-chit': 'users',
+      'tool-margin': 'chart',
+      'tool-roi': 'chart',
+      'tool-discount': 'percent',
+      'tool-percent': 'percent',
+      'tool-percentage': 'percent',
+      'tool-gst': 'receipt',
+      'tool-income-tax': 'receipt',
+      'tool-salary': 'wallet',
+      'tool-hra': 'home',
+      'tool-gratuity': 'wallet',
+      'tool-house-tax': 'scheme',
+      'tool-grocery': 'shop',
+      'tool-multi-buy': 'shop',
+      'tool-fertilizer': 'flask',
+      'tool-spray': 'sprayer',
+      'tool-irrigation': 'droplet',
+      'tool-drip': 'droplet',
+      'tool-rainwater': 'droplet',
+      'tool-water': 'droplet',
+      'tool-water-bill': 'droplet',
+      'tool-water-intake': 'droplet',
+      'tool-water-tank': 'watertank',
+      'tool-paddy': 'wheat',
+      'tool-mirchi': 'chili',
+      'tool-cotton': 'leaf',
+      'tool-seed-rate': 'seedling',
+      'tool-plant-population': 'seedling',
+      'tool-crop-profit': 'chart',
+      'tool-break-even': 'compare',
+      'tool-rythu-bharosa': 'wheat',
+      'tool-cold-storage': 'warehouse',
+      'tool-dairy': 'milk',
+      'tool-cattle-feed': 'milk',
+      'tool-livestock': 'scale',
+      'tool-borewell': 'borewell',
+      'tool-kata': 'scale',
+      'tool-weight': 'scale',
+      'tool-gold': 'gem',
+      'tool-gold-exchange': 'gold',
+      'tool-gold-chit': 'gold',
+      'tool-sgb-gold': 'gem',
+      'tool-gold-loan': 'gem',
+      'tool-dharani': 'map',
+      'tool-plot': 'land',
+      'tool-land-area': 'land',
+      'tool-land-partition': 'partition',
+      'tool-land-survey': 'compass',
+      'tool-leveling': 'tractor',
+      'tool-layout': 'partition',
+      'tool-ts-reg': 'stamp',
+      'tool-loan': 'bank',
+      'tool-emi': 'bank',
+      'tool-flat-loan': 'compare',
+      'tool-loan-compare': 'compare',
+      'tool-mudra': 'wallet',
+      'tool-car-loan': 'car',
+      'tool-home-loan': 'home',
+      'tool-agri-loan': 'seedling',
+      'tool-fd': 'piggy',
+      'tool-rd': 'piggy',
+      'tool-po-rd': 'bank',
+      'tool-post-office': 'bank',
+      'tool-ssy': 'shield',
+      'tool-ppf': 'shield',
+      'tool-epf': 'shield',
+      'tool-nps': 'chart',
+      'tool-sip': 'chart',
+      'tool-lumpsum': 'piggy',
+      'tool-stepup-sip': 'chart',
+      'tool-swp': 'wallet',
+      'tool-pension': 'shield',
+      'tool-inflation': 'chart',
+      'tool-tractor': 'tractor',
+      'tool-machinery-labour': 'tractor',
+      'tool-weather': 'weather',
+      'weather': 'weather',
+      'mandi': 'wheat',
+      'live-agri': 'weather',
+      'tool-currency': 'currency',
+      'tool-electricity': 'zap',
+      'tool-appliances': 'zap',
+      'tool-inverter': 'zap',
+      'tool-solar': 'solar',
+      'tool-ac-ton': 'ac',
+      'tool-brick': 'brick',
+      'tool-concrete': 'brick',
+      'tool-plaster': 'brick',
+      'tool-rebar': 'brick',
+      'tool-fencing': 'partition',
+      'tool-house': 'home',
+      'tool-paint': 'paint',
+      'tool-tile': 'tiles',
+      'tool-tiles': 'tiles',
+      'tool-date-diff': 'calendar',
+      'tool-time-diff': 'clock',
+      'tool-work': 'clock',
+      'tool-age': 'calendar',
+      'tool-password': 'shield',
+      'tool-calc': 'calc',
+      'tool-stats': 'sigma',
+      'tool-geometry': 'triangle',
+      'tool-cgpa': 'grad',
+      'tool-words': 'text',
+      'tool-roman': 'text',
+      'tool-number-base': 'binary',
+      'tool-fraction-ratio': 'sigma',
+      'tool-ratio': 'sigma',
+      'tool-temp': 'temp',
+      'tool-speed': 'speed',
+      'tool-volume': 'droplet',
+      'tool-data': 'cpu',
+      'tool-storage': 'cpu',
+      'tool-unit': 'convert',
+      'tool-fuel-economy': 'fuel',
+      'tool-fuel-cost': 'fuel',
+      'tool-tip': 'utensils',
+      'tool-restaurant': 'utensils',
+      'tool-group-split': 'users',
+      'tool-bmi': 'health',
+      'tool-bmr': 'flame',
+      'tool-calorie': 'flame',
+      'tool-health': 'health'
+    };
+    if (EXACT_MAP[toolId]) return EXACT_MAP[toolId];
+    const cat = getToolCategory(toolId);
+    if (cat === 'farm') return 'leaf';
+    if (cat === 'land') return 'map';
+    if (cat === 'gold') return 'gem';
+    if (cat === 'money') return 'rupee';
+    if (cat === 'home') return 'brick';
+    if (cat === 'health') return 'health';
+    if (cat === 'sci') return 'sigma';
+    return 'convert';
+  }
+
+  function getAllToolEntries() {
+    const seen = new Set();
+    const list = [];
+    document.querySelectorAll('#view-dashboard .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-open], #view-dashboard .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-tool]').forEach((card) => {
+      const id = card.getAttribute('data-open') || card.getAttribute('data-tool');
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      const titleEl = card.querySelector('.tool-card-info h4, .tool-info h4, h4');
+      const descEl = card.querySelector('.tool-card-info p, .tool-info p, p');
+      const region = card.closest('.dashboard-category')?.getAttribute('data-region-group') || 'india';
+      list.push({
+        id,
+        title: titleEl ? titleEl.textContent.trim() : id,
+        desc: descEl ? descEl.textContent.trim() : '',
+        region: region === 'telangana' || region === 'intl' ? region : 'india',
+        category: getToolCategory(id),
+        iconName: getToolIconName(id)
+      });
+    });
+    return list;
+  }
+
+  function injectShellIcons() {
+    if (!global.AgroIcons) return;
+    document.querySelectorAll('[data-svg-icon]').forEach((el) => {
+      const name = el.getAttribute('data-svg-icon');
+      if (name && !el.dataset.svgRendered) {
+        el.innerHTML = global.AgroIcons.render(name, { size: 19 });
+        el.dataset.svgRendered = '1';
+      }
+    });
+    document.querySelectorAll('.tool-card[data-open], .tool-card[data-tool]').forEach((card) => {
+      const id = card.getAttribute('data-open') || card.getAttribute('data-tool');
+      if (id && !card.getAttribute('data-cat')) {
+        card.setAttribute('data-cat', getToolCategory(id));
+      }
+      const iconBox = card.querySelector('.tool-card-icon, .tool-icon');
+      if (iconBox && !iconBox.dataset.svgInjected) {
+        iconBox.innerHTML = global.AgroIcons.render(getToolIconName(id), { size: 22 });
+        iconBox.classList.add('tool-svg-badge');
+        iconBox.dataset.svgInjected = '1';
+      }
+    });
+  }
+
+  function getSavedQuickTiles() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.quickTiles);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.slice(0, 8);
+    } catch { /* ignore */ }
+    const role = localStorage.getItem(STORAGE_KEYS.role) || 'farmer';
+    return ROLE_QUICK_TILES[role] || ROLE_QUICK_TILES.farmer;
+  }
+
+  function getCardBilingual(id, fallbackTitle, fallbackDesc) {
+    const card = document.querySelector(`.dashboard-category .tool-card[data-open="${id}"]`);
+    const titleKey = card?.querySelector('[data-i18n]')?.getAttribute('data-i18n');
+    const descKey = card?.querySelector('p[data-i18n]')?.getAttribute('data-i18n');
+    const teTitle = (titleKey && global.I18N?.te?.[titleKey]) || fallbackTitle;
+    const enTitle = (titleKey && global.I18N?.en?.[titleKey]) || fallbackTitle;
+    const desc = (getLang() === 'te' ? (descKey && global.I18N?.te?.[descKey]) : (descKey && global.I18N?.en?.[descKey])) || fallbackDesc || '';
+    return { teTitle, enTitle, desc };
+  }
+
+  function renderQuickTiles() {
+    const container = document.getElementById('quick-tiles-section');
+    if (!container) return;
+    const lang = getLang();
+    const tools = getAllToolEntries();
+    const byId = Object.fromEntries(tools.map((t) => [t.id, t]));
+    const selected = getSavedQuickTiles().map((id) => byId[id]).filter(Boolean).slice(0, 8);
+
+    const tilesHtml = selected.map((t) => {
+      const iconSvg = global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 22 }) : '';
+      const bi = getCardBilingual(t.id, t.title, t.desc);
+      const esc = global.escapeHtml || ((s) => s);
+      const mainTitle = lang === 'te' ? bi.teTitle : bi.enTitle;
+      const subHtml = lang === 'te' ? `<span class="popular-en-sub">${esc(bi.enTitle)}</span>` : '';
+      return `
+        <button type="button" class="quick-tile-card popular-scroll-card" data-open-tool="${t.id}">
+          <span class="quick-tile-icon">${iconSvg}</span>
+          <span class="popular-te-title ${lang === 'te' ? 'te-main' : ''}">${esc(mainTitle)}</span>
+          ${subHtml}
+          <span class="popular-desc">${esc(bi.desc)}</span>
+        </button>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="section-head-row">
+        <div>
+          <h3 class="section-head-title">${lang === 'te' ? 'ప్రముఖ కాలిక్యులేటర్లు' : 'Popular Calculators'}</h3>
+        </div>
+        <div style="display:flex;gap:0.45rem;">
+          <button type="button" class="btn-text-action" id="btn-open-quick-picker">${lang === 'te' ? 'మార్చండి' : 'Customize'}</button>
+          <button type="button" class="btn-text-action" id="btn-popular-view-all">${lang === 'te' ? 'అన్నీ చూడండి' : 'View All'} →</button>
+        </div>
+      </div>
+      <div class="quick-tiles-grid popular-scroll-row">${tilesHtml}</div>
+    `;
+
+    container.querySelectorAll('[data-open-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => global.openTool && global.openTool(btn.getAttribute('data-open-tool')));
+    });
+    document.getElementById('btn-open-quick-picker')?.addEventListener('click', openQuickTilesPicker);
+    document.getElementById('btn-popular-view-all')?.addEventListener('click', () => openCategoryView('all'));
+  }
+
+  function recordRecentTool(toolId) {
+    if (!toolId) return;
+    try {
+      const prev = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]');
+      const next = [toolId, ...(Array.isArray(prev) ? prev.filter((x) => x !== toolId) : [])].slice(0, 3);
+      localStorage.setItem(STORAGE_KEYS.recentTools, JSON.stringify(next));
+      renderRecentTools();
+    } catch { /* ignore */ }
+  }
+
+  function renderRecentTools() {
+    const sec = document.getElementById('recent-tools-section');
+    if (!sec) return;
+    let ids = [];
+    try {
+      ids = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]');
+    } catch { ids = []; }
+    if (!Array.isArray(ids) || ids.length === 0) {
+      sec.style.display = 'none';
+      sec.innerHTML = '';
+      return;
+    }
+    const tools = getAllToolEntries();
+    const byId = Object.fromEntries(tools.map((t) => [t.id, t]));
+    const items = ids.slice(0, 3).map((id) => byId[id]).filter(Boolean);
+    if (items.length === 0) {
+      sec.style.display = 'none';
+      return;
+    }
+    const lang = getLang();
+    const esc = global.escapeHtml || ((s) => s);
+    sec.style.display = 'block';
+    sec.innerHTML = `
+      <div class="section-head-row">
+        <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి' : 'Recently Used'}</h3>
+      </div>
+      <div class="recent-3-grid">
+        ${items.map((t) => `
+          <button type="button" class="recent-mini-card" data-recent-open="${t.id}">
+            <span class="quick-tile-icon">${global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 18 }) : ''}</span>
+            <span class="recent-mini-title">${esc(t.title)}</span>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    sec.querySelectorAll('[data-recent-open]').forEach((b) => {
+      b.addEventListener('click', () => global.openTool && global.openTool(b.getAttribute('data-recent-open')));
+    });
+  }
+
+  function openQuickTilesPicker() {
+    const modal = document.getElementById('quick-tiles-modal');
+    const body = document.getElementById('quick-tiles-picker-body');
+    if (!modal || !body) return;
+    const selected = new Set(getSavedQuickTiles());
+    const tools = getAllToolEntries();
+
+    body.innerHTML = `
+      <p style="margin:0 0 0.75rem;color:var(--text-secondary);font-size:0.9rem;">Select up to 6 calculators to pin on your Home Quick Access grid:</p>
+      <div class="cat-filter-chips" style="flex-wrap:wrap;max-height:52vh;overflow-y:auto;">
+        ${tools.map((t) => `
+          <button type="button" class="cat-filter-chip ${selected.has(t.id) ? 'active' : ''}" data-pick-id="${t.id}">
+            ${selected.has(t.id) ? '✓ ' : ''}${global.escapeHtml ? global.escapeHtml(t.title) : t.title}
+          </button>
+        `).join('')}
+      </div>
+      <div style="margin-top:1rem;display:flex;justify-content:flex-end;gap:0.6rem;">
+        <button type="button" class="btn-text-action" id="btn-save-quick-tiles" style="background:var(--primary);color:#fff;border-color:var(--primary);">Save Quick Tiles</button>
+      </div>
+    `;
+
+    body.querySelectorAll('[data-pick-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-pick-id');
+        if (selected.has(id)) {
+          selected.delete(id);
+          btn.classList.remove('active');
+          btn.textContent = btn.textContent.replace(/^✓\s*/, '');
+        } else if (selected.size < 6) {
+          selected.add(id);
+          btn.classList.add('active');
+          btn.textContent = '✓ ' + btn.textContent;
+        } else {
+          global.AgroLegacy?.showToast?.('Maximum 6 quick tiles allowed. Uncheck one first.');
+        }
+      });
+    });
+
+    document.getElementById('btn-save-quick-tiles')?.addEventListener('click', () => {
+      const arr = Array.from(selected).slice(0, 6);
+      if (arr.length > 0) {
+        localStorage.setItem(STORAGE_KEYS.quickTiles, JSON.stringify(arr));
+        renderQuickTiles();
+      }
+      modal.style.display = 'none';
+    });
+
+    modal.style.display = 'flex';
+  }
+
+  function renderCategoryCards() {
+    const container = document.getElementById('category-tiles-section');
+    if (!container) return;
+    const lang = getLang();
+    const tools = getAllToolEntries();
+    const counts = {};
+    tools.forEach((t) => { counts[t.category] = (counts[t.category] || 0) + 1; });
+
+    const cardsHtml = CATEGORIES.map((cat) => {
+      const iconSvg = global.AgroIcons ? global.AgroIcons.render(cat.icon, { size: 22 }) : '';
+      const title = lang === 'te' ? cat.te : cat.en;
+      const cnt = counts[cat.id] || 0;
+      return `
+        <button type="button" class="cat-nav-card cat-tone-${cat.tone}" data-cat-open="${cat.id}">
+          <span class="cat-nav-icon">${iconSvg}</span>
+          <span class="cat-nav-meta">
+            <span class="cat-nav-title ${lang === 'te' ? 'te-main' : ''}">${title}</span>
+            <div class="cat-nav-count">${cnt} ${lang === 'te' ? 'కాలిక్యులేటర్లు' : 'calculators'}</div>
+          </span>
+        </button>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="section-head-row" style="margin-bottom:0.75rem;">
+        <h3 class="section-head-title">${lang === 'te' ? 'విభాగాల వారీగా' : 'Browse by Category'}</h3>
+        <button type="button" class="btn-text-action" id="btn-cat-open-all">${lang === 'te' ? 'అన్ని కాలిక్యులేటర్లు' : 'All Calculators'} →</button>
+      </div>
+      <div class="category-tiles-grid">${cardsHtml}</div>
+    `;
+
+    container.querySelectorAll('[data-cat-open]').forEach((btn) => {
+      btn.addEventListener('click', () => openCategoryView(btn.getAttribute('data-cat-open')));
+    });
+    document.getElementById('btn-cat-open-all')?.addEventListener('click', () => openCategoryView('all'));
+  }
+
+  function setActiveNav(tabKey) {
+    document.querySelectorAll('.app-sidebar [data-side-nav], .app-sidebar .sidebar-link').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.bottom-nav .nav-item').forEach((b) => b.classList.remove('active'));
+    if (tabKey === 'home') {
+      document.querySelector('.app-sidebar [data-side-nav="home"]')?.classList.add('active');
+      document.querySelector('.bottom-nav .nav-item[data-nav="home"]')?.classList.add('active');
+    } else if (tabKey === 'all-tools' || tabKey === 'tools') {
+      document.querySelector('.app-sidebar [data-side-nav="all-tools"]')?.classList.add('active');
+      document.querySelector('.bottom-nav .nav-item[data-nav="tools"]')?.classList.add('active');
+    } else if (tabKey === 'weather' || tabKey === 'mandi' || tabKey === 'live-agri') {
+      document.querySelector(`.app-sidebar [data-side-nav="${tabKey === 'mandi' ? 'mandi' : 'weather'}"]`)?.classList.add('active');
+    } else if (tabKey === 'farm-manager') {
+      document.querySelector('.bottom-nav .nav-item[data-nav="farm-manager"]')?.classList.add('active');
+    }
+  }
+
+  let activeRegionFilter = 'all';
+  let activeCatFilter = 'all';
+  let activeSortAz = false;
+  let dirSearchQuery = '';
+  let dirPageLimit = 18;
+
+  function openCategoryView(catId) {
+    activeCatFilter = catId || 'all';
+    dirPageLimit = 18;
+    const dash = document.getElementById('view-dashboard');
+    if (dash) {
+      dash.classList.add('is-directory-mode');
+      dash.classList.remove('is-searching');
+    }
+    setActiveNav('all-tools');
+    const view = document.getElementById('category-tools-view');
+    if (!view) return;
+    renderCategoryToolsView();
+    view.style.display = 'block';
+    if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderCategoryToolsView() {
+    const view = document.getElementById('category-tools-view');
+    if (!view) return;
+    const lang = getLang();
+    const tools = getAllToolEntries();
+    let favIds = [];
+    let recentIds = [];
+    try {
+      favIds = typeof global.getFavorites === 'function'
+        ? global.getFavorites()
+        : JSON.parse(localStorage.getItem('omni_favorites') || localStorage.getItem('omni_favs') || '[]');
+    } catch {}
+    try { recentIds = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]'); } catch {}
+
+    let filtered = tools.slice();
+    if (activeRegionFilter !== 'all') {
+      filtered = filtered.filter((t) => t.region === activeRegionFilter);
+    }
+    if (activeCatFilter === 'favorites') {
+      const fSet = new Set(favIds);
+      filtered = filtered.filter((t) => fSet.has(t.id));
+    } else if (activeCatFilter === 'recent') {
+      const rSet = new Set(recentIds);
+      filtered = filtered.filter((t) => rSet.has(t.id));
+    } else if (activeCatFilter !== 'all') {
+      filtered = filtered.filter((t) => t.category === activeCatFilter);
+    }
+
+    if (dirSearchQuery.trim()) {
+      const q = dirSearchQuery.toLowerCase().trim();
+      filtered = filtered.filter((t) => `${t.title} ${t.desc} ${t.id}`.toLowerCase().includes(q));
+    }
+
+    if (activeSortAz) filtered.sort((a, b) => a.title.localeCompare(b.title));
+
+    const regionTabsHtml = [
+      { id: 'all', label: lang === 'te' ? 'అన్నీ (All)' : 'All Tools' },
+      { id: 'telangana', label: lang === 'te' ? 'తెలంగాణ & రైతు' : 'Telangana & Farm' },
+      { id: 'india', label: lang === 'te' ? 'భారతదేశం' : 'All-India' },
+      { id: 'intl', label: lang === 'te' ? 'యూనివర్సల్' : 'Universal' }
+    ].map((r) => `<button type="button" class="dir-region-tab ${activeRegionFilter === r.id ? 'active' : ''}" data-region-tab="${r.id}">${r.label}</button>`).join('');
+
+    const chipsHtml = [
+      { id: 'all', label: lang === 'te' ? 'అన్ని విభాగాలు' : 'All Categories' },
+      { id: 'favorites', label: lang === 'te' ? 'ఇష్టమైనవి' : 'Favourites' },
+      { id: 'recent', label: lang === 'te' ? 'ఇటీవలి' : 'Recently Used' },
+      ...CATEGORIES.map((c) => ({ id: c.id, label: lang === 'te' ? c.te : c.en }))
+    ].map((c) => `<button type="button" class="cat-filter-chip ${activeCatFilter === c.id ? 'active' : ''}" data-cat-chip="${c.id}">${c.label}</button>`).join('');
+
+    const visibleSlice = filtered.slice(0, dirPageLimit);
+    const favSet = new Set(favIds);
+    const cardsHtml = visibleSlice.length ? visibleSlice.map((t) => {
+      const iconSvg = global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 22 }) : '';
+      const escTitle = global.escapeHtml ? global.escapeHtml(t.title) : t.title;
+      const escDesc = global.escapeHtml ? global.escapeHtml(t.desc) : t.desc;
+      const isFav = favSet.has(t.id);
+      return `
+        <div class="tool-card" data-open="${t.id}" data-tool="${t.id}" data-cat="${t.category}" role="button" tabindex="0">
+          <div class="tool-card-icon tool-svg-badge" data-cat="${t.category}">${iconSvg}</div>
+          <div class="tool-card-info tool-info">
+            <h4>${escTitle}</h4>
+            <p>${escDesc}</p>
+          </div>
+          <button type="button" class="card-fav-btn ${isFav ? 'is-fav' : ''}" data-fav-toggle="${t.id}" aria-label="${isFav ? 'Remove favorite' : 'Add favorite'}" title="${isFav ? 'Starred (Click to remove)' : 'Star this tool'}">${isFav ? '★' : '☆'}</button>
+        </div>
+      `;
+    }).join('') : `<div style="padding:1.25rem;color:var(--text-muted);">${lang === 'te' ? 'కాలిక్యులేటర్లు కనుగొనబడలేదు.' : 'No matching calculators found.'}</div>`;
+
+    const hasMore = filtered.length > dirPageLimit;
+    view.innerHTML = `
+      <div class="cat-view-toolbar">
+        <div class="cat-view-top" style="flex-wrap:wrap; gap:0.65rem;">
+          <button type="button" class="btn-text-action dir-home-back" id="btn-close-cat-view">← ${lang === 'te' ? 'హోమ్' : 'Home'}</button>
+          <div class="dir-region-tabs" role="tablist" aria-label="Region scope">${regionTabsHtml}</div>
+          <div style="display:flex;gap:0.5rem;align-items:center;margin-left:auto;flex-wrap:wrap;">
+            <input type="text" id="dir-search-input" class="form-control" style="max-width:240px; min-height:40px !important; padding:0.35rem 0.75rem;" value="${global.escapeHtml ? global.escapeHtml(dirSearchQuery) : dirSearchQuery}" placeholder="${lang === 'te' ? 'డైరెక్టరీలో వెతకండి...' : 'Filter directory...'}">
+            <span style="font-size:0.84rem;font-weight:700;color:var(--text-muted);">${filtered.length} ${lang === 'te' ? 'టూల్స్' : 'calculators'}</span>
+            <button type="button" class="btn-text-action" id="btn-toggle-az">${activeSortAz ? 'A–Z ✓' : 'Sort A–Z'}</button>
+          </div>
+        </div>
+        <div class="cat-filter-chips">${chipsHtml}</div>
+      </div>
+      <div class="tools-grid">${cardsHtml}</div>
+      ${hasMore ? `<div style="display:flex;justify-content:center;margin-top:1rem;"><button type="button" class="btn-text-action" id="btn-dir-load-more">${lang === 'te' ? `మరిన్ని చూడండి (${filtered.length - dirPageLimit} మిగిలి ఉన్నాయి)` : `Show More (${filtered.length - dirPageLimit} remaining)`}</button></div>` : ''}
+    `;
+
+    document.getElementById('btn-close-cat-view')?.addEventListener('click', () => {
+      document.getElementById('brand-home-btn')?.click();
+    });
+    view.querySelectorAll('[data-region-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeRegionFilter = tab.getAttribute('data-region-tab') || 'all';
+        dirPageLimit = 18;
+        renderCategoryToolsView();
+      });
+    });
+    document.getElementById('dir-search-input')?.addEventListener('input', (e) => {
+      dirSearchQuery = e.target.value || '';
+      dirPageLimit = 18;
+      renderCategoryToolsView();
+      const inp = document.getElementById('dir-search-input');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+    document.getElementById('btn-dir-load-more')?.addEventListener('click', () => {
+      dirPageLimit += 18;
+      renderCategoryToolsView();
+    });
+    document.getElementById('btn-toggle-az')?.addEventListener('click', () => {
+      activeSortAz = !activeSortAz;
+      renderCategoryToolsView();
+    });
+    view.querySelectorAll('[data-cat-chip]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        activeCatFilter = chip.getAttribute('data-cat-chip');
+        dirPageLimit = 18;
+        renderCategoryToolsView();
+      });
+    });
+    view.querySelectorAll('[data-fav-toggle]').forEach((star) => {
+      star.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tid = star.getAttribute('data-fav-toggle');
+        if (tid && typeof global.toggleFavorite === 'function') {
+          global.toggleFavorite(tid);
+          renderCategoryToolsView();
+        }
+      });
+    });
+    view.querySelectorAll('.tool-card[data-tool]').forEach((card) => {
+      card.addEventListener('click', () => global.openTool && global.openTool(card.getAttribute('data-tool')));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          global.openTool && global.openTool(card.getAttribute('data-tool'));
+        }
+      });
+    });
+  }
+
+  function applyThemeMode(mode) {
+    const valid = ['light', 'dark', 'amoled', 'sunlight'].includes(mode) ? mode : 'light';
+    localStorage.setItem(STORAGE_KEYS.themeMode, valid);
+    document.documentElement.setAttribute('data-theme', valid);
+    const isDark = valid === 'dark' || valid === 'amoled';
+    document.body.classList.toggle('dark-theme', isDark);
+    document.body.classList.toggle('light-theme', !isDark);
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-theme-choice') === valid);
+    });
+  }
+
+  function applyFontScale(scale) {
+    const clamped = Math.max(0.88, Math.min(1.24, Math.round(scale * 100) / 100));
+    localStorage.setItem(STORAGE_KEYS.fontScale, String(clamped));
+    document.documentElement.style.setProperty('--font-scale', String(clamped));
+    const lbl = document.getElementById('lbl-font-scale');
+    if (lbl) lbl.textContent = `${Math.round(clamped * 100)}%`;
+  }
+
+  function initSettingsSheet() {
+    const sheet = document.getElementById('settings-sheet');
+    const openBtns = [document.getElementById('btn-settings-open'), document.getElementById('sidebar-settings-btn')];
+    const closeBtn = document.getElementById('btn-settings-close');
+
+    openBtns.forEach((b) => b?.addEventListener('click', () => {
+      if (sheet) sheet.style.display = sheet.style.display === 'none' ? 'flex' : 'none';
+    }));
+    closeBtn?.addEventListener('click', () => { if (sheet) sheet.style.display = 'none'; });
+
+    const savedTheme = localStorage.getItem(STORAGE_KEYS.themeMode) || (document.body.classList.contains('dark-theme') ? 'dark' : 'light');
+    applyThemeMode(savedTheme);
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => applyThemeMode(btn.getAttribute('data-theme-choice')));
+    });
+
+    const savedScale = parseFloat(localStorage.getItem(STORAGE_KEYS.fontScale) || '1') || 1;
+    applyFontScale(savedScale);
+    document.getElementById('btn-font-dec')?.addEventListener('click', () => {
+      applyFontScale((parseFloat(localStorage.getItem(STORAGE_KEYS.fontScale) || '1') || 1) - 0.06);
+    });
+    document.getElementById('btn-font-inc')?.addEventListener('click', () => {
+      applyFontScale((parseFloat(localStorage.getItem(STORAGE_KEYS.fontScale) || '1') || 1) + 0.06);
+    });
+
+    document.getElementById('btn-customize-quick-tiles')?.addEventListener('click', () => {
+      if (sheet) sheet.style.display = 'none';
+      openQuickTilesPicker();
+    });
+    document.getElementById('btn-replay-onboarding')?.addEventListener('click', () => {
+      if (sheet) sheet.style.display = 'none';
+      showOnboarding(1);
+    });
+    sheet?.querySelectorAll('[data-platform], [data-open-news], #history-toggle-btn, #palette-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sheet.style.display = 'none';
+      });
+    });
+    document.getElementById('btn-quick-tiles-close')?.addEventListener('click', () => {
+      const m = document.getElementById('quick-tiles-modal');
+      if (m) m.style.display = 'none';
+    });
+  }
+
+  function initSidebarNav() {
+    document.querySelectorAll('[data-side-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-side-nav');
+        document.querySelectorAll('[data-side-nav]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (target === 'home') {
+          const catView = document.getElementById('category-tools-view');
+          if (catView) catView.style.display = 'none';
+          document.getElementById('brand-home-btn')?.click();
+        } else if (target === 'all-tools') {
+          document.getElementById('brand-home-btn')?.click();
+          openCategoryView('all');
+        } else if (target === 'calc') {
+          global.openTool && global.openTool('tool-calc');
+        } else if (target === 'news') {
+          document.getElementById('pill-news')?.click();
+        } else {
+          global.openPlatformSection && global.openPlatformSection(target);
+        }
+      });
+    });
+    document.getElementById('sidebar-home-btn')?.addEventListener('click', () => document.getElementById('brand-home-btn')?.click());
+    document.getElementById('sidebar-history-btn')?.addEventListener('click', () => document.getElementById('history-toggle-btn')?.click());
+    document.getElementById('sidebar-favorites-btn')?.addEventListener('click', () => {
+      document.getElementById('brand-home-btn')?.click();
+      setTimeout(() => openCategoryView('favorites'), 20);
+    });
+
+    // Ask AgroCalc keyword/regex matcher (only prefills fields, never computes results itself)
+    const parseAndPrefillAsk = (rawText) => {
+      const q = String(rawText || '').trim();
+      if (!q) return;
+      const lower = q.toLowerCase();
+      const nums = (q.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+
+      if (/vaddi|interest|వడ్డీ/.test(lower)) {
+        global.openTool?.('tool-vaddi');
+        setTimeout(() => {
+          const pEl = document.getElementById('v-p');
+          const rEl = document.getElementById('v-r');
+          const mEl = document.getElementById('v-mode');
+          const mdEl = document.getElementById('v-m-direct');
+          if (pEl && nums[0]) pEl.value = String(nums[0]);
+          if (rEl && nums[1] && nums[1] <= 10) rEl.value = String(nums[1]);
+          if (mEl && nums[2]) {
+            mEl.value = 'direct';
+            mEl.dispatchEvent(new Event('change', { bubbles: true }));
+            if (mdEl) mdEl.value = String(nums[2]);
+          }
+          pEl?.dispatchEvent(new Event('input', { bubbles: true }));
+        }, 40);
+        return;
+      }
+      if (/gunth|gunta|gaja|acre|dharani|land|గుంట|గజ|ఎకర/.test(lower)) {
+        global.openTool?.('tool-dharani');
+        setTimeout(() => {
+          const vEl = document.getElementById('dh-val');
+          const uEl = document.getElementById('dh-unit');
+          if (vEl && nums[0]) vEl.value = String(nums[0]);
+          if (uEl) {
+            if (/acre|ఎకర/.test(lower)) uEl.value = 'acre';
+            else if (/gaja|గజ/.test(lower)) uEl.value = 'gajam';
+            else uEl.value = 'gunta';
+          }
+        }, 40);
+        return;
+      }
+      if (/gold|silver|jewel|బంగార/.test(lower)) { global.openTool?.('tool-gold'); return; }
+      if (/paddy|rice|వరి/.test(lower)) { global.openTool?.('tool-paddy'); return; }
+      if (/fert|urea|dap|ఎరువ/.test(lower)) { global.openTool?.('tool-fertilizer'); return; }
+      if (/emi|loan|రుణ/.test(lower)) { global.openTool?.('tool-loan'); return; }
+      if (/weather|rain|వాతావరణ/.test(lower)) { global.openPlatformSection?.('weather'); return; }
+      if (/mandi|cotton|mirchi|మండి/.test(lower)) { global.openPlatformSection?.('mandi'); return; }
+      const searchInp = document.getElementById('tool-search');
+      if (searchInp) {
+        searchInp.value = q;
+        searchInp.dispatchEvent(new Event('input', { bubbles: true }));
+        searchInp.focus();
+      }
+    };
+
+    document.getElementById('ask-agro-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      parseAndPrefillAsk(document.getElementById('ask-agro-input')?.value);
+    });
+    document.querySelectorAll('[data-ask-sample]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sample = btn.getAttribute('data-ask-sample') || '';
+        const inp = document.getElementById('ask-agro-input');
+        if (inp) inp.value = sample;
+        parseAndPrefillAsk(sample);
+      });
+    });
+
+    // Keep directory view closed on initial Home load (opens as dedicated App Screen via Calculators tab/category)
+    const catView = document.getElementById('category-tools-view');
+    if (catView) {
+      renderCategoryToolsView();
+      catView.style.display = 'none';
+    }
+    document.querySelectorAll('[data-open-news]').forEach((btn) => {
+      btn.addEventListener('click', () => document.getElementById('pill-news')?.click());
+    });
+
+    const sidebar = document.getElementById('app-sidebar');
+    const collapseBtn = document.getElementById('sidebar-collapse-btn');
+    if (sidebar && localStorage.getItem('agrocalc_sidebar_collapsed') === '1') {
+      sidebar.classList.add('collapsed');
+    }
+    collapseBtn?.addEventListener('click', () => {
+      if (!sidebar) return;
+      const isCollapsed = sidebar.classList.toggle('collapsed');
+      localStorage.setItem('agrocalc_sidebar_collapsed', isCollapsed ? '1' : '0');
+    });
+
+    document.getElementById('header-theme-btn')?.addEventListener('click', () => {
+      const cur = localStorage.getItem(STORAGE_KEYS.themeMode) || 'light';
+      applyThemeMode(cur === 'dark' ? 'light' : 'dark');
+    });
+  }
+
+  function initRecentSearches() {
+    const input = document.getElementById('tool-search');
+    const box = document.getElementById('search-autocomplete');
+    if (!input || !box) return;
+
+    function getRecent() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentSearches) || '[]');
+        return Array.isArray(arr) ? arr.slice(0, 5) : [];
+      } catch { return []; }
+    }
+    function pushRecent(q) {
+      const clean = String(q || '').trim();
+      if (clean.length < 2) return;
+      const next = [clean, ...getRecent().filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
+      localStorage.setItem(STORAGE_KEYS.recentSearches, JSON.stringify(next));
+    }
+
+    input.addEventListener('focus', () => {
+      if (input.value.trim()) return;
+      const rec = getRecent();
+      if (!rec.length) return;
+      box.innerHTML = `<div class="search-recent-row">${rec.map((r) => `<button type="button" class="search-recent-chip">${global.escapeHtml ? global.escapeHtml(r) : r}</button>`).join('')}</div>`;
+      box.style.display = 'block';
+      box.querySelectorAll('.search-recent-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          input.value = chip.textContent;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      });
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && input.value.trim()) pushRecent(input.value);
+    });
+  }
+
+  function showOnboarding(step) {
+    const modal = document.getElementById('onboarding-modal');
+    const body = document.getElementById('onboarding-body');
+    if (!modal || !body) return;
+    const s = step || 1;
+    const role = localStorage.getItem(STORAGE_KEYS.role) || 'farmer';
+
+    const dots = `<div class="onboarding-steps-bar">
+      <div class="onboarding-step-dot ${s >= 1 ? 'active' : ''}"></div>
+      <div class="onboarding-step-dot ${s >= 2 ? 'active' : ''}"></div>
+      <div class="onboarding-step-dot ${s >= 3 ? 'active' : ''}"></div>
+    </div>`;
+
+    if (s === 1) {
+      body.innerHTML = `${dots}
+        <h4>1. Choose Your Language / భాషను ఎంచుకోండి</h4>
+        <div class="onboarding-role-grid">
+          <button type="button" class="onboarding-role-card ${getLang() === 'en' ? 'active' : ''}" data-onb-lang="en">🇬🇧 English</button>
+          <button type="button" class="onboarding-role-card ${getLang() === 'te' ? 'active' : ''}" data-onb-lang="te">🇮🇳 తెలుగు (Telugu)</button>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn-text-action" id="btn-onb-next" style="background:var(--primary);color:#fff;border-color:var(--primary);">Next →</button>
+        </div>`;
+      body.querySelectorAll('[data-onb-lang]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const target = b.getAttribute('data-onb-lang');
+          if (global.applyLang && getLang() !== target) global.applyLang(target);
+          showOnboarding(1);
+        });
+      });
+      document.getElementById('btn-onb-next')?.addEventListener('click', () => showOnboarding(2));
+    } else if (s === 2) {
+      body.innerHTML = `${dots}
+        <h4>2. Personalize Your 6 Quick Tiles</h4>
+        <div class="onboarding-role-grid">
+          <button type="button" class="onboarding-role-card ${role === 'farmer' ? 'active' : ''}" data-onb-role="farmer">🌾 Farmer</button>
+          <button type="button" class="onboarding-role-card ${role === 'shop' ? 'active' : ''}" data-onb-role="shop">🏪 Shop Owner</button>
+          <button type="button" class="onboarding-role-card ${role === 'student' ? 'active' : ''}" data-onb-role="student">🎓 Student / Home</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <button type="button" class="btn-text-action" id="btn-onb-prev">← Back</button>
+          <button type="button" class="btn-text-action" id="btn-onb-next" style="background:var(--primary);color:#fff;border-color:var(--primary);">Next →</button>
+        </div>`;
+      body.querySelectorAll('[data-onb-role]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const r = b.getAttribute('data-onb-role');
+          localStorage.setItem(STORAGE_KEYS.role, r);
+          localStorage.setItem(STORAGE_KEYS.quickTiles, JSON.stringify(ROLE_QUICK_TILES[r] || ROLE_QUICK_TILES.farmer));
+          renderQuickTiles();
+          showOnboarding(2);
+        });
+      });
+      document.getElementById('btn-onb-prev')?.addEventListener('click', () => showOnboarding(1));
+      document.getElementById('btn-onb-next')?.addEventListener('click', () => showOnboarding(3));
+    } else {
+      body.innerHTML = `${dots}
+        <h4>3. Works Offline Everywhere</h4>
+        <p style="color:var(--text-secondary);font-size:0.92rem;line-height:1.5;">All 101 calculators and My Farm records work without internet. You can install AgroCalc on your home screen from your browser menu anytime.</p>
+        <div style="display:flex;justify-content:space-between;margin-top:1rem;">
+          <button type="button" class="btn-text-action" id="btn-onb-prev">← Back</button>
+          <button type="button" class="btn-text-action" id="btn-onb-done" style="background:var(--primary);color:#fff;border-color:var(--primary);">Start Using AgroCalc ✓</button>
+        </div>`;
+      document.getElementById('btn-onb-prev')?.addEventListener('click', () => showOnboarding(2));
+      document.getElementById('btn-onb-done')?.addEventListener('click', () => {
+        localStorage.setItem(STORAGE_KEYS.onboarded, '1');
+        modal.style.display = 'none';
+      });
+    }
+    modal.style.display = 'flex';
+  }
+
+  function numberToIndianWords(num) {
+    const n = Math.floor(Math.abs(Number(num) || 0));
+    if (!Number.isFinite(n) || n < 1000) return '';
+    if (n >= 1e9) return '';
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+      'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const two = (v) => (v < 20 ? ones[v] : `${tens[Math.floor(v / 10)]}${v % 10 ? ' ' + ones[v % 10] : ''}`.trim());
+    const three = (v) => {
+      const h = Math.floor(v / 100);
+      const r = v % 100;
+      return `${h ? ones[h] + ' Hundred' : ''}${r ? (h ? ' ' : '') + two(r) : ''}`.trim();
+    };
+    const crore = Math.floor(n / 10000000);
+    const lakh = Math.floor((n % 10000000) / 100000);
+    const thousand = Math.floor((n % 100000) / 1000);
+    const rest = n % 1000;
+    const parts = [];
+    if (crore) parts.push(`${two(crore)} Crore`);
+    if (lakh) parts.push(`${two(lakh)} Lakh`);
+    if (thousand) parts.push(`${two(thousand)} Thousand`);
+    if (rest) parts.push(three(rest));
+    return parts.join(' ');
+  }
+
+  function attachAmountInWords(container) {
+    if (!container) return;
+    const hero = container.querySelector('.res-hero-val, .res-main-value, .result-value, #res-total, #calc-display-result');
+    if (!hero) return;
+    const raw = (hero.textContent || '').replace(/[₹,\s]/g, '');
+    const m = raw.match(/^-?\d+(?:\.\d+)?/);
+    if (!m) return;
+    const val = parseFloat(m[0]);
+    const words = numberToIndianWords(val);
+    let box = container.querySelector('.calc-words-box');
+    if (!words) {
+      if (box) box.style.display = 'none';
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'calc-words-box';
+      hero.insertAdjacentElement('afterend', box);
+    }
+    box.style.display = 'block';
+    box.textContent = `Rupees ${words} Only`;
+  }
+
+  function wrapToolIntoTwoPanel(toolId) {
+    const content = document.getElementById('tool-view-content');
+    if (!content) return;
+    const card = content.querySelector('.tool-detail-card, .calc-card');
+    if (!card || card.dataset.twoPanelApplied) return;
+
+    const resultBox = card.querySelector('.output-card, .result-box, .res-box, .calc-result-card, [id$="-output"]');
+    if (resultBox && !card.querySelector('.calc-two-panel')) {
+      const grid = document.createElement('div');
+      grid.className = 'calc-two-panel';
+      const left = document.createElement('div');
+      left.className = 'calc-panel-left';
+      const right = document.createElement('div');
+      right.className = 'calc-panel-right';
+
+      const children = Array.from(card.children);
+      let hitResult = false;
+      children.forEach((ch) => {
+        if (ch === resultBox || ch.contains(resultBox)) hitResult = true;
+        if (hitResult) right.appendChild(ch);
+        else left.appendChild(ch);
+      });
+      if (left.children.length > 0 && right.children.length > 0) {
+        const rightHeader = document.createElement('div');
+        rightHeader.className = 'calc-panel-right-header';
+        rightHeader.textContent = getLang() === 'te' ? 'లెక్కింపు ఫలితం' : 'Calculated Result';
+        right.prepend(rightHeader);
+        grid.appendChild(left);
+        grid.appendChild(right);
+        card.appendChild(grid);
+        card.dataset.twoPanelApplied = '1';
+      }
+    }
+
+    // Add Breadcrumb + Reset & Print bar on individual calculator pages
+    if (!content.querySelector('.tool-breadcrumb-bar')) {
+      const catId = getToolCategory(toolId);
+      const catObj = CATEGORIES.find((c) => c.id === catId);
+      const catLabel = catObj ? (getLang() === 'te' ? catObj.te : catObj.en) : 'Calculators';
+      const entry = getAllToolEntries().find((t) => t.id === toolId);
+      const toolLabel = entry ? entry.title : toolId;
+      const esc = global.escapeHtml || ((s) => s);
+      const bc = document.createElement('div');
+      bc.className = 'tool-breadcrumb-bar';
+      bc.innerHTML = `
+        <nav class="tool-breadcrumbs" aria-label="Breadcrumb">
+          <button type="button" class="bc-link" id="bc-home-link">${getLang() === 'te' ? 'హోమ్' : 'Home'}</button>
+          <span>›</span>
+          <button type="button" class="bc-link" id="bc-cat-link">${esc(catLabel)}</button>
+          <span>›</span>
+          <span class="bc-current">${esc(toolLabel)}</span>
+        </nav>
+        <div style="display:flex; gap:0.4rem;">
+          <button type="button" class="btn-text-action" id="btn-tool-reset">${getLang() === 'te' ? 'రీసెట్' : 'Reset'}</button>
+          <button type="button" class="btn-text-action" id="btn-tool-print">${getLang() === 'te' ? 'ప్రింట్' : 'Print'}</button>
+        </div>
+      `;
+      content.prepend(bc);
+      bc.querySelector('#bc-home-link')?.addEventListener('click', () => document.getElementById('brand-home-btn')?.click());
+      bc.querySelector('#bc-cat-link')?.addEventListener('click', () => {
+        document.getElementById('brand-home-btn')?.click();
+        setTimeout(() => openCategoryView(catId), 20);
+      });
+      bc.querySelector('#btn-tool-reset')?.addEventListener('click', () => {
+        if (typeof global.openTool === 'function') global.openTool(toolId);
+      });
+      bc.querySelector('#btn-tool-print')?.addEventListener('click', () => {
+        if (typeof global.print === 'function') global.print();
+      });
+    }
+
+    // Add numeric inputmode for numeric inputs on mobile keyboards
+    content.querySelectorAll('input[type="number"]').forEach((inp) => {
+      if (!inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'decimal');
+    });
+
+    // Related tools strip (with explicit cross-links for overlapping converters)
+    if (!content.querySelector('.related-tools-strip')) {
+      const RELATED_OVERRIDES = {
+        'tool-unit': ['tool-weight', 'tool-volume', 'tool-temp', 'tool-dharani'],
+        'tool-weight': ['tool-unit', 'tool-volume', 'tool-temp', 'tool-kata'],
+        'tool-volume': ['tool-unit', 'tool-weight', 'tool-temp', 'tool-irrigation'],
+        'tool-temp': ['tool-unit', 'tool-weight', 'tool-volume', 'tool-weather'],
+        'tool-fuel-economy': ['tool-fuel-cost', 'tool-speed', 'tool-tractor'],
+        'tool-fuel-cost': ['tool-fuel-economy', 'tool-speed', 'tool-tractor']
+      };
+      const allEntries = getAllToolEntries();
+      const byId = Object.fromEntries(allEntries.map((t) => [t.id, t]));
+      const cat = getToolCategory(toolId);
+      const related = RELATED_OVERRIDES[toolId]
+        ? RELATED_OVERRIDES[toolId].map((id) => byId[id]).filter(Boolean)
+        : allEntries.filter((t) => t.category === cat && t.id !== toolId).slice(0, 4);
+      if (related.length > 0) {
+        const strip = document.createElement('div');
+        strip.className = 'related-tools-strip';
+        strip.innerHTML = `
+          <div style="font-size:0.82rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;">Related Calculators</div>
+          <div class="related-tools-row">
+            ${related.map((r) => `<button type="button" class="cat-filter-chip" data-related-tool="${r.id}">${global.escapeHtml ? global.escapeHtml(r.title) : r.title}</button>`).join('')}
+          </div>
+        `;
+        strip.querySelectorAll('[data-related-tool]').forEach((b) => {
+          b.addEventListener('click', () => global.openTool && global.openTool(b.getAttribute('data-related-tool')));
+        });
+        content.appendChild(strip);
+      }
+    }
+
+    attachAmountInWords(content);
+    if (!content.dataset.wordsObserved && typeof MutationObserver !== 'undefined') {
+      content.dataset.wordsObserved = '1';
+      const obs = new MutationObserver(() => attachAmountInWords(content));
+      obs.observe(content, { childList: true, subtree: true, characterData: true });
+    }
+  }
+
+  function snapshotToolInputs() {
+    const content = document.getElementById('tool-view-content');
+    if (!content) return null;
+    const snap = {};
+    content.querySelectorAll('input[id], select[id], textarea[id]').forEach((el) => {
+      snap[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value;
+    });
+    return snap;
+  }
+
+  function restoreToolInputs(snap) {
+    if (!snap) return;
+    const content = document.getElementById('tool-view-content');
+    if (!content) return;
+    Object.entries(snap).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (el.type === 'checkbox' || el.type === 'radio') el.checked = Boolean(val);
+      else el.value = val;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  function hookLanguageAndToolShell() {
+    if (typeof global.applyLang === 'function' && !global.applyLang.__shellWrapped) {
+      const origApplyLang = global.applyLang;
+      const wrapped = function (lang) {
+        const snap = snapshotToolInputs();
+        const res = origApplyLang.apply(this, arguments);
+        if (snap && Object.keys(snap).length > 0) restoreToolInputs(snap);
+        renderQuickTiles();
+        renderRecentTools();
+        renderCategoryCards();
+        injectShellIcons();
+        return res;
+      };
+      wrapped.__shellWrapped = true;
+      global.applyLang = wrapped;
+    }
+
+    const langBtn = document.getElementById('lang-toggle-btn');
+    if (langBtn && !langBtn.dataset.shellLangHooked) {
+      langBtn.dataset.shellLangHooked = '1';
+      langBtn.addEventListener('click', () => {
+        const snap = snapshotToolInputs();
+        if (snap && Object.keys(snap).length > 0) {
+          setTimeout(() => {
+            restoreToolInputs(snap);
+            renderQuickTiles();
+            renderCategoryCards();
+            injectShellIcons();
+          }, 0);
+        }
+      }, true);
+    }
+
+    if (typeof global.openTool === 'function' && !global.openTool.__shellWrapped) {
+      const origOpenTool = global.openTool;
+      const wrappedOpen = function (toolId) {
+        const res = origOpenTool.apply(this, arguments);
+        wrapToolIntoTwoPanel(toolId);
+        recordRecentTool(toolId);
+        return res;
+      };
+      wrappedOpen.__shellWrapped = true;
+      global.openTool = wrappedOpen;
+    }
+  }
+
+  function initKeyboardShortcuts() {
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+        e.preventDefault();
+        document.getElementById('tool-search')?.focus();
+      } else if (e.key === 'Escape') {
+        const settings = document.getElementById('settings-sheet');
+        if (settings && settings.style.display !== 'none') { settings.style.display = 'none'; return; }
+        const onb = document.getElementById('onboarding-modal');
+        if (onb && onb.style.display !== 'none') { onb.style.display = 'none'; return; }
+        if (global.STATE?.currentTool) {
+          document.getElementById('btn-back-dashboard')?.click();
+        }
+      } else if (e.key === 'Enter' && tag === 'INPUT' && e.target.closest('#tool-view-content')) {
+        const calcBtn = document.querySelector('#tool-view-content .btn-calc-large, #tool-view-content .btn-primary');
+        if (calcBtn) calcBtn.click();
+      }
+    });
+  }
+
+  function syncHomeCompactMode() {
+    const dash = document.getElementById('view-dashboard');
+    if (!dash) return;
+    dash.classList.add('home-compact-mode');
+
+    const searchInput = document.getElementById('tool-search');
+    if (searchInput && !searchInput.dataset.compactBound) {
+      searchInput.dataset.compactBound = '1';
+      searchInput.addEventListener('input', () => {
+        dash.classList.toggle('is-searching', searchInput.value.trim().length > 0);
+      });
+    }
+
+    document.querySelectorAll('#region-nav .region-pill[data-region]').forEach((pill) => {
+      if (pill.dataset.compactBound) return;
+      pill.dataset.compactBound = '1';
+      pill.addEventListener('click', () => {
+        const reg = pill.getAttribute('data-region');
+        if (reg === 'telangana' || reg === 'india' || reg === 'intl') {
+          dash.classList.remove('home-compact-mode');
+        } else if (reg === 'all') {
+          dash.classList.add('home-compact-mode');
+        }
+      });
+    });
+
+    document.getElementById('brand-home-btn')?.addEventListener('click', () => {
+      dash.classList.add('home-compact-mode');
+      dash.classList.remove('is-searching', 'is-directory-mode');
+      activeRegionFilter = 'all';
+      activeCatFilter = 'all';
+      dirPageLimit = 18;
+      setActiveNav('home');
+      const catView = document.getElementById('category-tools-view');
+      if (catView) catView.style.display = 'none';
+      if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  function initCalcShell() {
+    if (initCalcShell.__done) return;
+    initCalcShell.__done = true;
+    injectShellIcons();
+    renderQuickTiles();
+    renderRecentTools();
+    renderCategoryCards();
+    initSettingsSheet();
+    initSidebarNav();
+    initRecentSearches();
+    hookLanguageAndToolShell();
+    initKeyboardShortcuts();
+    syncHomeCompactMode();
+
+    document.querySelectorAll('.bottom-nav .nav-item[data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-nav');
+        document.querySelectorAll('.bottom-nav .nav-item').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (target === 'home') {
+          document.getElementById('brand-home-btn')?.click();
+        } else if (target === 'tools') {
+          document.getElementById('brand-home-btn')?.click();
+          openCategoryView('all');
+        } else if (target === 'weather' || target === 'mandi' || target === 'live-agri') {
+          global.openPlatformSection && global.openPlatformSection(target);
+        } else if (target === 'farm-manager') {
+          global.openPlatformSection && global.openPlatformSection('farm-manager');
+        } else if (target === 'saved') {
+          document.getElementById('history-toggle-btn')?.click();
+        } else if (target === 'more') {
+          document.getElementById('btn-settings-open')?.click();
+        }
+      });
+    });
+
+    document.getElementById('btn-hero-explore')?.addEventListener('click', () => openCategoryView('all'));
+    document.getElementById('btn-top-dashboard')?.addEventListener('click', () => {
+      global.openPlatformSection && global.openPlatformSection('farm-manager');
+    });
+    document.querySelectorAll('[data-top-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-top-nav');
+        document.querySelectorAll('[data-top-nav]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (key === 'all') {
+          openCategoryView('all');
+        } else if (key === 'news') {
+          document.getElementById('pill-news')?.click();
+        } else {
+          const regionPill = document.querySelector(`#region-nav .region-pill[data-region="${key}"]`);
+          if (regionPill) regionPill.click();
+        }
+      });
+    });
+
+    document.getElementById('btn-onboarding-skip')?.addEventListener('click', () => {
+      localStorage.setItem(STORAGE_KEYS.onboarded, '1');
+      const m = document.getElementById('onboarding-modal');
+      if (m) m.style.display = 'none';
+    });
+  }
+
+  global.AgroShell = {
+    init: initCalcShell,
+    CATEGORIES,
+    getToolCategory,
+    openCategoryView,
+    renderCategoryToolsView,
+    wrapToolIntoTwoPanel,
+    recordRecentTool,
+    renderQuickTiles,
+    renderCategoryCards,
+    applyThemeMode,
+    applyFontScale,
+    numberToIndianWords,
+    showOnboarding
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', hookLanguageAndToolShell);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initCalcShell);
+    } else {
+      initCalcShell();
+    }
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

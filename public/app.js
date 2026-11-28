@@ -7,15 +7,18 @@
 // ===================================================================
 // APPLICATION STATE
 // ===================================================================
+function safeLSGet(key, fallback) {
+  try { return (typeof localStorage !== 'undefined' && localStorage.getItem(key)) || fallback; } catch { return fallback; }
+}
 var STATE = {
-  lang: localStorage.getItem('omni_lang') || 'en', // 'en' default, 'te' on toggle
-  theme: localStorage.getItem('omni_theme') || 'light',
-  colorTheme: localStorage.getItem('omni_color_theme') || 'emerald',
+  lang: safeLSGet('omni_lang', 'en'), // 'en' default, 'te' on toggle
+  theme: safeLSGet('omni_theme', 'light'),
+  colorTheme: safeLSGet('omni_color_theme', 'emerald'),
   currentRegion: 'all', // 'all', 'telangana', 'india', 'intl'
   currentTool: null,
   calcExpr: '',
   calcResult: '0',
-  history: JSON.parse(localStorage.getItem('omni_history') || '[]'),
+  history: (() => { try { return JSON.parse(safeLSGet('omni_history', '[]')); } catch { return []; } })(),
 };
 if (typeof window !== 'undefined') window.STATE = STATE;
 
@@ -36,13 +39,13 @@ const LIVE_RATES = {
   bhd_inr: 224.50,
   thb_inr: 2.45,
   cny_inr: 11.65,
-  gold_24k_10g: 137620, // ₹13,762/g - Hyderabad Daily Benchmark (Groww)
-  gold_22k_10g: 126150, // ₹12,615/g - Hyderabad 916 KDM Hallmarked (Groww)
-  gold_18k_10g: 103220, // ₹10,322/g - Hyderabad 18K (Groww)
-  silver_1kg: 110000,   // ₹110/g - Hyderabad Silver (Groww)
+  gold_24k_10g: 137620, // Offline fallback only
+  gold_22k_10g: 126150, // Offline fallback only
+  gold_18k_10g: 103220, // Offline fallback only
+  silver_1kg: 110000,   // Offline fallback only
   gold_city: 'Hyderabad',
-  gold_source: 'Groww & Hyderabad Bullion Association',
-  groww_url: 'https://groww.in/gold-rates/gold-rate-today-in-hyderabad',
+  gold_source: 'IBJA Verified / Local Quote',
+  ibja_url: './gold-silver-rates.html',
   rates: {
     USD: 1,
     INR: 84.65,
@@ -63,9 +66,154 @@ const LIVE_RATES = {
     CNY: 7.23
   },
   lastUpdated: null,
+  forexSource: null,
+  bullionSource: null,
+  forexStatus: 'loading',   // 'live' | 'cached' | 'offline' | 'error'
+  bullionStatus: 'unconfigured', // 'live' | 'cached' | 'unconfigured' | 'offline'
   isOnline: typeof navigator !== 'undefined' && 'onLine' in navigator ? navigator.onLine : true,
   isLive: false
 };
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const parsed = new URL(raw.trim(), window.location.origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch (e) {}
+  return '';
+}
+
+function csvCell(val) {
+  let s = String(val ?? '').replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function safeEvaluateMath(expr) {
+  const s = String(expr || '').replace(/\s+/g, '');
+  if (!s || s.length > 200 || !/^[0-9+\-*/().%]+$/.test(s)) {
+    throw new Error('Invalid expression');
+  }
+  const tokens = [];
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (/[0-9.]/.test(ch)) {
+      let numStr = '';
+      let dotCount = 0;
+      while (i < s.length && /[0-9.]/.test(s[i])) {
+        if (s[i] === '.') dotCount++;
+        if (dotCount > 1) throw new Error('Invalid number');
+        numStr += s[i++];
+      }
+      const n = Number(numStr);
+      if (!Number.isFinite(n)) throw new Error('Invalid number');
+      tokens.push({ type: 'num', value: n });
+      continue;
+    }
+    if ('+-*/()'.includes(ch)) {
+      const prev = tokens[tokens.length - 1];
+      if ((ch === '+' || ch === '-') && (!prev || prev.type === 'op' || prev.type === 'lparen')) {
+        tokens.push({ type: 'op', value: ch === '-' ? 'u-' : 'u+' });
+      } else if (ch === '(') {
+        if (prev && (prev.type === 'num' || prev.type === 'rparen')) {
+          tokens.push({ type: 'op', value: '*' });
+        }
+        tokens.push({ type: 'lparen', value: '(' });
+      } else if (ch === ')') {
+        tokens.push({ type: 'rparen', value: ')' });
+      } else {
+        tokens.push({ type: 'op', value: ch });
+      }
+      i++;
+      continue;
+    }
+    if (ch === '%') {
+      tokens.push({ type: 'op', value: 'pct' });
+      i++;
+      continue;
+    }
+    throw new Error('Unexpected char');
+  }
+
+  const prec = { '+': 1, '-': 1, '*': 2, '/': 2, 'u-': 3, 'u+': 3, pct: 4 };
+  const rightAssoc = new Set(['u-', 'u+']);
+  const output = [];
+  const ops = [];
+
+  for (const tok of tokens) {
+    if (tok.type === 'num') {
+      output.push(tok);
+    } else if (tok.type === 'op') {
+      while (ops.length) {
+        const top = ops[ops.length - 1];
+        if (top.type !== 'op') break;
+        const pTop = prec[top.value];
+        const pTok = prec[tok.value];
+        if ((rightAssoc.has(tok.value) && pTok < pTop) || (!rightAssoc.has(tok.value) && pTok <= pTop)) {
+          output.push(ops.pop());
+        } else break;
+      }
+      ops.push(tok);
+    } else if (tok.type === 'lparen') {
+      ops.push(tok);
+    } else if (tok.type === 'rparen') {
+      while (ops.length && ops[ops.length - 1].type !== 'lparen') {
+        output.push(ops.pop());
+      }
+      if (!ops.length || ops[ops.length - 1].type !== 'lparen') throw new Error('Mismatched parens');
+      ops.pop();
+    }
+  }
+  while (ops.length) {
+    const op = ops.pop();
+    if (op.type === 'lparen' || op.type === 'rparen') throw new Error('Mismatched parens');
+    output.push(op);
+  }
+
+  const stack = [];
+  for (const tok of output) {
+    if (tok.type === 'num') {
+      stack.push(tok.value);
+    } else if (tok.value === 'u-') {
+      if (stack.length < 1) throw new Error('Syntax');
+      stack.push(-stack.pop());
+    } else if (tok.value === 'u+') {
+      if (stack.length < 1) throw new Error('Syntax');
+    } else if (tok.value === 'pct') {
+      if (stack.length < 1) throw new Error('Syntax');
+      stack.push(stack.pop() / 100);
+    } else {
+      if (stack.length < 2) throw new Error('Syntax');
+      const b = stack.pop();
+      const a = stack.pop();
+      if (tok.value === '+') stack.push(a + b);
+      else if (tok.value === '-') stack.push(a - b);
+      else if (tok.value === '*') stack.push(a * b);
+      else if (tok.value === '/') {
+        if (b === 0) throw new Error('Div0');
+        stack.push(a / b);
+      }
+    }
+  }
+  if (stack.length !== 1 || !Number.isFinite(stack[0])) throw new Error('Invalid result');
+  return stack[0];
+}
+if (typeof window !== 'undefined') {
+  window.escapeHtml = escapeHtml;
+  window.safeUrl = safeUrl;
+  window.csvCell = csvCell;
+  window.safeEvaluateMath = safeEvaluateMath;
+}
 
 const DEFAULT_FAVORITES = ['tool-calc', 'tool-vaddi', 'tool-fertilizer', 'tool-gold'];
 let AUDIO_CTX = null;
@@ -95,8 +243,8 @@ const I18N = {
   en: {
     appSub: 'Kisan & Universal Super Calculator',
     langBtn: 'తెలుగు',
-    bannerTitle: 'Select Any Calculator',
-    bannerSub: 'Organized for Telangana local needs, All-India standards, and International tools.',
+    bannerTitle: 'Calculate Smarter. Grow Better.',
+    bannerSub: 'Your everyday platform for farming, finance and calculations.',
     popularLabel: 'Popular:',
     backHome: 'Back to All Tools',
     tab_all: 'All Tools',
@@ -134,15 +282,15 @@ const I18N = {
     leveling_name: 'Land Leveling & Soil/Murrum Filling',
     leveling_desc: 'Plot filling depth in feet to cubic feet, brass, and tractor/tipper loads.',
     gold_name: 'Gold & Silver Jewellery Billing',
-    gold_desc: 'Hyderabad daily rates (Groww 22K/24K), wastage (VA%), making charges, 3% GST, and old gold exchange.',
+    gold_desc: 'IBJA verified / local 22K & 24K rates, wastage (VA%), making charges, 3% GST & old gold exchange.',
     gold_chit_name: 'Gold Chit Monthly Savings Scheme',
     gold_chit_desc: '11+1 month bonus schemes, total cash deposited, and accumulated gold weight in grams.',
     chit_name: 'Chit Funds Calculator (Members & Funder)',
     chit_desc: 'Complete chit fund calculation for members (prize money, dividend, net installment) and chit funder (foreman commission, turnover, profit).',
-    margin_name: 'Profit Margin, Markup & Discount',
-    margin_desc: 'Cost price, selling price, profit margin %, markup %, target margin pricing, and retail sale discounts.',
-    speed_name: 'Speed, Velocity & Travel Duration',
-    speed_desc: 'KM/H, M/S, MPH, Knots, FT/S, travel distance, trip time, and running pace calculator.',
+    margin_name: 'Profit, Margin & ROI',
+    margin_desc: 'Cost price, selling price, profit margin %, markup %, and Return on Investment (ROI).',
+    speed_name: 'Speed, Distance, Time & Pace',
+    speed_desc: 'Calculate travel time, required speed, distance, and running/walking pace.',
     storage_name: 'Digital Storage (Data)',
     storage_desc: 'Bits, Bytes, KB, MB, GB, TB, PB, KiB, MiB (Decimal vs Binary) and download time estimator.',
     temp_name: 'Temperature Converter',
@@ -175,8 +323,6 @@ const I18N = {
     calc_desc: 'Trigonometry (Deg/Rad), powers, roots, log, ln, factorials, and constants.',
     sip_name: 'SIP & Compound Wealth Planner',
     sip_desc: 'Calculate compounding wealth from monthly systematic investments over time.',
-    margin_name: 'Profit, Margin & ROI',
-    margin_desc: 'Cost price, selling price, profit margin %, markup %, and Return on Investment (ROI).',
     pct_name: 'Percentage & Discount',
     pct_desc: 'Calculate X% of Y, shopping discount sale prices, and % increase/decrease.',
     converter_name: 'Universal Unit Converter',
@@ -185,8 +331,6 @@ const I18N = {
     fuel_desc: 'Distance, fuel efficiency, fuel price, passengers, and toll charges per person.',
     restaurant_name: 'Restaurant Bill & Tip Splitter',
     restaurant_desc: 'Split dining bills, service taxes, and tip percentages among diners.',
-    speed_name: 'Speed, Distance, Time & Pace',
-    speed_desc: 'Calculate travel time, required speed, distance, and running/walking pace.',
     time_diff_name: 'Time Difference & Clock Hours',
     time_diff_desc: 'Calculate exact hours, minutes, seconds between two times, overnight shifts, decimal hours, and add/subtract time.',
     date_calc_name: 'Date Duration & Age Calculator',
@@ -224,7 +368,7 @@ const I18N = {
     geom_name: '2D Area & 3D Volume Geometry',
     geom_desc: 'Circle, Triangle, Rectangle, Cylinder, Sphere, Cube, Cone surface area and volume.',
     curr_name: 'Global Currency Converter',
-    curr_desc: 'Live online rates: SGD (₹73.20), USD, EUR, GBP, AED, SAR to INR & two-way forex swap.',
+    curr_desc: 'Live online forex rates: USD, SGD, EUR, GBP, AED, SAR to INR & two-way swap with cached offline fallback.',
     fuel_economy_name: 'Vehicle Mileage & Fuel Economy',
     fuel_economy_desc: 'Convert KM/L ⇄ US MPG ⇄ UK MPG ⇄ L/100km & calculate exact fuel running cost per KM.',
     meter_vaddi_name: 'Daily Loan / Meter Vaddi',
@@ -269,8 +413,8 @@ const I18N = {
   te: {
     appSub: 'కిసాన్ & యూనివర్సల్ సూపర్ కాలిక్యులేటర్',
     langBtn: 'English',
-    bannerTitle: 'మీకు కావాల్సిన కాలిక్యులేటర్ ఎంచుకోండి',
-    bannerSub: 'తెలంగాణ స్థానిక లెక్కలు, భారత జాతీయ ప్రమాణాలు మరియు అంతర్జాతీయ టూల్స్.',
+    bannerTitle: 'తెలివిగా లెక్కించండి. మెరుగ్గా ఎదగండి.',
+    bannerSub: 'వ్యవసాయం, ఆర్థికం & నిత్య లెక్కల కోసం మీ రోజువారీ వేదిక.',
     popularLabel: 'ముఖ్యమైనవి:',
     backHome: 'వెనుకకు (హోమ్)',
     tab_all: 'అన్నీ (All)',
@@ -318,15 +462,15 @@ const I18N = {
     cattle_feed_name: 'పాడి పశువుల దాణా & పాల లాభం (Cattle Feed)',
     cattle_feed_desc: 'ముర్రా గేదె / జెర్సీ ఆవు రోజువారీ దాణా: పచ్చి గడ్డి, ఎండు గడ్డి, దాణా & నికర పాల లాభం.',
     gold_name: 'బంగారం & వెండి కొనుగోలు బిల్లు',
-    gold_desc: 'హైదరాబాద్ లైవ్ రేట్లు (Groww 22K/24K), తరుగు (VA%), కూలీ, 3% జీఎస్టీ మరియు పాత బంగారం ఎక్స్ఛేంజ్.',
+    gold_desc: 'IBJA / స్థానిక 22K, 24K బంగారం రేట్లు, తరుగు (VA%), కూలీ, 3% జీఎస్టీ మరియు పాత బంగారం ఎక్స్ఛేంజ్.',
     gold_chit_name: 'బంగారం నెలవారీ పొదుపు చీటీ',
     gold_chit_desc: '11+1 నెలల బోనస్ స్కీమ్, జమ చేసిన మొత్తం మరియు వచ్చే బంగారం బరువు.',
     chit_name: 'చీటీ పాట & ఆర్గనైజర్ లాభం (Chit Fund: Members & Funder)',
     chit_desc: 'చీటీ సభ్యులకు (పాట సొమ్ము, నెలవారీ డివిడెండ్, నికర వాయిదా) మరియు ఆర్గనైజర్ ఫోర్‌మన్ కమీషన్ & లాభం పూర్తి వివరాలు.',
-    margin_name: 'ప్రాఫిట్ మార్జిన్, మార్కప్ & డిస్కౌంట్',
-    margin_desc: 'కొన్న ధర, అమ్మిన ధర, ప్రాఫిట్ మార్జిన్ %, మార్కప్ %, టార్గెట్ మార్జిన్ సెల్లింగ్ ప్రైస్ మరియు షాపింగ్ డిస్కౌంట్.',
-    speed_name: 'వేగం, దూరం & ప్రయాణ సమయం (Speed & Velocity)',
-    speed_desc: 'KM/H, M/S, MPH, Knots, FT/S కొలతల మార్పిడి, ప్రయాణ సమయం మరియు రన్నింగ్ పేస్ లెక్కింపు.',
+    margin_name: 'లాభం, మార్జిన్ & ROI శాతం',
+    margin_desc: 'కొన్న ధర, అమ్మిన ధర, ప్రాఫిట్ మార్జిన్ %, మార్కప్ % మరియు ROI.',
+    speed_name: 'వేగం, దూరం, సమయం & పేస్',
+    speed_desc: 'ప్రయాణ సమయం, వేగం (KM/H, MPH), దూరం మరియు రన్నింగ్ పేస్.',
     storage_name: 'డిజిటల్ స్టోరేజ్ & డేటా కన్వర్టర్ (Data)',
     storage_desc: 'బిట్స్, బైట్స్, KB, MB, GB, TB, PB, KiB, MiB (డెసిమల్ vs బైనరీ) మరియు డౌన్‌లోడ్ సమయం.',
     temp_name: 'ఉష్ణోగ్రత మార్పిడి (Temperature)',
@@ -369,8 +513,6 @@ const I18N = {
     calc_desc: 'త్రికోణమితి (Deg/Rad), ఘాతాలు, వర్గమూలాలు, లాగరిథమ్స్, ఫ్యాక్టోరియల్స్.',
     sip_name: 'SIP మ్యూచువల్ ఫండ్ సంపద ప్లానర్',
     sip_desc: 'నెలవారీ చిన్న మొత్తాల పొదుపుతో భవిష్యత్తులో సమకూరే సంపద.',
-    margin_name: 'లాభం, మార్జిన్ & ROI శాతం',
-    margin_desc: 'కొన్న ధర, అమ్మిన ధర, ప్రాఫిట్ మార్జిన్ %, మార్కప్ % మరియు ROI.',
     pct_name: 'శాతం & డిస్కౌంట్ లెక్కింపు',
     pct_desc: 'డిస్కౌంట్ ధరలు, శాతాలు మరియు తగ్గిన/పెరిగిన విలువ సులభంగా లెక్కించండి.',
     converter_name: 'కొలతల మార్పిడి (Unit Converter)',
@@ -379,8 +521,6 @@ const I18N = {
     fuel_desc: 'ప్రయాణ దూరం, మైలేజ్, పెట్రోల్ ధర మరియు టోల్ గేట్ల ఖర్చుల పంపకం.',
     restaurant_name: 'హోటల్ బిల్లు & టిప్ పంపకం',
     restaurant_desc: 'భోజనం చేసినప్పుడు బిల్లు మరియు టిప్‌ను స్నేహితుల మధ్య సమానంగా పంచండి.',
-    speed_name: 'వేగం, దూరం, సమయం & పేస్',
-    speed_desc: 'ప్రయాణ సమయం, వేగం (KM/H, MPH), దూరం మరియు రన్నింగ్ పేస్.',
     time_diff_name: 'సమయ వ్యత్యాసం & గంటల లెక్కింపు (Time Diff)',
     time_diff_desc: 'రెండు సమయాల మధ్య గంటలు, నిమిషాలు, సెకన్లు, రాత్రి షిఫ్ట్, డెసిమల్ గంటలు & సమయం కూడిక/తీసివేత.',
     date_calc_name: 'తేదీల వ్యవధి & వయస్సు లెక్కింపు (Date & Age)',
@@ -398,7 +538,7 @@ const I18N = {
     geom_name: '2D వైశాల్యం & 3D ఘనపరిమాణం',
     geom_desc: 'వృత్తం, త్రిభుజం, దీర్ఘచతురస్రం, స్థూపం, గోళం వైశాల్యం మరియు ఘనపరిమాణం.',
     curr_name: 'గ్లోబల్ కరెన్సీ ఎక్స్ఛేంజ్ కన్వర్టర్',
-    curr_desc: 'లైవ్ మార్కెట్ రేట్లతో SGD (₹73.20), USD, EUR, GBP, AED నుంచి INR మార్పిడి & 2-వే స్వాప్.',
+    curr_desc: 'లైవ్ ఫారెక్స్ రేట్లతో USD, SGD, EUR, GBP, AED నుంచి INR మార్పిడి & 2-వే స్వాప్ (ఆఫ్‌లైన్ క్యాష్‌తో).',
     fuel_economy_name: 'వాహన మైలేజ్ & ఇంధన పొదుపు',
     fuel_economy_desc: 'KM/L ⇄ US MPG ⇄ UK MPG ⇄ L/100km మార్పిడి & కిలోమీటరుకు ఖర్చయ్యే పెట్రోల్/డీజిల్ డబ్బులు.',
     meter_vaddi_name: 'డైలీ లోన్ / మీటర్ వడ్డీ (Meter Vaddi)',
@@ -441,11 +581,14 @@ const I18N = {
     appliances_desc: 'ఏసీ, ఫ్రిజ్, ఫ్యాన్లు, మోటార్ వాడే గంటలు, నెలవారీ యూనిట్లు (kWh) & బిల్లు విశ్లేషణ.'
   }
 };
+if (typeof window !== 'undefined') window.I18N = I18N;
 
 // ===================================================================
 // INITIALIZATION
 // ===================================================================
 function initApp() {
+  if (initApp.__done) return;
+  initApp.__done = true;
   initTheme();
   initLanguage();
   initRegionalNavigation();
@@ -459,6 +602,21 @@ function initApp() {
   initPushNotifications();
   initDeveloperPublisher();
   initVideoGuideModal();
+
+  // Handle manifest shortcuts & deep links (?tool=vaddi, ?tool=news, ?view=farm, etc.)
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const toolParam = params.get('tool');
+    const viewParam = params.get('view');
+    if (toolParam === 'news' || viewParam === 'news') {
+      openNewsView();
+    } else if (toolParam) {
+      const normalized = toolParam.startsWith('tool-') ? toolParam : `tool-${toolParam}`;
+      openTool(normalized);
+    } else if (viewParam && typeof window.openPlatformSection === 'function') {
+      window.openPlatformSection(viewParam);
+    }
+  } catch (e) {}
 }
 
 // ===================================================================
@@ -482,35 +640,23 @@ function getDynamicDailyTimestamp() {
 
 function initLiveRatesEngine() {
   const refreshBtn = document.getElementById('btn-refresh-rates');
-  
-  // Load cached rates from localStorage if available
+
+  // Load cached rates from localStorage if available (never stamp current clock as live)
   try {
     const cached = localStorage.getItem('omni_live_rates');
     if (cached) {
       const data = JSON.parse(cached);
-      // Discard stale/obsolete rates below ₹1,00,000 from older app versions
-      if (data.gold_24k_10g && data.gold_24k_10g < 130000) {
-        delete data.gold_24k_10g;
-        delete data.gold_22k_10g;
-        delete data.gold_18k_10g;
-      }
       Object.assign(LIVE_RATES, data);
+      if (data.forexStatus === 'live') LIVE_RATES.forexStatus = 'cached';
+      if (data.bullionStatus === 'live') LIVE_RATES.bullionStatus = 'cached';
     }
-  } catch(e) {}
+  } catch (e) {}
 
-  // Authoritative Groww Hyderabad Daily Bullion Benchmark
-  LIVE_RATES.gold_24k_10g = 137620; // ₹13,762.00 / gram (24K 99.9% purity)
-  LIVE_RATES.gold_22k_10g = 126150; // ₹12,615.00 / gram (22K 91.6% purity)
-  LIVE_RATES.gold_18k_10g = 103220; // ₹10,322.00 / gram (18K 75.0% purity)
-  LIVE_RATES.silver_1kg = 110000;   // ₹110.00 / gram (Silver 999 purity)
-  LIVE_RATES.gold_city = 'Hyderabad';
-  LIVE_RATES.gold_source = 'Groww & Hyderabad Bullion Association';
-  LIVE_RATES.groww_url = 'https://groww.in/gold-rates/gold-rate-today-in-hyderabad';
-  LIVE_RATES.gold_change_24k = '+270.00 (0.20%)';
-  LIVE_RATES.gold_change_22k = '+250.00 (0.20%)';
-  LIVE_RATES.gold_change_18k = '+210.00 (0.20%)';
   LIVE_RATES.isOnline = navigator.onLine;
-  LIVE_RATES.lastUpdated = getDynamicDailyTimestamp();
+  if (!LIVE_RATES.isOnline) {
+    LIVE_RATES.forexStatus = 'offline';
+    if (LIVE_RATES.bullionStatus !== 'unconfigured') LIVE_RATES.bullionStatus = 'offline';
+  }
 
   updateLiveRatesUI();
 
@@ -520,12 +666,10 @@ function initLiveRatesEngine() {
     });
   }
 
-  // 1. Initial automatic fetch on every page load / refresh
   if (navigator.onLine) {
     fetchLiveRates(false);
   }
 
-  // 2. Auto-fetch when internet connection reconnects
   window.addEventListener('online', () => {
     LIVE_RATES.isOnline = true;
     fetchLiveRates(false);
@@ -533,30 +677,24 @@ function initLiveRatesEngine() {
 
   window.addEventListener('offline', () => {
     LIVE_RATES.isOnline = false;
+    LIVE_RATES.forexStatus = 'offline';
+    if (LIVE_RATES.bullionStatus === 'live') LIVE_RATES.bullionStatus = 'cached';
     updateLiveRatesUI();
   });
 
-  // 3. Auto-refresh price every time user returns to the tab
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && navigator.onLine) {
       fetchLiveRates(false);
     }
   });
 
-  // 4. Auto-refresh price every time the browser window gains focus
-  window.addEventListener('focus', () => {
-    if (navigator.onLine) {
-      fetchLiveRates(false);
-    }
-  });
-
-  // 5. Periodic background refresh every 2 minutes while app is open
   setInterval(() => {
     if (navigator.onLine) fetchLiveRates(false);
-  }, 2 * 60 * 1000);
+  }, 5 * 60 * 1000);
 }
 
 function updateLiveRatesUI() {
+  if (typeof document === 'undefined' || !document) return;
   const usdEl = document.getElementById('ticker-usd');
   const sgdEl = document.getElementById('ticker-sgd');
   const goldEl = document.getElementById('ticker-gold');
@@ -564,14 +702,28 @@ function updateLiveRatesUI() {
   const silverEl = document.getElementById('ticker-silver');
   const statusDot = document.getElementById('live-dot');
   const statusText = document.getElementById('live-status-text');
+  const sourceText = document.getElementById('live-source-text');
 
-  if (usdEl) usdEl.textContent = `₹${LIVE_RATES.usd_inr.toFixed(2)}`;
-  if (sgdEl) sgdEl.textContent = `₹${LIVE_RATES.sgd_inr.toFixed(2)}`;
-  if (goldEl) goldEl.textContent = `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')}`;
-  if (gold22El) gold22El.textContent = `₹${Math.round(LIVE_RATES.gold_22k_10g).toLocaleString('en-IN')}`;
-  if (silverEl) silverEl.textContent = `₹${Math.round(LIVE_RATES.silver_1kg).toLocaleString('en-IN')}`;
+  const isForexLive = LIVE_RATES.forexStatus === 'live';
+  const isForexCached = LIVE_RATES.forexStatus === 'cached' && Boolean(LIVE_RATES.usd_inr);
+  const isBullionVerified = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live';
+  const isBullionCached = LIVE_RATES.bullionStatus === 'cached' && Boolean(LIVE_RATES.gold_24k_10g);
+  const isBullionLive = isBullionVerified || isBullionCached;
 
-  // Update in-tool live Hyderabad Gold Tracker banner elements if currently open
+  if (usdEl) usdEl.textContent = LIVE_RATES.usd_inr ? `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}` : 'N/A';
+  if (sgdEl) sgdEl.textContent = LIVE_RATES.sgd_inr ? `₹${Number(LIVE_RATES.sgd_inr).toFixed(2)}` : 'N/A';
+
+  if (isBullionLive && LIVE_RATES.gold_24k_10g) {
+    if (goldEl) goldEl.textContent = `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')}`;
+    if (gold22El) gold22El.textContent = LIVE_RATES.gold_22k_10g ? `₹${Math.round(LIVE_RATES.gold_22k_10g).toLocaleString('en-IN')}` : 'See IBJA';
+    if (silverEl) silverEl.textContent = LIVE_RATES.silver_1kg ? `₹${Math.round(LIVE_RATES.silver_1kg).toLocaleString('en-IN')}` : 'See IBJA';
+  } else {
+    if (goldEl) goldEl.textContent = '–';
+    if (gold22El) gold22El.textContent = '–';
+    if (silverEl) silverEl.textContent = '–';
+  }
+
+  // Update in-tool Gold Tracker banner elements if currently open
   const hyd24kEl = document.getElementById('hyd-rate-24k');
   const hyd22kEl = document.getElementById('hyd-rate-22k');
   const hyd18kEl = document.getElementById('hyd-rate-18k');
@@ -588,77 +740,145 @@ function updateLiveRatesUI() {
   if (hyd18kEl) hyd18kEl.textContent = `₹${Math.round(LIVE_RATES.gold_18k_10g / 10).toLocaleString('en-IN')}`;
   if (hydSilverEl) hydSilverEl.textContent = `₹${Math.round(LIVE_RATES.silver_1kg / 1000).toLocaleString('en-IN')}`;
 
-  if (hyd24kSub) hyd24kSub.textContent = `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')} / 10gm`;
-  if (hyd22kSub) hyd22kSub.textContent = `₹${Math.round(LIVE_RATES.gold_22k_10g).toLocaleString('en-IN')} / 10gm`;
-  if (hyd18kSub) hyd18kSub.textContent = `₹${Math.round(LIVE_RATES.gold_18k_10g).toLocaleString('en-IN')} / 10gm`;
-  if (hydSilverSub) hydSilverSub.textContent = `₹${Math.round(LIVE_RATES.silver_1kg).toLocaleString('en-IN')} / 1 KG`;
+  if (hyd24kSub) hyd24kSub.textContent = `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')} / 10gm (${isBullionVerified ? 'IBJA' : isBullionCached ? 'Cached' : 'Manual'})`;
+  if (hyd22kSub) hyd22kSub.textContent = `₹${Math.round(LIVE_RATES.gold_22k_10g).toLocaleString('en-IN')} / 10gm (${isBullionVerified ? 'IBJA' : isBullionCached ? 'Cached' : 'Manual'})`;
+  if (hyd18kSub) hyd18kSub.textContent = `₹${Math.round(LIVE_RATES.gold_18k_10g).toLocaleString('en-IN')} / 10gm (${isBullionVerified ? 'IBJA' : isBullionCached ? 'Cached' : 'Manual'})`;
+  if (hydSilverSub) hydSilverSub.textContent = `₹${Math.round(LIVE_RATES.silver_1kg).toLocaleString('en-IN')} / 1 KG (${isBullionVerified ? 'IBJA' : isBullionCached ? 'Cached' : 'Manual'})`;
 
-  if (hydUpdEl) hydUpdEl.textContent = LIVE_RATES.lastUpdated || getDynamicDailyTimestamp();
+  if (hydUpdEl) hydUpdEl.textContent = LIVE_RATES.lastUpdated || (isBullionLive ? getDynamicDailyTimestamp() : 'IBJA Verified / Local Quote');
 
-  // 1. Sync Gold Jewellery Tool (#gd-r, #btn-run-gd)
-  const purSelect = document.getElementById('gd-pur');
-  const rInput = document.getElementById('gd-r');
-  if (purSelect && rInput) {
-    const p = purSelect.value;
-    if (p === '24') rInput.value = LIVE_RATES.gold_24k_10g;
-    else if (p === '22') rInput.value = LIVE_RATES.gold_22k_10g;
-    else if (p === '18') rInput.value = LIVE_RATES.gold_18k_10g;
-    
-    const runBtn = document.getElementById('btn-run-gd');
-    if (runBtn && typeof runBtn.click === 'function') runBtn.click();
-  }
-
-  // 2. Sync Currency Converter (#cr-upd, #btn-run-cr)
   const crUpdEl = document.getElementById('cr-upd');
-  if (crUpdEl) crUpdEl.textContent = LIVE_RATES.lastUpdated || getDynamicDailyTimestamp();
+  if (crUpdEl) crUpdEl.textContent = LIVE_RATES.lastUpdated || 'Cached / Offline';
   const crRunBtn = document.getElementById('btn-run-cr');
   if (crRunBtn && typeof crRunBtn.click === 'function') crRunBtn.click();
 
-  // 3. Sync Old Gold Exchange (#gx-rate24, #btn-run-gx)
-  const gxRate24 = document.getElementById('gx-rate24');
-  if (gxRate24) {
-    gxRate24.value = Math.round(LIVE_RATES.gold_24k_10g / 10);
-    const gxRunBtn = document.getElementById('btn-run-gx');
-    if (gxRunBtn && typeof gxRunBtn.click === 'function') gxRunBtn.click();
-  }
-
-  // 4. Sync Gold Loan (#gl-rate, #btn-run-gl)
-  const glRate = document.getElementById('gl-rate');
-  if (glRate) {
-    glRate.value = LIVE_RATES.gold_24k_10g;
-    const glRunBtn = document.getElementById('btn-run-gl');
-    if (glRunBtn && typeof glRunBtn.click === 'function') glRunBtn.click();
-  }
-
-  // 5. Sync Gold Chit Scheme (#gc-gold-rate, #btn-run-gc)
-  const gcRate = document.getElementById('gc-gold-rate');
-  if (gcRate) {
-    gcRate.value = LIVE_RATES.gold_22k_10g;
-    const gcRunBtn = document.getElementById('btn-run-gc');
-    if (gcRunBtn && typeof gcRunBtn.click === 'function') gcRunBtn.click();
-  }
-
   if (statusDot && statusText) {
     const isTe = STATE.lang === 'te';
-    statusDot.textContent = '🟢';
-    const timeStr = LIVE_RATES.lastUpdated || getDynamicDailyTimestamp();
-    statusText.textContent = isTe ? `హైదరాబాద్ లైవ్ రేట్లు (${timeStr})` : `Live Rates Active (${timeStr})`;
-    statusText.style.color = 'var(--success, #16a34a)';
+    const timeStr = LIVE_RATES.lastUpdated || (isTe ? 'నమోదు కాలేదు' : 'Not yet synced');
+    const blLabel = isBullionVerified
+      ? (isTe ? 'IBJA ధృవీకరించబడింది' : 'IBJA Verified')
+      : isBullionCached
+        ? (isTe ? 'క్యాష్ (చివరి రేటు)' : 'Cached Last Verified')
+        : (isTe ? 'IBJA కీ పెండింగ్' : 'IBJA Pending');
+    if (!LIVE_RATES.isOnline) {
+      statusDot.textContent = '🟠';
+      statusText.textContent = isTe
+        ? `ఆఫ్‌లైన్ క్యాష్ (చివరి అప్‌డేట్: ${timeStr}) • ${blLabel}`
+        : `Offline Cached Rates (Last Updated: ${timeStr}) • ${blLabel}`;
+      statusText.style.color = '#d97706';
+    } else if (isForexLive || isForexCached) {
+      const fxTag = isForexLive
+        ? (isTe ? 'ఫారెక్స్ లైవ్' : 'Forex Live')
+        : (isTe ? 'ఫారెక్స్ క్యాష్ (Last Updated)' : 'Forex Cached (Last Updated');
+      statusDot.textContent = isForexLive ? '🟢' : '🟠';
+      statusText.textContent = isTe
+        ? `${fxTag}: ${timeStr}) • బంగారం: ${blLabel}`
+        : `${fxTag}: ${timeStr}${isForexLive ? '' : ')'} • Bullion: ${blLabel}`;
+      statusText.style.color = isForexLive ? 'var(--primary, #15803d)' : '#d97706';
+    } else if (LIVE_RATES.forexStatus === 'error') {
+      statusDot.textContent = LIVE_RATES.lastUpdated ? '🟠' : '🔴';
+      statusText.textContent = LIVE_RATES.lastUpdated
+        ? (isTe ? `క్యాష్ రేట్లు (చివరి అప్‌డేట్: ${timeStr})` : `Cached Rates (Last Updated: ${timeStr})`)
+        : (isTe ? 'లైవ్ API విఫలమైంది (రేట్లు అందుబాటులో లేవు)' : 'Live API Unavailable');
+      statusText.style.color = LIVE_RATES.lastUpdated ? '#d97706' : '#dc2626';
+    } else {
+      statusDot.textContent = '🟡';
+      statusText.textContent = isTe ? `రేట్లు తనిఖీ చేస్తోంది...` : `Checking live rates...`;
+      statusText.style.color = 'var(--text-sub)';
+    }
+  }
+  if (sourceText) {
+    const fxSrc = LIVE_RATES.forexSource || 'Pending';
+    const blSrc = LIVE_RATES.bullionSource || 'IBJA Verified (use local quote in Gold tool)';
+    sourceText.textContent = `Sources: Forex (${fxSrc}) | Bullion (${blSrc})`;
   }
 }
 
+async function fetchWithTimeoutAndRetry(url, timeoutMs = 6000, retries = 1) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(url, { cache: 'no-cache', signal: controller?.signal });
+      if (timer) clearTimeout(timer);
+      return res;
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('Fetch timeout');
+}
+
 async function fetchLiveRates(manual = false) {
+  if (typeof document === 'undefined' || !document) return;
   const refreshBtn = document.getElementById('btn-refresh-rates');
   const inToolRefreshBtn = document.getElementById('btn-hyd-refresh');
   const refreshMsg = document.getElementById('hyd-refresh-msg');
-  
+
   if (refreshBtn) refreshBtn.classList.add('loading');
   if (inToolRefreshBtn) inToolRefreshBtn.classList.add('loading');
 
+  let updated = false;
+
   try {
-    // 1. Fetch live forex exchange rates from open.er-api.com
-    try {
-      const res = await fetch('https://open.er-api.com/v6/latest/USD', { cache: 'no-cache' });
+    // 1. Query server-side Forex/Rates + official IBJA Bullion API concurrently with timeout & retry
+    const [ratesOutcome, ibjaOutcome] = await Promise.allSettled([
+      fetchWithTimeoutAndRetry('/api/rates', 6000, 1),
+      fetchWithTimeoutAndRetry('/api/bullion/latest', 6000, 1)
+    ]);
+
+    if (ratesOutcome.status === 'fulfilled' && ratesOutcome.value.ok) {
+      const payload = await ratesOutcome.value.json();
+      if (payload && payload.forex && payload.forex.rates && payload.forex.rates.INR) {
+        LIVE_RATES.rates = Object.assign({}, LIVE_RATES.rates, payload.forex.rates);
+        LIVE_RATES.usd_inr = payload.forex.rates.INR;
+        if (payload.forex.rates.SGD) LIVE_RATES.sgd_inr = payload.forex.rates.INR / payload.forex.rates.SGD;
+        if (payload.forex.rates.EUR) LIVE_RATES.eur_inr = payload.forex.rates.INR / payload.forex.rates.EUR;
+        if (payload.forex.rates.GBP) LIVE_RATES.gbp_inr = payload.forex.rates.INR / payload.forex.rates.GBP;
+        if (payload.forex.rates.AED) LIVE_RATES.aed_inr = payload.forex.rates.INR / payload.forex.rates.AED;
+        if (payload.forex.rates.SAR) LIVE_RATES.sar_inr = payload.forex.rates.INR / payload.forex.rates.SAR;
+        LIVE_RATES.forexSource = payload.forex.source || 'open.er-api.com via AgroCalc';
+        LIVE_RATES.forexStatus = payload.forex.status || 'live';
+        LIVE_RATES.lastUpdated = payload.lastUpdatedFormatted || getDynamicDailyTimestamp();
+        updated = true;
+      }
+      if (payload && payload.bullion && payload.bullion.status === 'live') {
+        LIVE_RATES.gold_24k_10g = payload.bullion.gold_24k_10g;
+        LIVE_RATES.gold_22k_10g = payload.bullion.gold_22k_10g;
+        LIVE_RATES.gold_18k_10g = payload.bullion.gold_18k_10g;
+        LIVE_RATES.silver_1kg = payload.bullion.silver_1kg;
+        LIVE_RATES.bullionSource = payload.bullion.source || 'Metals API';
+        LIVE_RATES.bullionStatus = 'live';
+      }
+    }
+
+    // Prefer official verified IBJA feed when present in Postgres
+    if (ibjaOutcome.status === 'fulfilled' && ibjaOutcome.value.ok) {
+      const ibja = await ibjaOutcome.value.json();
+      if (ibja && ibja.ok && Array.isArray(ibja.rates) && ibja.rates.length > 0) {
+        const findR = (m, p) => ibja.rates.find((r) => r.metal === m && r.purity === p && r.session === ibja.activeSession && r.verified) ||
+          ibja.rates.find((r) => r.metal === m && r.purity === p && r.verified);
+        const g999 = findR('gold', '999');
+        const g916 = findR('gold', '916');
+        const g750 = findR('gold', '750');
+        const s999 = findR('silver', '999');
+        if (g999) LIVE_RATES.gold_24k_10g = g999.rate;
+        if (g916) LIVE_RATES.gold_22k_10g = g916.rate;
+        if (g750) LIVE_RATES.gold_18k_10g = g750.rate;
+        if (s999) LIVE_RATES.silver_1kg = s999.rate;
+        LIVE_RATES.bullionStatus = ibja.status === 'verified' ? 'verified' : 'cached';
+        LIVE_RATES.bullionSource = `${ibja.source || 'IBJA Official'} (${ibja.activeSession || ''} ${ibja.rateDate || ''})`;
+      } else if (ibja && LIVE_RATES.bullionStatus !== 'live') {
+        LIVE_RATES.bullionStatus = ibja.status || 'unconfigured';
+        LIVE_RATES.bullionSource = ibja.message || 'IBJA API credentials pending';
+      }
+    }
+
+    // 2. Direct fallback for public Forex feed if /api/rates unavailable
+    if (!updated) {
+      const res = await fetchWithTimeoutAndRetry('https://open.er-api.com/v6/latest/USD', 6000, 1);
       if (res.ok) {
         const data = await res.json();
         if (data && data.rates && data.rates.INR) {
@@ -676,54 +896,55 @@ async function fetchLiveRates(manual = false) {
           if (data.rates.AUD) LIVE_RATES.aud_inr = data.rates.INR / data.rates.AUD;
           if (data.rates.MYR) LIVE_RATES.myr_inr = data.rates.INR / data.rates.MYR;
           if (data.rates.JPY) LIVE_RATES.jpy_inr = data.rates.INR / data.rates.JPY;
+          LIVE_RATES.forexSource = 'open.er-api.com';
+          LIVE_RATES.forexStatus = 'live';
+          LIVE_RATES.lastUpdated = getDynamicDailyTimestamp();
+          updated = true;
         }
       }
-    } catch(e) {}
+    }
 
-    // 2. Authoritative Hyderabad Bullion & Groww Daily Benchmark Rates
-    // Exact official market rates for Hyderabad (Source: https://groww.in/gold-rates/gold-rate-today-in-hyderabad)
-    LIVE_RATES.gold_24k_10g = 137620; // ₹13,762.00 / gram (24K 99.9% purity)
-    LIVE_RATES.gold_22k_10g = 126150; // ₹12,615.00 / gram (22K 91.6% purity)
-    LIVE_RATES.gold_18k_10g = 103220; // ₹10,322.00 / gram (18K 75.0% purity)
-    LIVE_RATES.silver_1kg = 110000;   // ₹110.00 / gram (Silver 999 purity)
-    LIVE_RATES.gold_city = 'Hyderabad';
-    LIVE_RATES.gold_source = 'Groww & Hyderabad Bullion Association';
-    LIVE_RATES.groww_url = 'https://groww.in/gold-rates/gold-rate-today-in-hyderabad';
-    LIVE_RATES.gold_change_24k = '+270.00 (0.20%)';
-    LIVE_RATES.gold_change_22k = '+250.00 (0.20%)';
-    LIVE_RATES.gold_change_18k = '+210.00 (0.20%)';
-    LIVE_RATES.lastUpdated = getDynamicDailyTimestamp();
-    LIVE_RATES.isLive = true;
+    LIVE_RATES.isLive = LIVE_RATES.forexStatus === 'live';
 
-    localStorage.setItem('omni_live_rates', JSON.stringify({
-      usd_inr: LIVE_RATES.usd_inr,
-      sgd_inr: LIVE_RATES.sgd_inr,
-      eur_inr: LIVE_RATES.eur_inr,
-      gbp_inr: LIVE_RATES.gbp_inr,
-      aed_inr: LIVE_RATES.aed_inr,
-      sar_inr: LIVE_RATES.sar_inr,
-      kwd_inr: LIVE_RATES.kwd_inr,
-      qar_inr: LIVE_RATES.qar_inr,
-      cad_inr: LIVE_RATES.cad_inr,
-      aud_inr: LIVE_RATES.aud_inr,
-      myr_inr: LIVE_RATES.myr_inr,
-      jpy_inr: LIVE_RATES.jpy_inr,
-      rates: LIVE_RATES.rates,
-      gold_24k_10g: LIVE_RATES.gold_24k_10g,
-      gold_22k_10g: LIVE_RATES.gold_22k_10g,
-      gold_18k_10g: LIVE_RATES.gold_18k_10g,
-      silver_1kg: LIVE_RATES.silver_1kg,
-      gold_city: 'Hyderabad',
-      lastUpdated: LIVE_RATES.lastUpdated,
-      isLive: true
-    }));
-
-    if (refreshMsg) {
-      refreshMsg.style.display = 'block';
-      setTimeout(() => { refreshMsg.style.display = 'none'; }, 3000);
+    if (updated) {
+      localStorage.setItem('omni_live_rates', JSON.stringify({
+        usd_inr: LIVE_RATES.usd_inr,
+        sgd_inr: LIVE_RATES.sgd_inr,
+        eur_inr: LIVE_RATES.eur_inr,
+        gbp_inr: LIVE_RATES.gbp_inr,
+        aed_inr: LIVE_RATES.aed_inr,
+        sar_inr: LIVE_RATES.sar_inr,
+        kwd_inr: LIVE_RATES.kwd_inr,
+        qar_inr: LIVE_RATES.qar_inr,
+        cad_inr: LIVE_RATES.cad_inr,
+        aud_inr: LIVE_RATES.aud_inr,
+        myr_inr: LIVE_RATES.myr_inr,
+        jpy_inr: LIVE_RATES.jpy_inr,
+        rates: LIVE_RATES.rates,
+        forexSource: LIVE_RATES.forexSource,
+        forexStatus: LIVE_RATES.forexStatus,
+        bullionSource: LIVE_RATES.bullionSource,
+        bullionStatus: LIVE_RATES.bullionStatus,
+        gold_24k_10g: LIVE_RATES.gold_24k_10g,
+        gold_22k_10g: LIVE_RATES.gold_22k_10g,
+        gold_18k_10g: LIVE_RATES.gold_18k_10g,
+        silver_1kg: LIVE_RATES.silver_1kg,
+        lastUpdated: LIVE_RATES.lastUpdated,
+        isLive: LIVE_RATES.isLive
+      }));
+      if (refreshMsg) {
+        refreshMsg.style.display = 'block';
+        setTimeout(() => { refreshMsg.style.display = 'none'; }, 3000);
+      }
+    } else {
+      LIVE_RATES.forexStatus = navigator.onLine ? (LIVE_RATES.lastUpdated ? 'cached' : 'error') : 'offline';
+      LIVE_RATES.isLive = false;
+      if (manual) showToast(STATE.lang === 'te' ? '⚠️ లైవ్ రేట్లు పొందలేకపోయాము. చివరి క్యాష్ రేట్లు చూపబడుతున్నాయి.' : '⚠️ Live rates unreachable. Showing last cached rates.');
     }
   } catch (err) {
-    console.log('Using Groww Hyderabad benchmark rates:', err.message);
+    LIVE_RATES.forexStatus = navigator.onLine ? (LIVE_RATES.lastUpdated ? 'cached' : 'error') : 'offline';
+    LIVE_RATES.isLive = false;
+    if (manual) showToast(STATE.lang === 'te' ? '⚠️ లైవ్ రేట్లు పొందలేకపోయాము. చివరి క్యాష్ రేట్లు చూపబడుతున్నాయి.' : '⚠️ Live rates unreachable. Showing last cached rates.');
   } finally {
     if (refreshBtn) refreshBtn.classList.remove('loading');
     if (inToolRefreshBtn) inToolRefreshBtn.classList.remove('loading');
@@ -892,19 +1113,31 @@ function initTheme() {
 function initLanguage() {
   const langBtn = document.getElementById('lang-toggle-btn');
   const langBtnText = document.getElementById('lang-btn-text');
+  window.applyLang = applyLang;
 
   function applyLang(lang) {
     STATE.lang = lang;
     localStorage.setItem('omni_lang', lang);
+    document.documentElement.lang = lang === 'te' ? 'te' : 'en';
     const t = I18N[lang];
 
     langBtnText.textContent = t.langBtn;
+    const searchEl = document.getElementById('tool-search');
+    if (searchEl) {
+      searchEl.placeholder = lang === 'te'
+        ? '101+ కాలిక్యులేటర్లలో వెతకండి (వడ్డీ, ధరణి, EMI...)'
+        : 'Search 101+ calculators (vaddi, dharani, EMI, gold...)';
+    }
     document.getElementById('txt-app-sub').textContent = t.appSub;
     document.getElementById('txt-banner-title').textContent = t.bannerTitle;
     document.getElementById('txt-banner-sub').textContent = t.bannerSub;
     document.getElementById('txt-popular-label').textContent = t.popularLabel;
     document.getElementById('txt-back-home').textContent = t.backHome;
     document.getElementById('txt-history-title').textContent = t.historyTitle;
+
+    document.querySelectorAll('[data-en][data-te]').forEach((el) => {
+      el.textContent = lang === 'te' ? el.getAttribute('data-te') : el.getAttribute('data-en');
+    });
 
     const navHome = document.getElementById('lbl-nav-home');
     const navCalc = document.getElementById('lbl-nav-calc');
@@ -931,9 +1164,21 @@ function initLanguage() {
       if (t[key]) el.textContent = t[key];
     });
 
-    // Re-render currently opened tool if any
+    // Re-render currently opened tool if any (preserving entered input values)
     if (STATE.currentTool) {
+      const _snap = {};
+      document.querySelectorAll('#tool-view-content input[id], #tool-view-content select[id], #tool-view-content textarea[id]').forEach((el) => {
+        _snap[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value;
+      });
       openTool(STATE.currentTool);
+      Object.entries(_snap).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.type === 'checkbox' || el.type === 'radio') el.checked = Boolean(val);
+        else el.value = val;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
     }
     // Re-render Farmers News Hub immediately in selected language
     if (typeof renderFarmersNewsHub === 'function') {
@@ -945,7 +1190,7 @@ function initLanguage() {
   }
 
   langBtn.addEventListener('click', () => {
-    applyLang(STATE.lang === 'en' ? 'te' : 'en');
+    (window.applyLang || applyLang)(STATE.lang === 'en' ? 'te' : 'en');
   });
 
   applyLang(STATE.lang);
@@ -1003,8 +1248,10 @@ function initToolNavigation() {
 
   function goHome() {
     STATE.currentTool = null;
+    const platView = document.getElementById('view-platform');
     if (toolView) { toolView.classList.remove('view-active'); toolView.classList.add('view-hidden'); }
     if (newsView) { newsView.classList.remove('view-active'); newsView.classList.add('view-hidden'); }
+    if (platView) { platView.classList.remove('view-active'); platView.classList.add('view-hidden'); }
     if (homeView) { homeView.classList.remove('view-hidden'); homeView.classList.add('view-active'); }
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -1063,9 +1310,11 @@ function openNewsView() {
   const homeView = document.getElementById('view-dashboard');
   const toolView = document.getElementById('view-tool-detail');
   const newsView = document.getElementById('view-farmers-news');
+  const platView = document.getElementById('view-platform');
 
   if (homeView) { homeView.classList.remove('view-active'); homeView.classList.add('view-hidden'); }
   if (toolView) { toolView.classList.remove('view-active'); toolView.classList.add('view-hidden'); }
+  if (platView) { platView.classList.remove('view-active'); platView.classList.add('view-hidden'); }
   if (newsView) { newsView.classList.remove('view-hidden'); newsView.classList.add('view-active'); }
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -1130,32 +1379,59 @@ function initSearch() {
   searchInput.addEventListener('input', () => {
     const q = searchInput.value.toLowerCase().trim();
     clearBtn.style.display = q ? 'block' : 'none';
+    const noResEl = document.getElementById('search-no-results');
 
-    if (STATE.currentTool && q) {
-      document.getElementById('view-tool-detail').classList.add('view-hidden');
-      document.getElementById('view-dashboard').classList.remove('view-hidden');
-      document.getElementById('view-dashboard').classList.add('view-active');
+    if (q) {
+      STATE.currentTool = null;
+      ['view-tool-detail', 'view-farmers-news', 'view-platform'].forEach((vid) => {
+        const el = document.getElementById(vid);
+        if (el) { el.classList.remove('view-active'); el.classList.add('view-hidden'); }
+      });
+      const hv = document.getElementById('view-dashboard');
+      if (hv) { hv.classList.remove('view-hidden'); hv.classList.add('view-active'); }
     }
 
-    cards.forEach(card => {
-      const text = card.innerText.toLowerCase();
+    let matchCount = 0;
+    document.querySelectorAll('#view-dashboard .dashboard-category:not(#favorites-section):not(#recent-section) .tool-card[data-open]').forEach(card => {
+      const text = window.AgroCore?.getCardSearchBlob
+        ? window.AgroCore.getCardSearchBlob(card)
+        : (card.innerText || card.textContent || '').toLowerCase();
       if (!q || text.includes(q)) {
         card.style.display = 'flex';
+        if (q) card.classList.remove('is-cat-collapsed');
+        matchCount++;
       } else {
         card.style.display = 'none';
       }
     });
 
+    if (!q && typeof window.AgroCore?.initSectionCollapse === 'function') {
+      window.AgroCore.initSectionCollapse();
+    }
+
     catSections.forEach(sec => {
+      if (sec.id === 'favorites-section' || sec.id === 'recent-section') {
+        if (q) sec.style.display = 'none';
+        return;
+      }
       const visibleCards = Array.from(sec.querySelectorAll('.tool-card')).filter(c => c.style.display !== 'none');
       if (q && visibleCards.length === 0) sec.style.display = 'none';
-      else {
-        // Also check if category matches current region
-        if (STATE.currentRegion === 'all' || sec.dataset.regionGroup === STATE.currentRegion) {
-          sec.style.display = 'block';
-        }
+      else if (q || STATE.currentRegion === 'all' || sec.dataset.regionGroup === STATE.currentRegion) {
+        sec.style.display = 'block';
       }
     });
+
+    if (noResEl) {
+      if (q && matchCount === 0) {
+        const isTe = STATE.lang === 'te';
+        noResEl.textContent = isTe
+          ? `🔍 "${searchInput.value.trim()}" కోసం కాలిక్యులేటర్లు కనుగొనబడలేదు. 'వడ్డీ', 'ధరణి', 'కాటా', 'బంగారం' లేదా 'EMI' ప్రయత్నించండి.`
+          : `🔍 No matching calculators found for "${searchInput.value.trim()}". Try "vaddi", "gajam", "kata", "gold", "drip", or "emi".`;
+        noResEl.style.display = 'block';
+      } else {
+        noResEl.style.display = 'none';
+      }
+    }
   });
 
   clearBtn.addEventListener('click', () => {
@@ -1555,7 +1831,7 @@ function renderVaddiTool(container, isTe) {
         </div>
         <div class="form-group">
           <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'చెల్లింపు తేదీ (SETTLEMENT DATE):' : 'SETTLEMENT DATE'}</label>
-          <input type="date" id="v-end" class="form-control" value="2026-11-14">
+          <input type="date" id="v-end" class="form-control" value="${new Date().toISOString().slice(0, 10)}">
         </div>
       </div>
 
@@ -1582,6 +1858,11 @@ function renderVaddiTool(container, isTe) {
     const outCard = document.getElementById('v-output');
     if (!outCard) return;
 
+    if (P < 0 || r < 0) {
+      outCard.innerHTML = `<div class="weather-advisory-box" style="border-color:#dc2626; background:#fef2f2; color:#991b1b;">⚠️ ${isTe ? 'అసలు మరియు వడ్డీ రేటు 0 లేదా అంతకంటే ఎక్కువగా ఉండాలి.' : 'Principal amount and interest rate must be 0 or greater.'}</div>`;
+      return;
+    }
+
     let months = 0;
     let days = 0;
     let totalDays = 0;
@@ -1594,6 +1875,11 @@ function renderVaddiTool(container, isTe) {
       const d1 = new Date(sVal);
       const d2 = new Date(eVal);
       if (isNaN(d1) || isNaN(d2)) return;
+
+      if (d2 < d1) {
+        outCard.innerHTML = `<div class="weather-advisory-box" style="border-color:#dc2626; background:#fef2f2; color:#991b1b;">⚠️ ${isTe ? 'చెల్లింపు తేదీ అప్పు తీసుకున్న తేదీ కంటే ముందుగా ఉండకూడదు.' : 'Settlement date cannot be earlier than the loan taken date.'}</div>`;
+        return;
+      }
 
       totalDays = Math.max(0, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
 
@@ -2392,6 +2678,7 @@ function renderTractorTool(container, isTe) {
 
 // 4. PLOT AREA & DHARANI BREAKDOWN
 function renderPlotTool(container, isTe) {
+  const regCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.telanganaRegistration) || { stampDutyPlusRegPct: 7.5, agriRegPct: 6.0 };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -2434,10 +2721,10 @@ function renderPlotTool(container, isTe) {
       <div class="form-grid-2">
         <div class="form-group">
           <label>${isTe ? 'స్టాంప్ డ్యూటీ + రిజిస్ట్రేషన్ (%):' : 'Stamp Duty + Registration (%):'}</label>
-          <input type="number" step="0.5" id="pt-reg" class="form-control" value="7.5">
+          <input type="number" step="0.5" id="pt-reg" class="form-control" value="${regCfg.stampDutyPlusRegPct}">
           <div class="preset-row">
-            <button type="button" class="preset-pill" onclick="setPreset('pt-reg', '6.0', this)">6.0% (Agri)</button>
-            <button type="button" class="preset-pill active" onclick="setPreset('pt-reg', '7.5', this)">7.5% (Telangana Non-Agri)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('pt-reg', '${regCfg.agriRegPct}', this)">${regCfg.agriRegPct}% (Agri)</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('pt-reg', '${regCfg.stampDutyPlusRegPct}', this)">${regCfg.stampDutyPlusRegPct}% (Telangana Non-Agri)</button>
             <button type="button" class="preset-pill" onclick="setPreset('pt-reg', '6.5', this)">6.5%</button>
           </div>
         </div>
@@ -5581,6 +5868,7 @@ function renderDairyTool(container, isTe) {
 }
 
 function renderGoldTool(container, isTe) {
+  const isBullionVerified = LIVE_RATES.bullionStatus === 'live';
   const cur22k = LIVE_RATES.gold_22k_10g || 126150;
   const cur24k = LIVE_RATES.gold_24k_10g || 137620;
   const cur18k = LIVE_RATES.gold_18k_10g || 103220;
@@ -5593,77 +5881,79 @@ function renderGoldTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
-        <h3>${isTe ? '✨ బంగారం & వెండి కొనుగోలు బిల్లు (హైదరాబాద్ లైవ్ రేట్లు)' : '✨ Gold & Silver Jewellery Billing (Hyderabad Live Rates)'}</h3>
-        <p>${isTe ? 'హైదరాబాద్ బులియన్ మార్కెట్ & Groww లైవ్ 22K/24K/18K రేట్లు, తరుగు (VA%), కూలీ, 3% జీఎస్టీ మరియు పాత బంగారం ఎక్స్ఛేంజ్.' : 'Calculate gold & silver jewellery with live Hyderabad 22K/24K/18K benchmark rates (Groww official), wastage/VA%, making charges, 3% GST, and old gold exchange.'}</p>
+        <h3>${isTe ? '✨ బంగారం & వెండి కొనుగోలు బిల్లు' : '✨ Gold & Silver Jewellery Billing'}</h3>
+        <p>${isTe ? '22K/24K/18K బంగారం, తరుగు (VA%), కూలీ, 3% జీఎస్టీ మరియు పాత బంగారం ఎక్స్ఛేంజ్. అధికారిక IBJA రేట్ల కోసం IBJA పేజీ చూడండి.' : 'Calculate gold & silver jewellery with wastage/VA%, making charges, 3% GST, and old gold exchange. Use verified IBJA rates or enter your local jeweller quote.'}</p>
       </div>
 
-      <!-- Hyderabad Daily Gold & Silver Rate Tracker Banner (Groww Benchmark) -->
+      <!-- Bullion Rate Reference / IBJA Link Banner -->
       <div class="gold-hyd-tracker-banner">
         <div class="hyd-tracker-header">
           <div class="hyd-title-group">
-            <span class="hyd-pulse-dot">🟢</span>
+            <span class="hyd-pulse-dot">${isBullionVerified ? '🟢' : '🟡'}</span>
             <div>
               <h4 class="hyd-tracker-title">
-                ${isTe ? '📍 హైదరాబాద్ డైలీ గోల్డ్ & వెండి రేట్లు (Hyderabad Daily Bullion Rates)' : '📍 Hyderabad Daily Gold & Silver Rates (Groww Benchmark)'}
+                ${isTe ? '🪙 బంగారం & వెండి రేటు సూచన (IBJA / మాన్యువల్)' : '🪙 Gold & Silver Rate Reference (IBJA / Local Quote)'}
               </h4>
               <p class="hyd-tracker-sub">
-                ${isTe ? 'తెలంగాణ బులియన్ అసోసియేషన్ & Groww లైవ్ మార్కెట్ ప్రకారం ప్రతి రీఫ్రెష్‌లో అప్‌డేట్ అవుతుంది.' : 'Live market tracking calibrated daily against Groww Hyderabad Bullion & Jewellers Association.'}
+                ${isBullionVerified
+                  ? (isTe ? 'ధృవీకరించబడిన IBJA / API రేట్లు లోడ్ అయ్యాయి.' : 'Verified bullion benchmark rates loaded. Tap any purity card to apply.')
+                  : (isTe ? 'లైవ్ బులియన్ API కీ సెట్ చేయబడలేదు — క్రింది ఇన్‌పుట్‌లో మీ స్థానిక రేటును నమోదు చేయండి లేదా IBJA పేజీ చూడండి.' : 'Live IBJA/Bullion verification pending — values below are editable reference figures, not live quotes.')}
               </p>
             </div>
           </div>
           <div class="hyd-actions-group">
             <button type="button" class="btn-hyd-refresh" id="btn-hyd-refresh" title="${isTe ? 'ధర రీఫ్రెష్ చేయండి' : 'Refresh Price Now'}">
-              <span class="refresh-icon">🔄</span> <span id="txt-hyd-refresh">${isTe ? 'ధర రీఫ్రెష్' : 'Update Price'}</span>
+              <span class="refresh-icon">🔄</span> <span id="txt-hyd-refresh">${isTe ? 'ధర రీఫ్రెష్' : 'Sync Rates'}</span>
             </button>
-            <a href="https://groww.in/gold-rates/gold-rate-today-in-hyderabad" target="_blank" rel="noopener" class="btn-groww-link" title="Open Groww Hyderabad Gold Page">
-              <span>📈 Track on Groww ↗</span>
+            <a href="./gold-silver-rates.html" class="btn-groww-link" title="Open Official IBJA Gold & Silver Rates Page">
+              <span>🪙 IBJA Rates & Charts ↗</span>
             </a>
           </div>
         </div>
 
         <div id="hyd-refresh-msg" style="display:none; padding:0.4rem 0.75rem; margin-bottom:0.75rem; background:rgba(34,197,94,0.15); border:1px solid #16a34a; border-radius:6px; color:#15803d; font-size:0.8rem; font-weight:600;">
-          ✓ ${isTe ? 'హైదరాబాద్ లైవ్ రేట్లు గ్రో (Groww) బెంచ్‌మార్క్‌తో విజయవంతంగా అప్‌డేట్ చేయబడ్డాయి!' : 'Hyderabad Live Gold Rates updated to Groww daily benchmark (14 Nov 2026)!'}
+          ✓ ${isTe ? 'రేట్లు అప్‌డేట్ చేయబడ్డాయి.' : 'Rates sync completed.'}
         </div>
 
-        <!-- 4 Bullion Benchmark Cards -->
+        <!-- 4 Editable Reference Cards -->
         <div class="hyd-rates-grid">
-          <div class="hyd-rate-card hyd-24k" id="hyd-card-24k" title="Click to apply 24K rate">
-            <span class="rate-badge">24 Karat (99.9% Pure)</span>
+          <div class="hyd-rate-card hyd-24k" id="hyd-card-24k" title="Click to apply 24K reference rate">
+            <span class="rate-badge">24 Karat (999)</span>
             <span class="rate-main-val" id="hyd-rate-24k">₹${p1g_24k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-24k">₹${cur24k.toLocaleString('en-IN')} / 10gm</span>
-            <div style="font-size:0.72rem; color:#16a34a; font-weight:700; margin-top:0.25rem;">+270.00 (0.20%) • 14 Nov '26</div>
+            <div style="font-size:0.72rem; color:${isBullionVerified ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '24K వర్తింపజేయి' : 'Tap to Apply 24K'}</span>
           </div>
 
-          <div class="hyd-rate-card hyd-22k" id="hyd-card-22k" title="Click to apply 22K rate" style="border:2px solid var(--primary-color, #10b981);">
-            <span class="rate-badge">22 Karat (916 KDM)</span>
+          <div class="hyd-rate-card hyd-22k" id="hyd-card-22k" title="Click to apply 22K reference rate" style="border:2px solid var(--primary-color, #10b981);">
+            <span class="rate-badge">22 Karat (916)</span>
             <span class="rate-main-val" id="hyd-rate-22k">₹${p1g_22k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-22k">₹${cur22k.toLocaleString('en-IN')} / 10gm</span>
-            <div style="font-size:0.72rem; color:#16a34a; font-weight:700; margin-top:0.25rem;">+250.00 (0.20%) • 14 Nov '26</div>
+            <div style="font-size:0.72rem; color:${isBullionVerified ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '22K వర్తింపజేయి' : 'Tap to Apply 22K'}</span>
           </div>
 
-          <div class="hyd-rate-card hyd-18k" id="hyd-card-18k" title="Click to apply 18K rate">
-            <span class="rate-badge">18 Karat (Diamond Jewellery)</span>
+          <div class="hyd-rate-card hyd-18k" id="hyd-card-18k" title="Click to apply 18K reference rate">
+            <span class="rate-badge">18 Karat (750)</span>
             <span class="rate-main-val" id="hyd-rate-18k">₹${p1g_18k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-18k">₹${cur18k.toLocaleString('en-IN')} / 10gm</span>
-            <div style="font-size:0.72rem; color:#16a34a; font-weight:700; margin-top:0.25rem;">+210.00 (0.20%) • 14 Nov '26</div>
+            <div style="font-size:0.72rem; color:${isBullionVerified ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '18K వర్తింపజేయి' : 'Tap to Apply 18K'}</span>
           </div>
 
           <div class="hyd-rate-card hyd-silver">
-            <span class="rate-badge">Silver (వెండి 999)</span>
+            <span class="rate-badge">Silver (999)</span>
             <span class="rate-main-val" id="hyd-rate-silver">₹${Math.round(curSilver / 1000).toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-silver">₹${curSilver.toLocaleString('en-IN')} / 1 KG</span>
-            <span class="rate-info-pill">Live Bullion Spot</span>
+            <span class="rate-info-pill">${isBullionVerified ? 'Verified Spot' : 'Reference Only'}</span>
           </div>
         </div>
 
-        <!-- Official Groww Hyderabad Gold Rates Price Per Gram Table -->
+        <!-- Price Per Gram Table -->
         <div class="hyd-table-wrapper">
           <div class="hyd-table-title-bar">
-            <span>📊 ${isTe ? 'హైదరాబాద్ నేటి బంగారం ధరలు (గ్రాముల పట్టిక)' : 'Today Gold Rates Price Per Gram in Hyderabad'}</span>
-            <span class="groww-tag">${LIVE_RATES.lastUpdated || '14 Nov 2026'} • Groww Benchmark</span>
+            <span>📊 ${isTe ? 'గ్రాముల వారీగా అంచనా పట్టిక' : 'Gold Price Per Gram Breakdown'}</span>
+            <span class="groww-tag">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Verified') : 'Editable Reference'}</span>
           </div>
           <div style="overflow-x:auto;">
             <table class="hyd-rate-table">
@@ -5678,33 +5968,33 @@ function renderGoldTool(container, isTe) {
               <tbody>
                 <tr class="row-gold-wt" data-wt="1" title="Click to calculate for 1 Gram">
                   <td><strong>1 Gram</strong></td>
-                  <td>₹${(1 * p1g_24k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(1 * p1g_22k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(1 * p1g_18k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
+                  <td>₹${(1 * p1g_24k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(1 * p1g_22k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(1 * p1g_18k).toLocaleString('en-IN')}.00</td>
                 </tr>
                 <tr class="row-gold-wt" data-wt="8" title="Click to calculate for 8 Grams (1 Savaran / Pavan)">
                   <td><strong>8 Gram (1 Savaran)</strong></td>
-                  <td>₹${(8 * p1g_24k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(8 * p1g_22k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(8 * p1g_18k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
+                  <td>₹${(8 * p1g_24k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(8 * p1g_22k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(8 * p1g_18k).toLocaleString('en-IN')}.00</td>
                 </tr>
                 <tr class="row-gold-wt" data-wt="10" title="Click to calculate for 10 Grams">
                   <td><strong>10 Gram</strong></td>
-                  <td>₹${(10 * p1g_24k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(10 * p1g_22k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(10 * p1g_18k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
+                  <td>₹${(10 * p1g_24k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(10 * p1g_22k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(10 * p1g_18k).toLocaleString('en-IN')}.00</td>
                 </tr>
                 <tr class="row-gold-wt" data-wt="12" title="Click to calculate for 12 Grams (1 Tola Market)">
                   <td><strong>12 Gram (1 Tola)</strong></td>
-                  <td>₹${(12 * p1g_24k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(12 * p1g_22k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(12 * p1g_18k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
+                  <td>₹${(12 * p1g_24k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(12 * p1g_22k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(12 * p1g_18k).toLocaleString('en-IN')}.00</td>
                 </tr>
                 <tr class="row-gold-wt" data-wt="100" title="Click to calculate for 100 Grams (Biscuits/Bars)">
                   <td><strong>100 Gram</strong></td>
-                  <td>₹${(100 * p1g_24k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(100 * p1g_22k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
-                  <td>₹${(100 * p1g_18k).toLocaleString('en-IN')}.00 <span class="tag-change">(0.20%)</span></td>
+                  <td>₹${(100 * p1g_24k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(100 * p1g_22k).toLocaleString('en-IN')}.00</td>
+                  <td>₹${(100 * p1g_18k).toLocaleString('en-IN')}.00</td>
                 </tr>
               </tbody>
             </table>
@@ -5713,10 +6003,10 @@ function renderGoldTool(container, isTe) {
 
         <div class="hyd-tracker-footer">
           <span class="hyd-updated-text">
-            🕒 ${isTe ? 'చివరి అప్‌డేట్:' : 'Last Updated:'} <strong id="hyd-rate-updated">${LIVE_RATES.lastUpdated || '14 Nov 2026'}</strong>
+            🕒 ${isTe ? 'చివరి అప్‌డేట్:' : 'Status:'} <strong id="hyd-rate-updated">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Verified') : 'Manual / Reference (See /gold-silver-rates for IBJA)'}</strong>
           </span>
           <span class="hyd-status-tag">
-            🟢 ${isTe ? 'హైదరాబాద్ లైవ్ ఆన్‌లైన్ (Groww బెంచ్‌మార్క్)' : 'Hyderabad Live Market Online (Groww Benchmark)'}
+            ${isBullionVerified ? '🟢 Verified API Rate' : '🟡 Reference Rate — Edit Below'}
           </span>
         </div>
       </div>
@@ -5736,9 +6026,9 @@ function renderGoldTool(container, isTe) {
           <label>${isTe ? 'రేటు (₹ per 10g / తులం):' : 'Rate (₹ per 10g / Tola):'}</label>
           <input type="number" id="gd-r" class="form-control" value="${cur22k}">
           <div class="preset-row">
-            <button type="button" class="preset-pill active" id="pill-r-22k" onclick="setPreset('gd-r', '${cur22k}', this)">Live 22K (₹${cur22k.toLocaleString('en-IN')})</button>
-            <button type="button" class="preset-pill" id="pill-r-24k" onclick="setPreset('gd-r', '${cur24k}', this)">Live 24K (₹${cur24k.toLocaleString('en-IN')})</button>
-            <button type="button" class="preset-pill" id="pill-r-18k" onclick="setPreset('gd-r', '${cur18k}', this)">Live 18K (₹${cur18k.toLocaleString('en-IN')})</button>
+            <button type="button" class="preset-pill active" id="pill-r-22k" onclick="setPreset('gd-r', '${cur22k}', this)">22K (₹${cur22k.toLocaleString('en-IN')})</button>
+            <button type="button" class="preset-pill" id="pill-r-24k" onclick="setPreset('gd-r', '${cur24k}', this)">24K (₹${cur24k.toLocaleString('en-IN')})</button>
+            <button type="button" class="preset-pill" id="pill-r-18k" onclick="setPreset('gd-r', '${cur18k}', this)">18K (₹${cur18k.toLocaleString('en-IN')})</button>
           </div>
         </div>
 
@@ -5836,7 +6126,7 @@ function renderGoldTool(container, isTe) {
   const purSelect = document.getElementById('gd-pur');
   const rInput = document.getElementById('gd-r');
 
-  const recalculate = () => {
+  const recalculate = (shouldSave = false) => {
     const rate10g = parseFloat(document.getElementById('gd-r').value) || 0;
     const wt = parseFloat(document.getElementById('gd-w').value) || 0;
     const va = parseFloat(document.getElementById('gd-va').value) || 0;
@@ -5859,7 +6149,9 @@ function renderGoldTool(container, isTe) {
     document.getElementById('gd-output').style.display = 'flex';
 
     const purText = (purSelect && purSelect.options && purSelect.options[purSelect.selectedIndex]) ? purSelect.options[purSelect.selectedIndex].text : '';
-    saveHistory(`Gold Jewellery (${wt}g @ ₹${rate10g.toLocaleString('en-IN')}/10g)`, `Net: ${formatCurrency(net)}`);
+    if (shouldSave === true) {
+      saveHistory(`Gold Jewellery (${wt}g @ ₹${rate10g.toLocaleString('en-IN')}/10g)`, `Net: ${formatCurrency(net)}`);
+    }
 
     const summary = `✨ AgroCalc - Gold Jewellery Bill (Hyderabad Live Rates):\n` +
       `-----------------------------------\n` +
@@ -5872,7 +6164,7 @@ function renderGoldTool(container, isTe) {
       `👉 Net Payable Amount: ${formatCurrency(net)}\n` +
       `Effective Rate per Gram: ₹${Math.round(effRatePerGram).toLocaleString('en-IN')}/g\n` +
       `-----------------------------------\n` +
-      `📲 Calculated on AgroCalc (Groww Benchmark Synced)`;
+      `📲 Calculated on AgroCalc (IBJA Verified Benchmark)`;
     document.getElementById('gd-copy').onclick = () => copyText(summary);
     document.getElementById('gd-share').onclick = () => shareWhatsApp(summary);
   };
@@ -5929,15 +6221,15 @@ function renderGoldTool(container, isTe) {
   });
 
   // Reactive inputs
-  document.getElementById('gd-r').addEventListener('input', recalculate);
-  document.getElementById('gd-w').addEventListener('input', recalculate);
-  document.getElementById('gd-va').addEventListener('input', recalculate);
-  document.getElementById('gd-mk').addEventListener('input', recalculate);
-  document.getElementById('gd-old').addEventListener('input', recalculate);
-  document.getElementById('btn-run-gd').addEventListener('click', recalculate);
+  document.getElementById('gd-r').addEventListener('input', () => recalculate(false));
+  document.getElementById('gd-w').addEventListener('input', () => recalculate(false));
+  document.getElementById('gd-va').addEventListener('input', () => recalculate(false));
+  document.getElementById('gd-mk').addEventListener('input', () => recalculate(false));
+  document.getElementById('gd-old').addEventListener('input', () => recalculate(false));
+  document.getElementById('btn-run-gd').addEventListener('click', () => recalculate(true));
 
-  // Initial calculation on load
-  recalculate();
+  // Initial calculation on load (without polluting history)
+  recalculate(false);
 }
 
 function renderChitTool(container, isTe) {
@@ -6383,7 +6675,7 @@ function renderLoanTool(container, isTe) {
     }
 
     const r = (annualR / 12) / 100;
-    const emi = (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+    const emi = n <= 0 || P <= 0 ? 0 : (r === 0 ? P / n : (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1));
     const standardTotal = emi * n;
     const standardInterest = standardTotal - P;
 
@@ -6422,6 +6714,7 @@ function renderLoanTool(container, isTe) {
 }
 
 function renderSalaryTool(container, isTe) {
+  const pfCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.pfPtRules) || { defaultMonthlyPfInr: 1800, telanganaPtMonthlyInr: 200 };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -6431,8 +6724,8 @@ function renderSalaryTool(container, isTe) {
 
       <div class="form-grid-3">
         <div class="form-group"><label>Annual CTC (₹):</label><input type="number" id="sl-c" class="form-control" value="600000"></div>
-        <div class="form-group"><label>Monthly PF (₹):</label><input type="number" id="sl-p" class="form-control" value="1800"></div>
-        <div class="form-group"><label>Prof. Tax (PT ₹/mo):</label><input type="number" id="sl-t" class="form-control" value="200"></div>
+        <div class="form-group"><label>Monthly PF (₹):</label><input type="number" id="sl-p" class="form-control" value="${pfCfg.defaultMonthlyPfInr}"></div>
+        <div class="form-group"><label>Prof. Tax (PT ₹/mo):</label><input type="number" id="sl-t" class="form-control" value="${pfCfg.telanganaPtMonthlyInr}"></div>
       </div>
 
       <button class="btn-calc-large" id="btn-run-sl"><span>⚡</span> Calculate In-Hand</button>
@@ -7387,6 +7680,21 @@ function renderCalcTool(container, isTe) {
         <button class="key-agro" data-agro="gunta" title="1 Gunta = 121 Sq.Yards">📐 GUNTA</button>
         <button class="key-agro" data-agro="qnt" title="1 Quintal = 100 KG">⚖️ QNT</button>
         <button class="key-agro" data-agro="gst" title="+18% GST">+18% GST</button>
+        <button class="key-agro" id="btn-sci-toggle" type="button" title="Toggle Scientific Functions">🔬 Sci</button>
+      </div>
+
+      <!-- Scientific Functions Bar (Open by Default) -->
+      <div class="calc-agro-bar" id="calc-sci-bar" style="display:flex; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.5rem;">
+        <button type="button" class="key-agro" id="btn-sci-deg" data-sci="deg">DEG</button>
+        <button type="button" class="key-agro" data-sci="sin">sin</button>
+        <button type="button" class="key-agro" data-sci="cos">cos</button>
+        <button type="button" class="key-agro" data-sci="tan">tan</button>
+        <button type="button" class="key-agro" data-sci="sqrt">√</button>
+        <button type="button" class="key-agro" data-sci="sq">x²</button>
+        <button type="button" class="key-agro" data-sci="log">log</button>
+        <button type="button" class="key-agro" data-sci="ln">ln</button>
+        <button type="button" class="key-agro" data-sci="fact">n!</button>
+        <button type="button" class="key-agro" data-sci="pi">π</button>
       </div>
 
       <div class="keypad standard-keypad">
@@ -7473,12 +7781,81 @@ function renderCalcTool(container, isTe) {
         STATE.calcExpr += ' × 100';
       }
     } else if (type === 'gst') {
-      if (STATE.calcExpr) {
-        STATE.calcExpr = `(${STATE.calcExpr}) × 1.18`;
-      }
+      const baseExpr = STATE.calcExpr && STATE.calcExpr.trim()
+        ? STATE.calcExpr
+        : (STATE.calcResult && STATE.calcResult !== 'Error' ? STATE.calcResult : '0');
+      STATE.calcExpr = `(${baseExpr}) × 1.18`;
+      handleAction('equals');
+      return;
     }
     update();
   }
+
+  let sciDegMode = true;
+  const sciToggleBtn = document.getElementById('btn-sci-toggle');
+  const sciBar = document.getElementById('calc-sci-bar');
+  if (sciToggleBtn && sciBar) {
+    sciToggleBtn.addEventListener('click', () => {
+      const open = sciBar.style.display === 'none';
+      sciBar.style.display = open ? 'flex' : 'none';
+      sciToggleBtn.classList.toggle('active', open);
+    });
+  }
+
+  function getActiveNum() {
+    if (STATE.calcExpr && STATE.calcExpr.trim()) {
+      try {
+        const clean = STATE.calcExpr.replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–—]/g, '-');
+        const v = safeEvaluateMath(clean);
+        if (Number.isFinite(v)) return v;
+      } catch {}
+    }
+    const r = parseFloat(STATE.calcResult);
+    return Number.isFinite(r) ? r : 0;
+  }
+
+  container.querySelectorAll('[data-sci]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const fn = btn.dataset.sci;
+      if (fn === 'deg') {
+        sciDegMode = !sciDegMode;
+        btn.textContent = sciDegMode ? 'DEG' : 'RAD';
+        return;
+      }
+      if (fn === 'pi') {
+        handleVal(String(parseFloat(Math.PI.toFixed(8))));
+        return;
+      }
+      const x = getActiveNum();
+      const rad = sciDegMode ? (x * Math.PI) / 180 : x;
+      let out;
+      if (fn === 'sin') out = Math.sin(rad);
+      else if (fn === 'cos') out = Math.cos(rad);
+      else if (fn === 'tan') out = Math.tan(rad);
+      else if (fn === 'sqrt') out = x < 0 ? NaN : Math.sqrt(x);
+      else if (fn === 'sq') out = x * x;
+      else if (fn === 'log') out = x <= 0 ? NaN : Math.log10(x);
+      else if (fn === 'ln') out = x <= 0 ? NaN : Math.log(x);
+      else if (fn === 'fact') {
+        const n = Math.floor(x);
+        if (n < 0 || n > 170 || n !== x) out = NaN;
+        else {
+          out = 1;
+          for (let k = 2; k <= n; k++) out *= k;
+        }
+      }
+      if (out === undefined || !Number.isFinite(out)) {
+        STATE.calcResult = 'Error';
+        STATE.calcExpr = '';
+      } else {
+        const formatted = parseFloat(out.toFixed(8));
+        saveHistory(`${fn}(${x})`, String(formatted));
+        STATE.calcResult = String(formatted);
+        STATE.calcExpr = '';
+      }
+      update();
+    });
+  });
 
   function handleAction(action) {
     if (action === 'clear') {
@@ -7509,9 +7886,8 @@ function renderCalcTool(container, isTe) {
         const clean = STATE.calcExpr
           .replace(/×/g, '*')
           .replace(/÷/g, '/')
-          .replace(/[−–—]/g, '-')
-          .replace(/%/g, '/100');
-        const evaluated = new Function(`return (${clean})`)();
+          .replace(/[−–—]/g, '-');
+        const evaluated = safeEvaluateMath(clean);
         if (evaluated === undefined || isNaN(evaluated) || !isFinite(evaluated)) {
           STATE.calcResult = 'Error';
         } else {
@@ -8353,6 +8729,10 @@ function convertNumberToWords(numStr) {
 }
 
 function saveHistory(expr, result) {
+  const top = STATE.history[0];
+  if (top && top.expr === expr && top.result === result) {
+    return;
+  }
   const item = {
     id: Date.now(),
     expr: expr,
@@ -8374,12 +8754,25 @@ function initHistoryDrawer() {
   const clearBtn = document.getElementById('clear-history-btn');
   const exportBtn = document.getElementById('export-history-btn');
 
-  function open() { drawer.classList.add('open'); backdrop.classList.add('open'); }
-  function close() { drawer.classList.remove('open'); backdrop.classList.remove('open'); }
+  function open() {
+    drawer.classList.add('open');
+    backdrop.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+  }
+  function close() {
+    drawer.classList.remove('open');
+    backdrop.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+  }
 
   openBtn.addEventListener('click', open);
   closeBtn.addEventListener('click', close);
   backdrop.addEventListener('click', close);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drawer.classList.contains('open')) {
+      close();
+    }
+  });
 
   clearBtn.addEventListener('click', () => {
     if (confirm('Clear calculation history?')) {
@@ -8392,7 +8785,7 @@ function initHistoryDrawer() {
   exportBtn.addEventListener('click', () => {
     if (STATE.history.length === 0) return alert('History is empty.');
     let csv = 'Time,Calculation,Result\n';
-    STATE.history.forEach(i => csv += `"${i.timestamp}","${i.expr}","${i.result}"\n`);
+    STATE.history.forEach(i => csv += `${csvCell(i.timestamp)},${csvCell(i.expr)},${csvCell(i.result)}\n`);
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -8416,10 +8809,10 @@ function renderHistory() {
   listEl.innerHTML = STATE.history.map(item => `
     <div class="history-item">
       <div class="history-item-top">
-        <span>${item.timestamp}</span>
+        <span>${escapeHtml(item.timestamp)}</span>
       </div>
-      <div class="history-item-expr">${item.expr}</div>
-      <div class="history-item-res">${item.result}</div>
+      <div class="history-item-expr">${escapeHtml(item.expr)}</div>
+      <div class="history-item-res">${escapeHtml(item.result)}</div>
     </div>
   `).join('');
 }
@@ -9034,6 +9427,9 @@ function renderMudraLoanTool(container, isTe) {
 // Dedicated unmerged tool: PM Surya Ghar Subsidies, Unit Generation, Payback Period
 // ===================================================================
 function renderSolarTool(container, isTe) {
+  const solCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.pmSuryaGhar) || {
+    kw1Subsidy: 30000, kw2Subsidy: 60000, kw3PlusMaxSubsidy: 78000, costPerKwUpto3: 65000, costPerKwAbove3: 60000, avgDailyUnitsPerKw: 4.3, defaultTariffInr: 7.0
+  };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -9094,17 +9490,17 @@ function renderSolarTool(container, isTe) {
   document.getElementById('btn-run-sl').addEventListener('click', () => {
     const kw = parseFloat(document.getElementById('sl-cap').value) || 3;
     const currentBill = parseFloat(document.getElementById('sl-bill').value) || 0;
-    const tariff = parseFloat(document.getElementById('sl-tariff').value) || 7.0;
+    const tariff = parseFloat(document.getElementById('sl-tariff').value) || solCfg.defaultTariffInr;
 
-    const grossCost = kw <= 3 ? (kw * 65000) : (kw * 60000);
+    const grossCost = kw <= 3 ? (kw * solCfg.costPerKwUpto3) : (kw * solCfg.costPerKwAbove3);
 
     let subsidy = 0;
-    if (kw <= 1) subsidy = 30000;
-    else if (kw <= 2) subsidy = 60000;
-    else subsidy = 78000;
+    if (kw <= 1) subsidy = solCfg.kw1Subsidy;
+    else if (kw <= 2) subsidy = solCfg.kw2Subsidy;
+    else subsidy = solCfg.kw3PlusMaxSubsidy;
 
     const netCost = Math.max(0, grossCost - subsidy);
-    const monthlyUnits = Math.round(kw * 4.3 * 30);
+    const monthlyUnits = Math.round(kw * solCfg.avgDailyUnitsPerKw * 30);
     const monthlyValue = monthlyUnits * tariff;
     const effectiveMonthlySavings = Math.min(monthlyValue, currentBill > 0 ? currentBill : monthlyValue);
     const annualSavings = effectiveMonthlySavings * 12;
@@ -9651,6 +10047,7 @@ function renderFencingTool(container, isTe) {
 
 // WATER BILL
 function renderWaterBillTool(container, isTe) {
+  const wbCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.waterSlabs) || { domesticFlatInr: 350, commercialFlatInr: 1200, meteredMinInr: 150, meteredRatePerKlInr: 15 };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -9676,9 +10073,9 @@ function renderWaterBillTool(container, isTe) {
   document.getElementById('btn-run-wb').addEventListener('click', () => {
     const t = document.getElementById('wb-t').value;
     const u = parseFloat(document.getElementById('wb-u').value) || 0;
-    let bill = 350;
-    if (t === 'comm') bill = 1200;
-    else if (t === 'meter') bill = Math.max(150, u * 15);
+    let bill = wbCfg.domesticFlatInr;
+    if (t === 'comm') bill = wbCfg.commercialFlatInr;
+    else if (t === 'meter') bill = Math.max(wbCfg.meteredMinInr, u * wbCfg.meteredRatePerKlInr);
 
     document.getElementById('wb-tot').textContent = formatCurrency(bill);
     document.getElementById('wb-output').style.display = 'flex';
@@ -9892,6 +10289,7 @@ function renderGroceryTool(container, isTe) {
 
 // 9. DEDICATED BANK FIXED DEPOSIT (FD) CALCULATOR
 function renderFdTool(container, isTe) {
+  const bankCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.fdRdDefaults) || { fdGeneralPct: 7.0, fdSeniorBonusPct: 0.5 };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -10028,6 +10426,7 @@ function renderFdTool(container, isTe) {
 
 // 10. DEDICATED BANK RECURRING DEPOSIT (RD) CALCULATOR
 function renderBankRdTool(container, isTe) {
+  const bankCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.fdRdDefaults) || { rdGeneralPct: 7.0, rdSeniorBonusPct: 0.5 };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -10658,7 +11057,7 @@ function renderCurrencyTool(container, isTe) {
       <div class="output-card" id="cr-output" style="display:flex; flex-direction:column; gap:1rem; margin-top:1.25rem;">
         <div class="output-hero">
           <span class="output-hero-label" id="cr-hero-label">${isTe ? 'మార్పిడి ఫలితం (Converted Amount)' : 'Converted Amount'}</span>
-          <span class="output-hero-val" id="cr-res">₹73.20</span>
+          <span class="output-hero-val" id="cr-res">—</span>
           <div style="font-size:0.95rem; font-weight:600; color:var(--text-muted); margin-top:0.35rem;" id="cr-hero-sub">
             1.00 SGD = 73.19511177 INR
           </div>
@@ -11726,29 +12125,40 @@ function renderDharaniTool(container, isTe) {
   `;
 
   document.getElementById('btn-run-dh').addEventListener('click', () => {
-    const val = parseFloat(document.getElementById('dh-val').value) || 0;
+    const rawVal = document.getElementById('dh-val').value.trim();
+    const val = parseFloat(rawVal);
+    if (!rawVal || !Number.isFinite(val) || val <= 0) {
+      showToast(isTe ? 'దయచేసి 0 కంటే ఎక్కువ భూమి కొలతను నమోదు చేయండి.' : 'Please enter a positive land area.');
+      return;
+    }
     const unit = document.getElementById('dh-unit').value;
-    const rate = parseFloat(document.getElementById('dh-rate').value) || 0;
+    const rate = Math.max(0, parseFloat(document.getElementById('dh-rate').value) || 0);
 
-    // Convert everything to base: Gajam (Sq. Yards)
+    // Convert everything to base: Gajam (Sq. Yards) from AGRO_RATES_CONFIG
+    const uCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.unitConstants) || {
+      gunthaSqYd: 121, acreSqYd: 4840, centSqYd: 48.4, ankanamSqYd: 8, bighaSqYd: 2500
+    };
+    const rCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.telanganaRegistration) || {
+      stampDutyPlusRegPct: 7.5, mutationAgriInr: 300
+    };
     let gajam = 0;
-    if (unit === 'gunta') gajam = val * 121;
+    if (unit === 'gunta') gajam = val * uCfg.gunthaSqYd;
     else if (unit === 'gajam') gajam = val;
-    else if (unit === 'acre') gajam = val * 4840;
-    else if (unit === 'cent') gajam = val * 48.4;
-    else if (unit === 'ankanam') gajam = val * 8;
-    else if (unit === 'bigha') gajam = val * 2500;
+    else if (unit === 'acre') gajam = val * uCfg.acreSqYd;
+    else if (unit === 'cent') gajam = val * uCfg.centSqYd;
+    else if (unit === 'ankanam') gajam = val * uCfg.ankanamSqYd;
+    else if (unit === 'bigha') gajam = val * uCfg.bighaSqYd;
     else if (unit === 'sqft') gajam = val / 9;
 
-    const guntas = gajam / 121;
-    const acres = gajam / 4840;
-    const cents = gajam / 48.4;
-    const ankanam = gajam / 8;
+    const guntas = gajam / uCfg.gunthaSqYd;
+    const acres = gajam / uCfg.acreSqYd;
+    const cents = gajam / uCfg.centSqYd;
+    const ankanam = gajam / uCfg.ankanamSqYd;
     const sqft = gajam * 9;
 
     const totalCost = val * rate;
-    const stampDuty = totalCost * 0.075;
-    const mutation = 300;
+    const stampDuty = totalCost * (rCfg.stampDutyPlusRegPct / 100);
+    const mutation = rCfg.mutationAgriInr;
     const totalReg = stampDuty > 0 ? (stampDuty + mutation) : 0;
 
     document.getElementById('dh-hero-val').textContent = `${gajam.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Gajalu (${guntas.toFixed(2)} Guntas)`;
@@ -12075,6 +12485,7 @@ function renderPostOfficeTool(container, isTe) {
 }
 
 function renderPostOfficeRDTool(container, isTe) {
+  const poCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.postOfficeRd) || { interestPct: 6.7, tenureMonths: 60, loanEligiblePct: 50 };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -12095,10 +12506,10 @@ function renderPostOfficeRDTool(container, isTe) {
         </div>
         <div class="form-group">
           <label>${isTe ? 'వడ్డీ రేటు (% p.a. - Govt Rate):' : 'Interest Rate (% p.a.):'}</label>
-          <input type="number" step="0.1" id="po-rate" class="form-control" value="6.7">
+          <input type="number" step="0.1" id="po-rate" class="form-control" value="${poCfg.interestPct}">
           <div class="preset-row">
             <button type="button" class="preset-pill" onclick="setPreset('po-rate', '6.5', this)">6.5%</button>
-            <button type="button" class="preset-pill active" onclick="setPreset('po-rate', '6.7', this)">6.7% (Govt)</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('po-rate', '${poCfg.interestPct}', this)">${poCfg.interestPct}% (Govt)</button>
             <button type="button" class="preset-pill" onclick="setPreset('po-rate', '7.0', this)">7.0%</button>
           </div>
         </div>
@@ -12176,6 +12587,7 @@ function renderPostOfficeRDTool(container, isTe) {
 
 // 12. DEDICATED SUKANYA SAMRIDDHI YOJANA (SSY) WEALTH PLANNER
 function renderSsyTool(container, isTe) {
+  const ssyCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.ssy) || { interestPct: 8.2, minAnnualInr: 250, maxAnnualInr: 150000 };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -12200,10 +12612,10 @@ function renderSsyTool(container, isTe) {
         </div>
         <div class="form-group">
           <label>${isTe ? 'వడ్డీ రేటు (% p.a. - Govt Rate):' : 'Interest Rate (% p.a.):'}</label>
-          <input type="number" step="0.1" id="ssy-rate" class="form-control" value="8.2">
+          <input type="number" step="0.1" id="ssy-rate" class="form-control" value="${ssyCfg.interestPct}">
           <div class="preset-row">
             <button type="button" class="preset-pill" onclick="setPreset('ssy-rate', '8.0', this)">8.0%</button>
-            <button type="button" class="preset-pill active" onclick="setPreset('ssy-rate', '8.2', this)">8.2% (Govt)</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('ssy-rate', '${ssyCfg.interestPct}', this)">${ssyCfg.interestPct}% (Govt)</button>
             <button type="button" class="preset-pill" onclick="setPreset('ssy-rate', '8.4', this)">8.4%</button>
           </div>
         </div>
@@ -12592,12 +13004,22 @@ function renderLandPartitionTool(container, isTe) {
 // 10. GOLD LOAN / GIRVI CALCULATOR (బంగారం తాకట్టు రుణం - 75% LTV)
 // ===================================================================
 function renderGoldLoanTool(container, isTe) {
+  const glCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.goldLoan) || {
+    defaultLtvPct: 75,
+    ltvOptionsPct: [70, 75, 80, 85],
+    defaultBankInterestPct: 9.5,
+    tieredRuleNote: 'RBI Prudential Gold Loan rules apply loan-amount/purpose LTV tiers — confirm current tiers on rbi.org.in before borrowing.'
+  };
   const live24k = LIVE_RATES.gold_24k_10g || 137620;
+  const isVerifiedBullion = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live';
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
-        <h3>${isTe ? '🪙 బంగారం తాకట్టు రుణం (Gold Loan / Girvi - 75% LTV)' : '🪙 Gold Loan & Girvi Valuation Calculator'}</h3>
-        <p>${isTe ? 'నగల నికర బరువు, 18K/22K నాణ్యత, RBI 75% LTV గరిష్ట నగదు రుణం & నెలవారీ వడ్డీ లేదా బులెట్ రీపేమెంట్.' : 'Maximum eligible loan against gold, RBI 75% LTV cap, monthly interest vs bullet repayment, and per-gram rate.'}</p>
+        <h3>${isTe ? '🪙 బంగారం తాకట్టు రుణం (Gold Loan / Girvi - Configurable LTV)' : '🪙 Gold Loan & Girvi Valuation Calculator'}</h3>
+        <p>${isTe ? 'నగల నికర బరువు, 18K/22K నాణ్యత, RBI LTV నిబంధనల ప్రకారం గరిష్ట రుణం & నెలవారీ వడ్డీ లేదా బులెట్ రీపేమెంట్.' : 'Maximum eligible loan against gold, configurable LTV %, monthly interest vs bullet repayment, and per-gram rate.'}</p>
+        <div class="source-badge-strip" style="margin-top:0.5rem;">
+          <span>⚠️ ${isTe ? 'RBI గోల్డ్ లోన్ LTV నియమాలు రుణ మొత్తం ఆధారంగా స్లాబ్/టియర్లుగా మారుతాయి — rbi.org.in లో తాజా LTV స్లాబ్‌లను నిర్ధారించుకోండి.' : glCfg.tieredRuleNote}</span>
+        </div>
       </div>
 
       <div class="form-grid-3">
@@ -12637,18 +13059,16 @@ function renderGoldLoanTool(container, isTe) {
         </div>
 
         <div class="form-group">
-          <label>${isTe ? 'బ్యాంక్ LTV శాతం (RBI Limit 75%):' : 'Loan to Value (LTV %):'}</label>
-          <input type="number" id="gl-ltv" class="form-control" value="75">
+          <label>${isTe ? 'బ్యాంక్ LTV శాతం (Configurable LTV %):' : 'Loan to Value (Configurable LTV %):'}</label>
+          <input type="number" id="gl-ltv" class="form-control" value="${glCfg.defaultLtvPct}">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('gl-ltv').value='70'">70%</button>
-            <button class="preset-pill" onclick="document.getElementById('gl-ltv').value='75'">75%</button>
-            <button class="preset-pill" onclick="document.getElementById('gl-ltv').value='80'">80%</button>
+            ${glCfg.ltvOptionsPct.map((pct) => `<button type="button" class="preset-pill${pct === glCfg.defaultLtvPct ? ' active' : ''}" onclick="setPreset('gl-ltv','${pct}',this)">${pct}%</button>`).join('')}
           </div>
         </div>
 
         <div class="form-group">
           <label>${isTe ? 'వార్షిక వడ్డీ రేటు (% p.a.):' : 'Annual Interest Rate (% p.a.):'}</label>
-          <input type="number" step="0.25" id="gl-int" class="form-control" value="9.5">
+          <input type="number" step="0.25" id="gl-int" class="form-control" value="${glCfg.defaultBankInterestPct}">
           <div class="preset-row">
             <button class="preset-pill" onclick="document.getElementById('gl-int').value='8.75'">8.75% (SBI)</button>
             <button class="preset-pill" onclick="document.getElementById('gl-int').value='9.5'">9.5% (Bank)</button>
@@ -12869,6 +13289,13 @@ function renderCarLoanTool(container, isTe) {
 // 12. KISAN CREDIT CARD (KCC) CROP LOAN (రైతు పంట రుణం - 4% వడ్డీ)
 // ===================================================================
 function renderAgriLoanTool(container, isTe) {
+  const kccCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.kcc) || {
+    baseInterestPct: 7.0,
+    promptSubventionPct: 3.0,
+    effectivePromptPct: 4.0,
+    scaleOfFinance: { paddy: 45000, cotton: 50000, mirchi: 90000, maize: 38000, groundnut: 40000, sugarcane: 70000 }
+  };
+  const sof = kccCfg.scaleOfFinance;
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -12955,24 +13382,21 @@ function renderAgriLoanTool(container, isTe) {
   document.getElementById('al-crop').addEventListener('change', (e) => {
     const c = e.target.value;
     const sofInput = document.getElementById('al-sof');
-    if (c === 'paddy') sofInput.value = '45000';
-    else if (c === 'cotton') sofInput.value = '50000';
-    else if (c === 'mirchi') sofInput.value = '90000';
-    else if (c === 'maize') sofInput.value = '38000';
+    if (sof[c]) sofInput.value = String(sof[c]);
   });
 
   document.getElementById('btn-run-al').addEventListener('click', () => {
     const acres = parseFloat(document.getElementById('al-acres').value) || 0;
     const guntas = parseFloat(document.getElementById('al-guntas').value) || 0;
-    const sof = parseFloat(document.getElementById('al-sof').value) || 45000;
+    const sofVal = parseFloat(document.getElementById('al-sof').value) || sof.paddy;
     const isPrompt = document.getElementById('al-prompt').value === 'yes';
 
     const totalAcres = acres + (guntas / 40);
-    const loanLimit = totalAcres * sof;
+    const loanLimit = totalAcres * sofVal;
 
-    const rate = isPrompt ? 4.0 : 7.0;
+    const rate = isPrompt ? kccCfg.effectivePromptPct : kccCfg.baseInterestPct;
     const interest = loanLimit * (rate / 100);
-    const subventionSavings = isPrompt ? (loanLimit * 0.03) : 0;
+    const subventionSavings = isPrompt ? (loanLimit * (kccCfg.promptSubventionPct / 100)) : 0;
     const totalRepay = loanLimit + interest;
 
     document.getElementById('al-limit').textContent = formatCurrency(loanLimit);
@@ -12984,7 +13408,7 @@ function renderAgriLoanTool(container, isTe) {
 
     saveHistory(`KCC Crop Loan: ${totalAcres.toFixed(2)}A`, `Limit: ${formatCurrency(loanLimit)} (Int @ ${rate}%: ${formatCurrency(interest)})`);
 
-    const summary = `🌾 Kisan Credit Card (KCC) Crop Loan:\nLand: ${totalAcres.toFixed(2)} Acres @ ₹${sof.toLocaleString()}/acre\nSanctioned Limit: ${formatCurrency(loanLimit)}\nEffective Interest Rate: ${rate}% p.a.\nAnnual Interest: ${formatCurrency(interest)}\nGovernment 3% Subvention Saved: ${formatCurrency(subventionSavings)}\n👉 Total 1-Year Repayment: ${formatCurrency(totalRepay)}`;
+    const summary = `🌾 Kisan Credit Card (KCC) Crop Loan:\nLand: ${totalAcres.toFixed(2)} Acres @ ₹${sofVal.toLocaleString()}/acre\nSanctioned Limit: ${formatCurrency(loanLimit)}\nEffective Interest Rate: ${rate}% p.a.\nAnnual Interest: ${formatCurrency(interest)}\nGovernment ${kccCfg.promptSubventionPct}% Subvention Saved: ${formatCurrency(subventionSavings)}\n👉 Total 1-Year Repayment: ${formatCurrency(totalRepay)}`;
     document.getElementById('al-copy').onclick = () => copyText(summary);
     document.getElementById('al-share').onclick = () => shareWhatsApp(summary);
   });
@@ -12996,6 +13420,9 @@ function renderAgriLoanTool(container, isTe) {
 // 63. TSMIP DRIP & SPRINKLER IRRIGATION SUBSIDY
 // ===================================================================
 function renderDripTool(container, isTe) {
+  const dripCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.tsmipDrip) || {
+    scStPct: 100, bcSmallPct: 90, generalPct: 80, closeSpacedCostPerAcre: 65000, wideSpacedCostPerAcre: 42000, sprinklerCostPerAcre: 28000, venturiInr: 3500
+  };
   container.innerHTML = `
     <div class="calc-card">
       <div class="calc-section-title">${isTe ? '💧 TSMIP బిందు & తుంపర సేద్యం రాయితీ (Drip Subsidy)' : '💧 Telangana TSMIP Drip & Sprinkler Subsidy'}</div>
@@ -13093,31 +13520,31 @@ function renderDripTool(container, isTe) {
     const totalAcres = acres + (guntas / 40);
     if (totalAcres <= 0) return;
 
-    let baseRate = 65000;
+    let baseRate = dripCfg.closeSpacedCostPerAcre;
     let pipeMetersPerAcre = 3500;
     if (sys === 'wide') {
-      baseRate = 42000;
+      baseRate = dripCfg.wideSpacedCostPerAcre;
       pipeMetersPerAcre = 1200;
     } else if (sys === 'sprinkler') {
-      baseRate = 28000;
+      baseRate = dripCfg.sprinklerCostPerAcre;
       pipeMetersPerAcre = 0;
     } else if (sys === 'custom') {
       baseRate = parseFloat(document.getElementById('drip-cust-cost').value) || 60000;
       pipeMetersPerAcre = 2500;
     }
 
-    const venturiCost = hasVenturi ? 3500 : 0;
+    const venturiCost = hasVenturi ? dripCfg.venturiInr : 0;
     const totalBenchmark = Math.round((totalAcres * baseRate) + venturiCost);
 
-    let subPct = 90;
+    let subPct = dripCfg.bcSmallPct;
     let adminFee = 0;
     if (cat === 'sc_st') {
-      subPct = 100;
+      subPct = dripCfg.scStPct;
       adminFee = Math.round(totalAcres * 500);
     } else if (cat === 'bc_small') {
-      subPct = 90;
+      subPct = dripCfg.bcSmallPct;
     } else {
-      subPct = 80;
+      subPct = dripCfg.generalPct;
     }
 
     const subsidyVal = Math.round(totalBenchmark * (subPct / 100));
@@ -13513,7 +13940,7 @@ function updateFavoritesShelf() {
   favGrid.innerHTML = '';
 
   favs.forEach(toolId => {
-    const origCard = document.querySelector(`.tool-card[data-open="${toolId}"]`);
+    const origCard = document.querySelector(`#view-dashboard .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-open="${toolId}"]`);
     if (origCard) {
       const clone = origCard.cloneNode(true);
       const oldStar = clone.querySelector('.card-fav-btn');
@@ -13556,6 +13983,10 @@ function toggleFavorite(toolId) {
 
   updateFavoritesShelf();
 }
+if (typeof window !== 'undefined') {
+  window.toggleFavorite = toggleFavorite;
+  window.getFavorites = getFavorites;
+}
 
 function initFavorites() {
   const favs = getFavorites();
@@ -13585,6 +14016,10 @@ function initFavorites() {
   });
 
   updateFavoritesShelf();
+}
+if (typeof window !== 'undefined') {
+  window.toggleFavorite = toggleFavorite;
+  window.getFavorites = getFavorites;
 }
 
 // ===================================================================
@@ -14014,7 +14449,7 @@ function renderFarmersNewsHub() {
       tag: isTe ? 'కేంద్ర పథకం' : 'INDIA SCHEME',
       date: isTe ? '14 నవంబర్ 2026' : '14 Nov 2026',
       title: isTe ? 'పీఎం కిసాన్ 19వ విడత: ఇ-కేవైసీ (e-KYC) పూర్తి చేయాలని కేంద్రం ఆదేశం' : 'PM-Kisan 19th Installment: Complete e-KYC Verification Deadline',
-      desc: isTe ? 'పీఎం కిసాన్ తదుపరి విడత ₹2,000 పొందడానికి రైతులు pmkisan.gov.in లో లేదా సమీప సీఎస్‌సీ కేంద్రంలో ఫేషియల్ లేదా ఆధార్ ఓటీపీ ద్వారా ఇ-కేవైసీ పూర్తి చేయాలని వ్యవసాయ మంత్రిత్వ శాఖ కోరింది.' : 'Ministry reminds farmers to complete mandatory OTP or facial e-KYC on pmkisan.gov.in to receive the upcoming ₹2,00,00 credit without interruption.'
+      desc: isTe ? 'పీఎం కిసాన్ తదుపరి విడత ₹2,000 పొందడానికి రైతులు pmkisan.gov.in లో లేదా సమీప సీఎస్‌సీ కేంద్రంలో ఫేషియల్ లేదా ఆధార్ ఓటీపీ ద్వారా ఇ-కేవైసీ పూర్తి చేయాలని వ్యవసాయ మంత్రిత్వ శాఖ కోరింది.' : 'Ministry reminds farmers to complete mandatory OTP or facial e-KYC on pmkisan.gov.in to receive the upcoming ₹2,000 credit without interruption.'
     },
     {
       id: 'news-tg-3',
@@ -14091,18 +14526,19 @@ function renderFarmersNewsHub() {
         <div class="news-hero-left">
           <div class="news-pulse-badge">
             <span class="pulse-dot"></span>
-            <span>${isTe ? 'లైవ్ అప్‌డేట్స్ • 14 నవంబర్ 2026' : 'LIVE UPDATES • 14 NOV 2026'}</span>
+            <span>${isTe ? 'రైతు సమాచారం & అధికారిక పథకాల గైడ్' : 'OFFICIAL SCHEMES & FARMER ADVISORY HUB'}</span>
           </div>
-          <h2>📰 ${isTe ? 'రైతు వార్తలు, వర్ష హెచ్చరికలు & మార్కెట్ ధరలు' : 'Farmers News, Weather & Mandi Prices Hub'}</h2>
-          <p>${isTe ? 'తెలంగాణ & భారతీయ వ్యవసాయ వార్తలు, వాతావరణ వర్ష హెచ్చరికలు, లైవ్ మార్కెట్ ధరలు, ప్రభుత్వ పథకాలు మరియు దరఖాస్తు వీడియో ప్రాసెస్.' : 'Telangana & All-India agri news, IMD rain alerts, live mandi crop prices, government schemes, and step-by-step video process guides.'}</p>
+          <h2>📰 ${isTe ? 'రైతు వార్తలు, వర్ష హెచ్చరికలు & ప్రభుత్వ పథకాలు' : 'Farmers News, Advisories & Govt Schemes Hub'}</h2>
+          <p>${isTe ? 'తెలంగాణ & కేంద్ర ప్రభుత్వ పథకాలు, అర్హత వివరాలు, దరఖాస్తు వీడియో ప్రాసెస్. లైవ్ గ్రామ వాతావరణం & మార్కెట్ ధరల కోసం Live Agri ట్యాబ్ చూడండి.' : 'Telangana & Central govt schemes, official links, and application guides. Use the Live Agri dashboard for real-time village weather and mandi feeds.'}</p>
         </div>
-        
+
         <div style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center;">
-          <!-- Developer Publisher Trigger Button -->
-          <button class="btn-dev-publisher" id="btn-open-dev-pub" title="Publish breaking news / రైతు వార్త ప్రచురించండి">
-            <span>📢</span>
-            <span>${isTe ? 'వార్త ప్రచురించండి (Admin)' : 'Post News (Admin)'}</span>
-          </button>
+          ${(typeof window !== 'undefined' && window.AgroAdmin?.isAuthenticated?.()) ? `
+          <!-- Authenticated Admin Publisher Trigger Button -->
+          <button class="btn-dev-publisher" id="btn-open-dev-pub" title="Admin Content Manager">
+            <span>🔐</span>
+            <span>${isTe ? 'అడ్మిన్ ప్యానెల్' : 'Admin Panel'}</span>
+          </button>` : ''}
 
           <!-- Push Notifications Toggle Button -->
           <button class="btn-notif-toggle ${isPushActive ? 'active' : ''}" id="btn-toggle-notifs" title="Toggle Push Notifications">
@@ -14110,10 +14546,10 @@ function renderFarmersNewsHub() {
             <span>${isPushActive ? (isTe ? 'నోటిఫికేషన్లు ఆన్' : 'Alerts Active') : (isTe ? 'నోటిఫికేషన్లు పొందండి' : 'Enable Alerts')}</span>
           </button>
 
-          <!-- Refresh Button -->
+          <!-- Refresh Live Feed Button -->
           <button class="btn-refresh-news" id="btn-sync-news">
             <span class="refresh-spin">🔄</span>
-            <span>${isTe ? 'తాజాకరించు' : 'Refresh'}</span>
+            <span>${isTe ? 'లైవ్ డేటా తనిఖీ' : 'Sync Live Feeds'}</span>
           </button>
         </div>
       </div>
@@ -14124,7 +14560,7 @@ function renderFarmersNewsHub() {
           <div class="stat-strip-icon" style="background:#dcfce7; color:#15803d;">🌾</div>
           <div>
             <div class="stat-strip-val">₹ 2,820 / Qtl</div>
-            <div class="stat-strip-lbl">${isTe ? 'వరి మద్దతు ధర (+₹500 బోనస్)' : 'Paddy MSP (Grade-A + Bonus)'}</div>
+            <div class="stat-strip-lbl">${isTe ? 'వరి మద్దతు ధర (సూచన)' : 'Paddy MSP Reference (+₹500 Bonus)'}</div>
           </div>
         </div>
         <div class="stat-strip-card">
@@ -14134,18 +14570,18 @@ function renderFarmersNewsHub() {
             <div class="stat-strip-lbl">${isTe ? 'రైతు రుణమాఫీ పరిమితి' : 'Crop Loan Waiver Cap'}</div>
           </div>
         </div>
-        <div class="stat-strip-card">
+        <div class="stat-strip-card" style="cursor:pointer;" onclick="window.openPlatformSection && window.openPlatformSection('weather')">
           <div class="stat-strip-icon" style="background:#e0f2fe; color:#0369a1;">🌧️</div>
           <div>
-            <div class="stat-strip-val">IMD Live</div>
-            <div class="stat-strip-lbl">${isTe ? 'వాతావరణ & వర్ష హెచ్చరికలు' : 'Rain & Weather Alerts'}</div>
+            <div class="stat-strip-val">${isTe ? 'గ్రామ వాతావరణం' : 'Village Weather'}</div>
+            <div class="stat-strip-lbl">${isTe ? 'లైవ్ వాతావరణ సూచన చూడండి →' : 'Open Village Weather →'}</div>
           </div>
         </div>
-        <div class="stat-strip-card">
-          <div class="stat-strip-icon" style="background:#f3e8ff; color:#7c3aed;">🎥</div>
+        <div class="stat-strip-card" style="cursor:pointer;" onclick="window.openPlatformSection && window.openPlatformSection('schemes')">
+          <div class="stat-strip-icon" style="background:#f3e8ff; color:#7c3aed;">🏛️</div>
           <div>
-            <div class="stat-strip-val">Video Guides</div>
-            <div class="stat-strip-lbl">${isTe ? 'దరఖాస్తు వీడియో ప్రాసెస్' : 'How-To-Apply Videos'}</div>
+            <div class="stat-strip-val">${isTe ? 'అర్హత తనిఖీ' : 'Eligibility Check'}</div>
+            <div class="stat-strip-lbl">${isTe ? 'పథకాల అర్హత చూడండి →' : 'Check Govt Schemes →'}</div>
           </div>
         </div>
       </div>
@@ -14154,7 +14590,7 @@ function renderFarmersNewsHub() {
       <div class="news-controls-row">
         <div class="news-search-input-box">
           <span class="news-search-icon">🔍</span>
-          <input type="text" id="news-search-input" value="${searchQuery}" placeholder="${isTe ? 'పథకం, వర్ష హెచ్చరిక, లేదా మార్కెట్ ధర వెతకండి (ఉదా. రుణమాఫీ, వర్షం, వరి బోనస్, పత్తి, డ్రిప్)...' : 'Search schemes, rain alerts, or mandi prices (e.g. loan waiver, rain, paddy bonus, cotton, drip)...'}">
+          <input type="text" id="news-search-input" value="${escapeHtml(searchQuery)}" placeholder="${isTe ? 'పథకం, వర్ష హెచ్చరిక, లేదా మార్కెట్ ధర వెతకండి (ఉదా. రుణమాఫీ, వర్షం, వరి బోనస్, పత్తి, డ్రిప్)...' : 'Search schemes, rain alerts, or mandi prices (e.g. loan waiver, rain, paddy bonus, cotton, drip)...'}">
         </div>
 
         <div class="news-filter-pills-row">
@@ -14187,7 +14623,7 @@ function renderFarmersNewsHub() {
         <div class="news-section-header" style="margin-top:1.5rem;">
           <h3>
             <span>🌧️</span>
-            <span>${isTe ? 'తెలంగాణ జిల్లా వాతావరణ & వర్ష హెచ్చరికలు (IMD Live)' : 'Telangana District Rain & Weather Alerts (IMD Advisory)'}</span>
+            <span>${isTe ? 'జిల్లా వాతావరణ సూచనలు (లైవ్ API కోసం Live Weather చూడండి)' : 'District Weather Reference (Use Live Weather & Mandi Tab for Live API)'}</span>
           </h3>
           <span class="news-section-badge">${filteredWeather.length} ${isTe ? 'జిల్లాలు' : 'Districts'}</span>
         </div>
@@ -14375,24 +14811,30 @@ function renderFarmersNewsHub() {
         </div>
 
         <div class="news-grid">
-          ${filteredNews.map(n => `
+          ${filteredNews.map(n => {
+            const safeTag = escapeHtml(n.tag);
+            const safeDate = escapeHtml(n.date);
+            const safeTitle = escapeHtml(n.title);
+            const safeDesc = escapeHtml(n.desc);
+            const safeVid = safeUrl(n.videoUrl);
+            return `
             <div class="news-article-card ${n.isCustom ? 'custom-dev-card' : ''}">
               <div>
                 <div class="news-card-top">
                   <div style="display:flex; align-items:center; gap:0.4rem;">
-                    <span class="news-tag ${n.tag.includes('ALERT') ? 'alert-tag' : n.tag.includes('MSP') || n.tag.includes('TELANGANA') ? 'scheme-tag' : ''}">${n.tag}</span>
-                    ${n.isCustom ? `<span class="dev-badge-posted">⚡ DEVELOPER POSTED</span>` : ''}
+                    <span class="news-tag ${String(n.tag).includes('ALERT') ? 'alert-tag' : String(n.tag).includes('MSP') || String(n.tag).includes('TELANGANA') ? 'scheme-tag' : ''}">${safeTag}</span>
+                    ${n.isCustom ? `<span class="dev-badge-posted">⚡ ADMIN POSTED</span>` : ''}
                   </div>
                   <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <span class="news-date">${n.date}</span>
-                    ${n.isCustom ? `<button class="btn-dev-delete" data-delete-news="${n.id}" title="Delete this post">🗑️</button>` : ''}
+                    <span class="news-date">${safeDate}</span>
+                    ${n.isCustom ? `<button class="btn-dev-delete" data-delete-news="${escapeHtml(n.id)}" title="Delete this post">🗑️</button>` : ''}
                   </div>
                 </div>
-                <h4 class="news-card-title">${n.title}</h4>
-                <p class="news-card-desc">${n.desc}</p>
-                ${n.videoUrl ? `
+                <h4 class="news-card-title">${safeTitle}</h4>
+                <p class="news-card-desc">${safeDesc}</p>
+                ${safeVid ? `
                   <div style="margin:0.5rem 0;">
-                    <button class="btn-video-guide" style="padding:0.35rem 0.75rem; font-size:0.75rem;" onclick="window.open('${n.videoUrl}', '_blank')">
+                    <button class="btn-video-guide" style="padding:0.35rem 0.75rem; font-size:0.75rem;" data-open-url="${escapeHtml(safeVid)}">
                       <span>🎥</span> <span>${isTe ? 'వీడియో చూడండి' : 'Watch Video Guide'}</span>
                     </button>
                   </div>
@@ -14400,13 +14842,14 @@ function renderFarmersNewsHub() {
               </div>
 
               <div class="news-card-actions">
-                <button class="btn-share-news" style="width:100%;" data-share-news="${n.id}">
+                <button class="btn-share-news" style="width:100%;" data-share-news="${escapeHtml(n.id)}">
                   <span>💬</span>
                   <span>${isTe ? 'వాట్సాప్ షేర్' : 'Share on WhatsApp'}</span>
                 </button>
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       ` : ''}
 
@@ -14463,17 +14906,34 @@ function renderFarmersNewsHub() {
       };
     }
 
-    // 5. Refresh News Feed
+    // 5. Refresh News Feed (fetches server-backed news or opens Live Agri dashboard)
     const refreshBtn = document.getElementById('btn-sync-news');
     if (refreshBtn) {
-      refreshBtn.onclick = () => {
+      refreshBtn.onclick = async () => {
         refreshBtn.classList.add('rotating');
-        setTimeout(() => {
+        try {
+          if (typeof window.AgroAdmin?.syncPublishedNews === 'function') {
+            await window.AgroAdmin.syncPublishedNews();
+          }
+          if (typeof window.AgroLiveAgri?.refreshAll === 'function') {
+            await window.AgroLiveAgri.refreshAll();
+          }
+          showToast(isTe ? '✅ లైవ్ డేటా తనిఖీ పూర్తయింది.' : '✅ Live feeds synced.');
+        } catch (err) {
+          showToast(isTe ? '⚠️ లైవ్ ఫీడ్ అందలేదు (రిఫరెన్స్ డేటా చూపబడుతోంది).' : '⚠️ Live feed unavailable; showing cached reference items.');
+        } finally {
           refreshBtn.classList.remove('rotating');
-          showToast(isTe ? '📰 రైతు వార్తలు, వర్ష సమాచారం & మార్కెట్ ధరలు తాజాకరించబడ్డాయి!' : '📰 Farmers news, weather alerts & mandi rates refreshed for Today!');
-        }, 600);
+        }
       };
     }
+
+    // 5b. Safe URL openers for custom articles
+    document.querySelectorAll('[data-open-url]').forEach(btn => {
+      btn.onclick = () => {
+        const u = safeUrl(btn.getAttribute('data-open-url'));
+        if (u) window.open(u, '_blank', 'noopener,noreferrer');
+      };
+    });
 
     // 6. Developer News Publisher Open Button
     const openDevPubBtn = document.getElementById('btn-open-dev-pub');
@@ -14557,7 +15017,7 @@ function renderFarmersNewsHub() {
           `📍 *మార్కెట్*: ${mandi}\n` +
           `🌾 *పంట*: ${cropName}\n` +
           `👉 *సగటు రేటు (Modal Price)*: ${price} / Quintal\n` +
-          `📅 *తేదీ*: 14 నవంబర్ 2026\n` +
+          `📅 *తేదీ*: ${new Date().toLocaleDateString('en-IN')}\n` +
           `-----------------------------------\n` +
           `📲 Check all mandi rates on AgroCalc App`;
 
@@ -14652,112 +15112,25 @@ function sendPushNotification(title, body) {
 // DEVELOPER / ADMIN NEWS PUBLISHER MODAL
 // ===================================================================
 function initDeveloperPublisher() {
-  const modal = document.getElementById('modal-dev-publisher');
-  const closeBtn = document.getElementById('close-dev-publisher');
-  const cancelBtn = document.getElementById('btn-cancel-dev-news');
-  const submitBtn = document.getElementById('btn-submit-dev-news');
-
-  if (closeBtn) closeBtn.onclick = () => closeDevPublisherModal();
-  if (cancelBtn) cancelBtn.onclick = () => closeDevPublisherModal();
-
-  if (modal) {
-    modal.onclick = (e) => {
-      if (e.target === modal) closeDevPublisherModal();
-    };
-  }
-
-  if (submitBtn) {
-    submitBtn.onclick = () => publishDevNews();
-  }
+  // Server-authenticated news publishing is handled strictly by AgroAdmin (/api/admin/news).
 }
 
 function openDevPublisherModal() {
-  const modal = document.getElementById('modal-dev-publisher');
-  if (modal) {
-    modal.style.display = 'flex';
-    const tInput = document.getElementById('dev-news-title');
-    if (tInput) tInput.focus();
-  }
-}
-
-function closeDevPublisherModal() {
-  const modal = document.getElementById('modal-dev-publisher');
-  if (modal) modal.style.display = 'none';
-}
-
-function publishDevNews() {
-  const isTe = STATE.lang === 'te';
-  const title = (document.getElementById('dev-news-title').value || '').trim();
-  const category = document.getElementById('dev-news-category').value || 'tg-news';
-  const tag = (document.getElementById('dev-news-tag').value || '⚡ BREAKING').trim().toUpperCase();
-  const content = (document.getElementById('dev-news-content').value || '').trim();
-  const video = (document.getElementById('dev-news-video').value || '').trim();
-  const link = (document.getElementById('dev-news-link').value || '').trim();
-  const sendPush = document.getElementById('dev-news-send-push').checked;
-
-  if (!title || !content) {
-    alert(isTe ? 'దయచేసి వార్త శీర్షిక మరియు పూర్తి వివరాలను నమోదు చేయండి.' : 'Please enter article title and details.');
+  if (typeof window.openPlatformSection === 'function') {
+    window.openPlatformSection('admin');
     return;
   }
+  showToast(STATE.lang === 'te' ? '🔒 అడ్మిన్ లాగిన్ అవసరం.' : '🔒 Server-side admin authentication required.');
+}
 
-  const now = new Date();
-  const dateStr = 'Today, ' + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+function closeDevPublisherModal() {}
 
-  const newArticle = {
-    id: 'dev-news-' + Date.now(),
-    isCustom: true,
-    category: category,
-    tag: tag,
-    date: dateStr,
-    title: title,
-    desc: content,
-    videoUrl: video,
-    link: link
-  };
-
-  let customNews = [];
-  try {
-    const raw = localStorage.getItem('agrocalc_custom_news');
-    if (raw) customNews = JSON.parse(raw);
-  } catch (e) {}
-
-  customNews.unshift(newArticle);
-  localStorage.setItem('agrocalc_custom_news', JSON.stringify(customNews));
-
-  // Dispatch Push Notification if requested
-  if (sendPush) {
-    sendPushNotification('📢 ' + title, content.slice(0, 110) + '...');
-  }
-
-  closeDevPublisherModal();
-
-  // Reset form
-  document.getElementById('dev-news-title').value = '';
-  document.getElementById('dev-news-content').value = '';
-  document.getElementById('dev-news-video').value = '';
-  document.getElementById('dev-news-link').value = '';
-
-  showToast(isTe ? '📢 రైతు వార్త విజయవంతంగా ప్రచురించబడింది!' : '📢 Article published successfully!');
-  renderFarmersNewsHub();
+function publishDevNews() {
+  openDevPublisherModal();
 }
 
 function deleteDevNews(id) {
-  const isTe = STATE.lang === 'te';
-  if (!confirm(isTe ? 'ఈ వార్తను ఖచ్చితంగా తొలగించాలనుకుంటున్నారా?' : 'Are you sure you want to delete this published article?')) {
-    return;
-  }
-
-  try {
-    const raw = localStorage.getItem('agrocalc_custom_news');
-    if (raw) {
-      let customNews = JSON.parse(raw);
-      customNews = customNews.filter(x => x.id !== id);
-      localStorage.setItem('agrocalc_custom_news', JSON.stringify(customNews));
-    }
-  } catch (e) {}
-
-  showToast(isTe ? '🗑️ వార్త తొలగించబడింది.' : '🗑️ Article removed.');
-  renderFarmersNewsHub();
+  openDevPublisherModal();
 }
 
 // ===================================================================
@@ -14830,34 +15203,24 @@ function closeVideoGuideModal() {
   if (modal) modal.style.display = 'none';
 }
 
+if (typeof window !== 'undefined') {
+  window.AgroLegacy = Object.assign(window.AgroLegacy || {}, {
+    openTool,
+    openNewsView,
+    showToast,
+    copyText,
+    shareWhatsApp,
+    formatCurrency,
+    saveHistory,
+    renderFarmersNewsHub,
+    updateFavoritesShelf
+  });
+}
+
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initApp);
   } else {
     initApp();
   }
-
-  // Automatic Suppressor for Netlify Injected Drawer/Badge
-  const suppressNetlifyBadge = () => {
-    try {
-      const selectors = [
-        '[data-netlify-drawer]',
-        '#netlify-drawer',
-        '.netlify-drawer',
-        'iframe[src*="netlify"]',
-        'iframe[title*="Netlify" i]',
-        'div[style*="z-index: 2147483647"]',
-        'a[href*="netlify.com"]'
-      ];
-      selectors.forEach(sel => {
-        document.querySelectorAll(sel).forEach(el => {
-          if (!el.classList.contains('app-container') && !el.classList.contains('main-content')) {
-            el.remove();
-          }
-        });
-      });
-    } catch(e) {}
-  };
-  window.addEventListener('load', suppressNetlifyBadge);
-  setInterval(suppressNetlifyBadge, 1200);
 }

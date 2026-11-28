@@ -1,0 +1,1143 @@
+/**
+ * AgroCalc 2.0 - Declarative 100+ Calculator Registry Extension (25 New Tools -> 101 Total)
+ * Real-time oninput calculation, 48px touch inputs, preset chips, step-by-step formulas,
+ * WhatsApp Share, Copy Receipt, Save to History, and PDF/Excel export.
+ */
+(function (global) {
+  'use strict';
+
+  const fmtInr = (n) => {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return '₹0';
+    const abs = Math.abs(v);
+    const s = abs.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    return (v < 0 ? '-₹' : '₹') + s;
+  };
+  const fmtNum = (n, d = 2) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString('en-IN', { maximumFractionDigits: d }) : '0');
+
+  const CALCULATORS = [
+    // 1. TELANGANA & AGRICULTURE
+    {
+      id: 'tool-rythu-bharosa',
+      region: 'telangana',
+      category: 'farm',
+      subCategory: 'Crops & Inputs',
+      icon: 'wheat',
+      title: 'Rythu Bharosa & Paddy Bonus Estimator',
+      titleTe: 'రైతు భరోసా & వరి బోనస్ అంచనా',
+      desc: 'Estimate seasonal & annual Rythu Bharosa assistance plus Fine Paddy state bonus.',
+      descTe: 'ఎకరాలు, గుంటల ఆధారంగా రైతు భరోసా మరియు సన్న వడ్ల బోనస్ లెక్క.',
+      keywords: ['rythu', 'bharosa', 'rythu bandhu', 'paddy bonus', 'రైతు భరోసా', 'సన్న వడ్లు'],
+      inputs: [
+        { id: 'acres', label: 'Acres', labelTe: 'ఎకరాలు', type: 'number', value: 2, min: 0, step: 0.5, presets: [1, 2, 5, 10] },
+        { id: 'guntas', label: 'Extra Guntas (0-39)', labelTe: 'గుంటలు (0-39)', type: 'number', value: 20, min: 0, max: 39, step: 1, presets: [0, 10, 20, 30] },
+        { id: 'season', label: 'Season', labelTe: 'సీజన్', type: 'select', value: 'both', options: [['vanakalam', 'Vanakalam (Kharif)'], ['yasangi', 'Yasangi (Rabi)'], ['both', 'Full Year (Both Seasons)']] },
+        { id: 'ratePerAcre', label: 'Assistance / Acre / Season (₹)', labelTe: 'ఎకరాకు సీజన్ సాయం (₹)', type: 'number', value: 6000, min: 0, presets: [5000, 6000, 7500] },
+        { id: 'fineQtl', label: 'Fine Paddy Sold (Quintals)', labelTe: 'సన్న వడ్లు (క్వింటాళ్లు)', type: 'number', value: 40, min: 0, presets: [0, 25, 40, 80] },
+        { id: 'bonusPerQtl', label: 'Fine Paddy Bonus (₹/Qtl)', labelTe: 'క్వింటాల్ బోనస్ (₹)', type: 'number', value: 500, min: 0, presets: [0, 500] }
+      ],
+      calculate(v) {
+        const totalAcres = Math.max(0, v.acres) + Math.min(39, Math.max(0, v.guntas)) / 40;
+        const mult = v.season === 'both' ? 2 : 1;
+        const bharosa = Math.round(totalAcres * Math.max(0, v.ratePerAcre) * mult);
+        const bonus = Math.round(Math.max(0, v.fineQtl) * Math.max(0, v.bonusPerQtl));
+        const total = bharosa + bonus;
+        return {
+          heroLabel: 'Total Benefit',
+          heroValue: fmtInr(total),
+          metrics: [
+            ['Land Area', `${totalAcres.toFixed(2)} Acres`],
+            ['Rythu Bharosa', fmtInr(bharosa)],
+            ['Fine Paddy Bonus', fmtInr(bonus)]
+          ],
+          formula: `Total Acres = Acres + (Guntas / 40) = ${totalAcres.toFixed(2)} Ac. Bharosa = ${totalAcres.toFixed(2)} × ₹${fmtNum(v.ratePerAcre, 0)} × ${mult} season(s) = ${fmtInr(bharosa)}. Paddy Bonus = ${v.fineQtl} Qtl × ₹${v.bonusPerQtl} = ${fmtInr(bonus)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-cold-storage',
+      region: 'telangana',
+      category: 'farm',
+      subCategory: 'Mandi & Kaata',
+      icon: 'scale',
+      title: 'Cold Storage & Warehouse Pledge',
+      titleTe: 'కోల్డ్ స్టోరేజ్ & గిడ్డంగి రుణ లెక్క',
+      desc: 'Calculate Mirchi/Turmeric/Cotton storage rent, hamali & pledge loan settlement.',
+      descTe: 'మిర్చి, పసుపు, పత్తి కోల్డ్ స్టోరేజ్ అద్దె, హమాలీ మరియు ప్లెడ్జ్ లోన్ లెక్క.',
+      keywords: ['cold storage', 'warehouse', 'pledge', 'mirchi', 'turmeric', 'కోల్డ్ స్టోరేజ్'],
+      inputs: [
+        { id: 'bags', label: 'No. of Bags', labelTe: 'బస్తాల సంఖ్య', type: 'number', value: 100, min: 1, presets: [50, 100, 250, 500] },
+        { id: 'wtPerBag', label: 'Weight per Bag (kg)', labelTe: 'బస్తా బరువు (కిలోలు)', type: 'number', value: 40, min: 1, presets: [40, 50, 75] },
+        { id: 'rateQtlMo', label: 'Storage Rate (₹/Qtl/Month)', labelTe: 'నెల అద్దె (₹/క్వింటాల్)', type: 'number', value: 180, min: 0, presets: [150, 180, 220] },
+        { id: 'months', label: 'Duration (Months)', labelTe: 'నెలలు', type: 'number', value: 4, min: 1, presets: [3, 4, 6, 9] },
+        { id: 'hamaliPerBag', label: 'Loading/Unloading Hamali (₹/Bag)', labelTe: 'హమాలీ (₹/బస్తా)', type: 'number', value: 25, min: 0 },
+        { id: 'pledgeLoan', label: 'Pledge Loan Taken (₹, Optional)', labelTe: 'గిడ్డంగి రుణం (₹)', type: 'number', value: 0, min: 0 },
+        { id: 'loanPct', label: 'Pledge Interest (% p.a.)', labelTe: 'వడ్డీ రేటు (% సంవత్సరానికి)', type: 'number', value: 11, min: 0, step: 0.5 }
+      ],
+      calculate(v) {
+        const totalQtl = (Math.max(0, v.bags) * Math.max(0, v.wtPerBag)) / 100;
+        const storageRent = Math.round(totalQtl * Math.max(0, v.rateQtlMo) * Math.max(0, v.months));
+        const hamali = Math.round(Math.max(0, v.bags) * Math.max(0, v.hamaliPerBag));
+        const loanInt = Math.round(Math.max(0, v.pledgeLoan) * (Math.max(0, v.loanPct) / 100) * (Math.max(0, v.months) / 12));
+        const totalOutflow = storageRent + hamali + Math.max(0, v.pledgeLoan) + loanInt;
+        return {
+          heroLabel: 'Total Storage + Settlement',
+          heroValue: fmtInr(totalOutflow),
+          metrics: [
+            ['Total Weight', `${totalQtl.toFixed(2)} Qtl`],
+            ['Storage Rent', fmtInr(storageRent)],
+            ['Hamali + Loan Int.', fmtInr(hamali + loanInt)]
+          ],
+          formula: `Quintals = (${v.bags} × ${v.wtPerBag}kg)/100 = ${totalQtl.toFixed(2)} Qtl. Rent = ${totalQtl.toFixed(2)} × ₹${v.rateQtlMo} × ${v.months}m = ${fmtInr(storageRent)}. Loan Int = ₹${fmtNum(v.pledgeLoan, 0)} × ${v.loanPct}% × ${v.months}/12 = ${fmtInr(loanInt)}.`
+        };
+      }
+    },
+
+    // 2. ALL-INDIA FINANCE, TAX & BUSINESS
+    {
+      id: 'tool-income-tax',
+      region: 'india',
+      category: 'gold',
+      subCategory: 'Loans & Tax',
+      icon: 'receipt',
+      title: 'Income Tax Comparator (New vs Old)',
+      titleTe: 'ఆదాయపు పన్ను (కొత్త vs పాత విధానం)',
+      desc: 'Compare FY 2025-26 New Regime vs Old Regime with 80C, 80D, HRA & 4% Cess.',
+      descTe: 'కొత్త మరియు పాత పన్ను విధానాల పోలిక (80C, 80D, HRA & 4% సెస్).',
+      keywords: ['income tax', 'new regime', 'old regime', '80c', 'cess', 'ఆదాయపు పన్ను'],
+      inputs: [
+        { id: 'gross', label: 'Annual Gross Income (₹)', labelTe: 'వార్షిక ఆదాయం (₹)', type: 'number', value: 1200000, min: 0, presets: [750000, 1000000, 1200000, 1800000] },
+        { id: 'stdDed', label: 'Standard Deduction (₹)', labelTe: 'స్టాండర్డ్ డిడక్షన్ (₹)', type: 'number', value: 75000, min: 0 },
+        { id: 'sec80c', label: '80C Investments (Max ₹1.5L)', labelTe: '80C పొదుపు (గరిష్టంగా ₹1.5L)', type: 'number', value: 150000, min: 0, max: 150000 },
+        { id: 'sec80d', label: '80D Health Insurance (₹)', labelTe: '80D హెల్త్ ఇన్సూరెన్స్ (₹)', type: 'number', value: 25000, min: 0 },
+        { id: 'hraEx', label: 'Exempt HRA + Home Loan Int. (₹)', labelTe: 'HRA & హోమ్ లోన్ వడ్డీ (₹)', type: 'number', value: 100000, min: 0 }
+      ],
+      calculate(v) {
+        const calcNew = (inc) => {
+          const ti = Math.max(0, inc - Math.min(75000, v.stdDed));
+          const slabs = [[400000, 0], [400000, 0.05], [400000, 0.10], [400000, 0.15], [400000, 0.20], [400000, 0.25], [Infinity, 0.30]];
+          let rem = ti, tax = 0;
+          for (const [lim, r] of slabs) {
+            const take = Math.min(rem, lim);
+            tax += take * r;
+            rem -= take;
+            if (rem <= 0) break;
+          }
+          if (ti <= 1200000) tax = 0; // 87A rebate
+          return Math.round(tax * 1.04);
+        };
+        const calcOld = (inc) => {
+          const ded = Math.min(50000, v.stdDed) + Math.min(150000, Math.max(0, v.sec80c)) + Math.max(0, v.sec80d) + Math.max(0, v.hraEx);
+          const ti = Math.max(0, inc - ded);
+          let tax = 0;
+          if (ti > 1000000) tax += (ti - 1000000) * 0.30 + 112500;
+          else if (ti > 500000) tax += (ti - 500000) * 0.20 + 12500;
+          else if (ti > 250000) tax += (ti - 250000) * 0.05;
+          if (ti <= 500000) tax = 0;
+          return Math.round(tax * 1.04);
+        };
+        const newTax = calcNew(v.gross);
+        const oldTax = calcOld(v.gross);
+        const best = newTax <= oldTax ? 'New Regime' : 'Old Regime';
+        const diff = Math.abs(newTax - oldTax);
+        return {
+          heroLabel: `${best} Saves ${fmtInr(diff)}`,
+          heroValue: fmtInr(Math.min(newTax, oldTax)),
+          metrics: [
+            ['New Regime Tax', fmtInr(newTax)],
+            ['Old Regime Tax', fmtInr(oldTax)],
+            ['Effective Rate', `${(v.gross > 0 ? (Math.min(newTax, oldTax) / v.gross) * 100 : 0).toFixed(1)}%`]
+          ],
+          formula: `New Regime applies ₹75k std deduction + FY25-26 slabs + 87A rebate up to ₹12L + 4% cess. Old Regime deducts ₹50k std + 80C + 80D + HRA/24b + 4% cess.`
+        };
+      }
+    },
+    {
+      id: 'tool-ppf',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Savings & Salary',
+      icon: 'landmark',
+      title: 'PPF Calculator (15-Yr + Extensions)',
+      titleTe: 'PPF పబ్లిక్ ప్రావిడెంట్ ఫండ్',
+      desc: 'Calculate tax-free Public Provident Fund maturity over 15 to 30 years.',
+      descTe: '15 నుండి 30 ఏళ్ల PPF మెచ్యూరిటీ మరియు పన్ను రహిత వడ్డీ లెక్క.',
+      keywords: ['ppf', 'public provident fund', '7.1', 'tax free', 'పిపిఎఫ్'],
+      inputs: [
+        { id: 'yearly', label: 'Yearly Deposit (₹)', labelTe: 'వార్షిక జమ (₹)', type: 'number', value: 150000, min: 500, max: 150000, presets: [24000, 60000, 100000, 150000] },
+        { id: 'years', label: 'Tenure (Years)', labelTe: 'కాలపరిమితి (సంవత్సరాలు)', type: 'number', value: 15, min: 15, max: 35, step: 5, presets: [15, 20, 25, 30] },
+        { id: 'rate', label: 'PPF Interest Rate (% p.a.)', labelTe: 'వడ్డీ రేటు (%)', type: 'number', value: 7.1, min: 1, step: 0.1 }
+      ],
+      calculate(v) {
+        const r = Math.max(0, v.rate) / 100;
+        const n = Math.max(1, Math.round(v.years));
+        const p = Math.max(0, v.yearly);
+        let bal = 0;
+        for (let i = 0; i < n; i++) bal = (bal + p) * (1 + r);
+        const invested = p * n;
+        const interest = Math.round(bal - invested);
+        return {
+          heroLabel: 'Tax-Free Maturity Value',
+          heroValue: fmtInr(Math.round(bal)),
+          metrics: [
+            ['Total Invested', fmtInr(invested)],
+            ['Total Interest', fmtInr(interest)],
+            ['Tenure', `${n} Years`]
+          ],
+          formula: `Annual compounding formula: A = P × [((1 + r)^n − 1) / r] × (1 + r) with r = ${v.rate}% and n = ${n} years.`
+        };
+      }
+    },
+    {
+      id: 'tool-epf',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Savings & Salary',
+      icon: 'landmark',
+      title: 'EPF Retirement Corpus Calculator',
+      titleTe: 'EPF రిటైర్మెంట్ నిధి కాలిక్యులేటర్',
+      desc: 'Estimate Employee + Employer EPF corpus with annual salary increments.',
+      descTe: 'ఉద్యోగి 12% + సంస్థ 3.67% EPF జమ మరియు వార్షిక వేతన పెరుగుదల లెక్క.',
+      keywords: ['epf', 'pf', 'provident fund', 'retirement', 'ఇపిఎఫ్'],
+      inputs: [
+        { id: 'basic', label: 'Monthly Basic + DA (₹)', labelTe: 'నెలవారీ బేసిక్ + DA (₹)', type: 'number', value: 30000, min: 1000, presets: [20000, 30000, 50000, 80000] },
+        { id: 'years', label: 'Years to Retirement', labelTe: 'రిటైర్మెంట్‌కు ఏళ్లు', type: 'number', value: 20, min: 1, max: 40, presets: [10, 15, 20, 25] },
+        { id: 'hike', label: 'Annual Salary Hike (%)', labelTe: 'వార్షిక పెరుగుదల (%)', type: 'number', value: 5, min: 0, step: 0.5 },
+        { id: 'rate', label: 'EPF Interest Rate (% p.a.)', labelTe: 'EPF వడ్డీ (%)', type: 'number', value: 8.25, min: 1, step: 0.05 }
+      ],
+      calculate(v) {
+        let sal = Math.max(0, v.basic);
+        let bal = 0;
+        let totalContrib = 0;
+        const mRate = Math.max(0, v.rate) / 1200;
+        const yrs = Math.max(1, Math.round(v.years));
+        for (let y = 0; y < yrs; y++) {
+          const monthlyEpf = sal * (0.12 + 0.0367);
+          for (let m = 0; m < 12; m++) {
+            bal = (bal + monthlyEpf) * (1 + mRate);
+            totalContrib += monthlyEpf;
+          }
+          sal *= 1 + Math.max(0, v.hike) / 100;
+        }
+        return {
+          heroLabel: 'Estimated EPF Corpus',
+          heroValue: fmtInr(Math.round(bal)),
+          metrics: [
+            ['Total Contribution', fmtInr(Math.round(totalContrib))],
+            ['Interest Earned', fmtInr(Math.round(bal - totalContrib))],
+            ['Emp + Empr', '12% + 3.67%']
+          ],
+          formula: `Monthly EPF = 15.67% of (Basic+DA), compounded monthly at ${v.rate}% p.a. with ${v.hike}% annual salary increment over ${yrs} years.`
+        };
+      }
+    },
+    {
+      id: 'tool-nps',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Savings & Salary',
+      icon: 'landmark',
+      title: 'NPS Pension & Corpus Calculator',
+      titleTe: 'NPS పెన్షన్ & నిధి కాలిక్యులేటర్',
+      desc: 'Calculate National Pension System corpus, 60% lump sum & monthly pension.',
+      descTe: 'NPS 60 ఏళ్ల నిధి, పన్ను రహిత లంప్-సమ్ మరియు నెలవారీ పెన్షన్ అంచనా.',
+      keywords: ['nps', 'pension', 'national pension', 'annuity', 'పెన్షన్'],
+      inputs: [
+        { id: 'monthly', label: 'Monthly Contribution (₹)', labelTe: 'నెలవారీ జమ (₹)', type: 'number', value: 5000, min: 500, presets: [2000, 5000, 10000, 20000] },
+        { id: 'years', label: 'Investment Years', labelTe: 'పెట్టుబడి సంవత్సరాలు', type: 'number', value: 25, min: 1, max: 42, presets: [15, 20, 25, 30] },
+        { id: 'retPct', label: 'Expected Return (% p.a.)', labelTe: 'అంచనా రాబడి (%)', type: 'number', value: 10, min: 1, step: 0.5 },
+        { id: 'annuityPct', label: 'Annuity Allocation (%)', labelTe: 'యాన్యుటీ వాటా (%)', type: 'number', value: 40, min: 40, max: 100 },
+        { id: 'annuityRate', label: 'Annuity Pension Rate (%)', labelTe: 'పెన్షన్ వడ్డీ రేటు (%)', type: 'number', value: 6.5, min: 1, step: 0.5 }
+      ],
+      calculate(v) {
+        const i = Math.max(0, v.retPct) / 1200;
+        const n = Math.max(1, Math.round(v.years)) * 12;
+        const p = Math.max(0, v.monthly);
+        const corpus = i > 0 ? p * (((Math.pow(1 + i, n) - 1) / i) * (1 + i)) : p * n;
+        const annFrac = Math.min(100, Math.max(40, v.annuityPct)) / 100;
+        const annuityAmt = corpus * annFrac;
+        const lumpSum = corpus - annuityAmt;
+        const monthlyPension = Math.round((annuityAmt * (Math.max(0, v.annuityRate) / 100)) / 12);
+        return {
+          heroLabel: 'Estimated Monthly Pension',
+          heroValue: fmtInr(monthlyPension) + '/mo',
+          metrics: [
+            ['Total Corpus', fmtInr(Math.round(corpus))],
+            ['Lump-Sum (Tax-Free)', fmtInr(Math.round(lumpSum))],
+            ['Annuity Corpus', fmtInr(Math.round(annuityAmt))]
+          ],
+          formula: `Corpus = SIP FV at ${v.retPct}% over ${v.years}y. ${Math.round(annFrac * 100)}% goes to Annuity at ${v.annuityRate}% p.a. -> ${fmtInr(monthlyPension)}/month.`
+        };
+      }
+    },
+    {
+      id: 'tool-lumpsum',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Savings & Salary',
+      icon: 'coins',
+      title: 'Lumpsum Mutual Fund Calculator',
+      titleTe: 'లంప్-సమ్ మ్యూచువల్ ఫండ్',
+      desc: 'Calculate compound growth on a one-time mutual fund investment.',
+      descTe: 'ఒకేసారి పెట్టిన పెట్టుబడిపై రాబడి మరియు మొత్తం విలువ లెక్క.',
+      keywords: ['lumpsum', 'mutual fund', 'cagr', 'investment', 'లంప్ సమ్'],
+      inputs: [
+        { id: 'amount', label: 'One-Time Investment (₹)', labelTe: 'పెట్టుబడి మొత్తం (₹)', type: 'number', value: 100000, min: 500, presets: [50000, 100000, 500000, 1000000] },
+        { id: 'rate', label: 'Expected Return (% p.a.)', labelTe: 'అంచనా రాబడి (%)', type: 'number', value: 12, min: 0, step: 0.5, presets: [8, 10, 12, 15] },
+        { id: 'years', label: 'Duration (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 10, min: 1, presets: [5, 10, 15, 20] }
+      ],
+      calculate(v) {
+        const fv = Math.round(Math.max(0, v.amount) * Math.pow(1 + Math.max(0, v.rate) / 100, Math.max(0, v.years)));
+        const gain = fv - Math.max(0, v.amount);
+        return {
+          heroLabel: 'Future Value',
+          heroValue: fmtInr(fv),
+          metrics: [
+            ['Invested', fmtInr(v.amount)],
+            ['Est. Returns', fmtInr(gain)],
+            ['Multiplier', `${(v.amount > 0 ? fv / v.amount : 0).toFixed(2)}×`]
+          ],
+          formula: `FV = P × (1 + r)^t = ₹${fmtNum(v.amount, 0)} × (1 + ${v.rate}%)^${v.years} = ${fmtInr(fv)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-stepup-sip',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Savings & Salary',
+      icon: 'coins',
+      title: 'Step-Up SIP Calculator',
+      titleTe: 'స్టెప్-అప్ SIP కాలిక్యులేటర్',
+      desc: 'Calculate wealth when increasing your monthly SIP by a fixed % each year.',
+      descTe: 'ప్రతి ఏటా SIP మొత్తం పెంచుతూ పొందే రాబడి లెక్క.',
+      keywords: ['step up sip', 'top up sip', 'mutual fund', 'స్టెప్ అప్'],
+      inputs: [
+        { id: 'sip', label: 'Initial Monthly SIP (₹)', labelTe: 'ప్రారంభ నెలవారీ SIP (₹)', type: 'number', value: 10000, min: 500, presets: [5000, 10000, 25000] },
+        { id: 'stepPct', label: 'Annual Step-Up (%)', labelTe: 'వార్షిక పెరుగుదల (%)', type: 'number', value: 10, min: 0, presets: [5, 10, 15] },
+        { id: 'rate', label: 'Expected Return (% p.a.)', labelTe: 'అంచనా రాబడి (%)', type: 'number', value: 12, min: 0, step: 0.5 },
+        { id: 'years', label: 'Tenure (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 15, min: 1, presets: [10, 15, 20] }
+      ],
+      calculate(v) {
+        let curSip = Math.max(0, v.sip);
+        let bal = 0, invested = 0;
+        const mRate = Math.max(0, v.rate) / 1200;
+        const yrs = Math.max(1, Math.round(v.years));
+        for (let y = 0; y < yrs; y++) {
+          for (let m = 0; m < 12; m++) {
+            bal = (bal + curSip) * (1 + mRate);
+            invested += curSip;
+          }
+          curSip *= 1 + Math.max(0, v.stepPct) / 100;
+        }
+        return {
+          heroLabel: 'Step-Up SIP Corpus',
+          heroValue: fmtInr(Math.round(bal)),
+          metrics: [
+            ['Total Invested', fmtInr(Math.round(invested))],
+            ['Wealth Gain', fmtInr(Math.round(bal - invested))],
+            ['Final Yr SIP', fmtInr(Math.round(curSip / (1 + v.stepPct / 100)))]
+          ],
+          formula: `Monthly compounding at ${v.rate}% p.a. with ${v.stepPct}% annual SIP increase over ${yrs} years.`
+        };
+      }
+    },
+    {
+      id: 'tool-swp',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Savings & Salary',
+      icon: 'coins',
+      title: 'SWP (Systematic Withdrawal Plan)',
+      titleTe: 'SWP నెలవారీ ఉపసంహరణ లెక్క',
+      desc: 'Calculate remaining corpus after regular monthly withdrawals.',
+      descTe: 'నెలవారీ పింఛన్/ఆదాయం తీసుకున్నాక మిగిలే అసలు లెక్క.',
+      keywords: ['swp', 'withdrawal', 'pension', 'corpus', 'ఎస్‌డబ్ల్యూపి'],
+      inputs: [
+        { id: 'corpus', label: 'Initial Corpus (₹)', labelTe: 'ప్రారంభ నిధి (₹)', type: 'number', value: 1500000, min: 1000, presets: [1000000, 1500000, 2500000] },
+        { id: 'withdraw', label: 'Monthly Withdrawal (₹)', labelTe: 'నెలవారీ తీసుకునే మొత్తం (₹)', type: 'number', value: 10000, min: 500, presets: [8000, 10000, 20000] },
+        { id: 'rate', label: 'Expected Return (% p.a.)', labelTe: 'అంచనా రాబడి (%)', type: 'number', value: 8, min: 0, step: 0.5 },
+        { id: 'years', label: 'Duration (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 10, min: 1, presets: [5, 10, 15, 20] }
+      ],
+      calculate(v) {
+        let bal = Math.max(0, v.corpus);
+        let withdrawn = 0;
+        const mRate = Math.max(0, v.rate) / 1200;
+        const months = Math.max(1, Math.round(v.years)) * 12;
+        for (let m = 0; m < months; m++) {
+          bal = bal * (1 + mRate);
+          const take = Math.min(bal, Math.max(0, v.withdraw));
+          bal -= take;
+          withdrawn += take;
+          if (bal <= 0) break;
+        }
+        return {
+          heroLabel: 'Remaining Final Balance',
+          heroValue: fmtInr(Math.round(bal)),
+          metrics: [
+            ['Initial Corpus', fmtInr(v.corpus)],
+            ['Total Withdrawn', fmtInr(Math.round(withdrawn))],
+            ['Duration', `${v.years} Years`]
+          ],
+          formula: `Each month balance grows at ${(v.rate / 12).toFixed(2)}% then subtracts ₹${fmtNum(v.withdraw, 0)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-hra',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Savings & Salary',
+      icon: 'receipt',
+      title: 'HRA Tax Exemption Calculator',
+      titleTe: 'HRA ఇంటి అద్దె పన్ను మినహాయింపు',
+      desc: 'Calculate exempt vs taxable HRA using Metro 50% / Non-Metro 40% rules.',
+      descTe: 'మెట్రో 50% / నాన్-మెట్రో 40% నియమాల ప్రకారం HRA మినహాయింపు.',
+      keywords: ['hra', 'house rent', 'salary', 'exemption', 'ఇంటి అద్దె'],
+      inputs: [
+        { id: 'basic', label: 'Annual Basic + DA (₹)', labelTe: 'వార్షిక బేసిక్ + DA (₹)', type: 'number', value: 600000, min: 0, presets: [400000, 600000, 900000] },
+        { id: 'hraRec', label: 'Annual HRA Received (₹)', labelTe: 'వార్షిక HRA మొత్తం (₹)', type: 'number', value: 240000, min: 0 },
+        { id: 'rent', label: 'Annual Rent Paid (₹)', labelTe: 'చెల్లించిన వార్షిక అద్దె (₹)', type: 'number', value: 180000, min: 0 },
+        { id: 'metro', label: 'City Tier', labelTe: 'నగర రకం', type: 'select', value: 'metro', options: [['metro', 'Metro (50% of Basic)'], ['nonmetro', 'Non-Metro (40% of Basic)']] }
+      ],
+      calculate(v) {
+        const pct = v.metro === 'metro' ? 0.5 : 0.4;
+        const c1 = Math.max(0, v.hraRec);
+        const c2 = Math.max(0, v.basic) * pct;
+        const c3 = Math.max(0, v.rent - 0.1 * Math.max(0, v.basic));
+        const exempt = Math.round(Math.min(c1, c2, c3));
+        const taxable = Math.max(0, c1 - exempt);
+        return {
+          heroLabel: 'Exempt HRA (Tax-Free)',
+          heroValue: fmtInr(exempt),
+          metrics: [
+            ['Taxable HRA', fmtInr(taxable)],
+            ['Rent - 10% Basic', fmtInr(Math.round(c3))],
+            ['City Cap', fmtInr(Math.round(c2))]
+          ],
+          formula: `Exempt HRA = min(Actual HRA ${fmtInr(c1)}, ${Math.round(pct * 100)}% Basic ${fmtInr(c2)}, Rent − 10% Basic ${fmtInr(c3)}) = ${fmtInr(exempt)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-gratuity',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Savings & Salary',
+      icon: 'receipt',
+      title: 'Gratuity Calculator',
+      titleTe: 'గ్రాట్యుటీ కాలిక్యులేటర్',
+      desc: 'Calculate statutory employee gratuity using the 15/26 monthly wage formula.',
+      descTe: '15 × చివరి జీతం × సర్వీసు ఏళ్లు / 26 సూత్రంతో గ్రాట్యుటీ లెక్క.',
+      keywords: ['gratuity', 'salary', 'retirement', '15/26', 'గ్రాట్యుటీ'],
+      inputs: [
+        { id: 'salary', label: 'Last Drawn Basic + DA (₹/mo)', labelTe: 'చివరి నెలవారీ బేసిక్ + DA (₹)', type: 'number', value: 50000, min: 0, presets: [30000, 50000, 80000] },
+        { id: 'years', label: 'Completed Years of Service', labelTe: 'సర్వీసు సంవత్సరాలు', type: 'number', value: 7, min: 1, presets: [5, 7, 10, 15] }
+      ],
+      calculate(v) {
+        const yrs = Math.max(0, Math.round(v.years));
+        const grat = yrs >= 5 ? Math.round((15 * Math.max(0, v.salary) * yrs) / 26) : 0;
+        return {
+          heroLabel: yrs >= 5 ? 'Eligible Gratuity' : 'Minimum 5 Years Required',
+          heroValue: fmtInr(grat),
+          metrics: [
+            ['Monthly Basic+DA', fmtInr(v.salary)],
+            ['Service Years', `${yrs} Years`],
+            ['Tax-Free Limit', '₹20,00,000']
+          ],
+          formula: `Gratuity = (15 × Last Drawn Salary × Years) / 26 = (15 × ₹${fmtNum(v.salary, 0)} × ${yrs}) / 26 = ${fmtInr(grat)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-sgb-gold',
+      region: 'india',
+      category: 'gold',
+      subCategory: 'Gold & Chit',
+      icon: 'gem',
+      title: 'SGB / Digital vs Physical Gold',
+      titleTe: 'SGB / డిజిటల్ vs భౌతిక బంగారం పోలిక',
+      desc: 'Compare net returns after making charges, VA%, 3% GST & 2.5% SGB interest.',
+      descTe: 'మేకింగ్ ఛార్జీలు, 3% GST మరియు 2.5% SGB వడ్డీతో బంగారం రాబడి పోలిక.',
+      keywords: ['sgb', 'sovereign gold', 'digital gold', 'physical gold', 'బంగారం'],
+      inputs: [
+        { id: 'amount', label: 'Investment Amount (₹)', labelTe: 'పెట్టుబడి మొత్తం (₹)', type: 'number', value: 100000, min: 1000, presets: [50000, 100000, 250000] },
+        { id: 'years', label: 'Holding Period (Years)', labelTe: 'కాలపరిమితి (సంవత్సరాలు)', type: 'number', value: 8, min: 1, presets: [3, 5, 8] },
+        { id: 'goldCagr', label: 'Gold Price Growth (% p.a.)', labelTe: 'బంగారం ధర పెరుగుదల (%)', type: 'number', value: 10, min: 0, step: 0.5 },
+        { id: 'makingPct', label: 'Physical Making/VA (%)', labelTe: 'మేకింగ్ / తరుగు (%)', type: 'number', value: 12, min: 0 }
+      ],
+      calculate(v) {
+        const growth = Math.pow(1 + Math.max(0, v.goldCagr) / 100, Math.max(0, v.years));
+        const sgbGoldVal = Math.round(v.amount * growth);
+        const sgbInt = Math.round(v.amount * 0.025 * v.years);
+        const sgbTotal = sgbGoldVal + sgbInt;
+        const physNetGold = v.amount / ((1 + Math.max(0, v.makingPct) / 100) * 1.03);
+        const physVal = Math.round(physNetGold * growth);
+        return {
+          heroLabel: `SGB / Digital Advantage: ${fmtInr(sgbTotal - physVal)}`,
+          heroValue: fmtInr(sgbTotal),
+          metrics: [
+            ['SGB Final Value', fmtInr(sgbTotal)],
+            ['Physical Gold Value', fmtInr(physVal)],
+            ['SGB 2.5% Interest', fmtInr(sgbInt)]
+          ],
+          formula: `SGB avoids ${v.makingPct}% making + 3% GST and earns 2.5%/yr interest (${fmtInr(sgbInt)}).`
+        };
+      }
+    },
+    {
+      id: 'tool-break-even',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Finance',
+      icon: 'percent',
+      title: 'Business Break-Even Calculator',
+      titleTe: 'వ్యాపార బ్రేక్-ఈవెన్ కాలిక్యులేటర్',
+      desc: 'Find exact units and revenue needed to cover fixed & variable costs.',
+      descTe: 'నష్టం లేకుండా లాభం మొదలయ్యే బ్రేక్-ఈవెన్ యూనిట్లు & అమ్మకాలు.',
+      keywords: ['break even', 'fixed cost', 'margin', 'business', 'బ్రేక్ ఈవెన్'],
+      inputs: [
+        { id: 'fixed', label: 'Monthly Fixed Costs (₹)', labelTe: 'స్థిర ఖర్చులు (₹)', type: 'number', value: 50000, min: 0, presets: [20000, 50000, 100000] },
+        { id: 'varCost', label: 'Variable Cost / Unit (₹)', labelTe: 'యూనిట్ ఖర్చు (₹)', type: 'number', value: 120, min: 0 },
+        { id: 'price', label: 'Selling Price / Unit (₹)', labelTe: 'అమ్మకం ధర / యూనిట్ (₹)', type: 'number', value: 200, min: 1 }
+      ],
+      calculate(v) {
+        const contrib = v.price - v.varCost;
+        const units = contrib > 0 ? Math.ceil(v.fixed / contrib) : 0;
+        const rev = units * v.price;
+        return {
+          heroLabel: contrib > 0 ? 'Break-Even Units' : 'Selling Price must exceed Cost',
+          heroValue: `${fmtNum(units, 0)} Units`,
+          metrics: [
+            ['Break-Even Sales', fmtInr(rev)],
+            ['Margin / Unit', fmtInr(contrib)],
+            ['Margin %', `${(v.price > 0 ? (contrib / v.price) * 100 : 0).toFixed(1)}%`]
+          ],
+          formula: `Break-Even Units = Fixed Cost / (Price − Variable Cost) = ₹${fmtNum(v.fixed, 0)} / ₹${fmtNum(contrib, 0)} = ${units} units.`
+        };
+      }
+    },
+    {
+      id: 'tool-roi',
+      region: 'intl',
+      category: 'money',
+      subCategory: 'Finance',
+      icon: 'percent',
+      title: 'ROI & CAGR Calculator',
+      titleTe: 'ROI & CAGR రాబడి శాతం',
+      desc: 'Calculate total Return on Investment (ROI %) and annualized CAGR %.',
+      descTe: 'పెట్టుబడిపై మొత్తం రాబడి (ROI %) మరియు వార్షిక వృద్ధి (CAGR %).',
+      keywords: ['roi', 'cagr', 'return', 'annualized', 'రాబడి'],
+      inputs: [
+        { id: 'invested', label: 'Initial Investment (₹)', labelTe: 'ప్రారంభ పెట్టుబడి (₹)', type: 'number', value: 100000, min: 1, presets: [50000, 100000, 500000] },
+        { id: 'returned', label: 'Final Value (₹)', labelTe: 'చివరి విలువ (₹)', type: 'number', value: 185000, min: 0 },
+        { id: 'years', label: 'Holding Years', labelTe: 'సంవత్సరాలు', type: 'number', value: 5, min: 0.1, step: 0.5, presets: [1, 3, 5, 10] }
+      ],
+      calculate(v) {
+        const gain = v.returned - v.invested;
+        const roi = v.invested > 0 ? (gain / v.invested) * 100 : 0;
+        const cagr = v.invested > 0 && v.returned > 0 && v.years > 0 ? (Math.pow(v.returned / v.invested, 1 / v.years) - 1) * 100 : 0;
+        return {
+          heroLabel: 'Annualized CAGR',
+          heroValue: `${cagr.toFixed(2)}% p.a.`,
+          metrics: [
+            ['Total ROI', `${roi.toFixed(2)}%`],
+            ['Net Gain', fmtInr(gain)],
+            ['Multiple', `${(v.invested > 0 ? v.returned / v.invested : 0).toFixed(2)}×`]
+          ],
+          formula: `ROI = (${fmtNum(gain, 0)} / ${fmtNum(v.invested, 0)}) × 100 = ${roi.toFixed(2)}%. CAGR = ((Final/Initial)^(1/${v.years}) − 1) × 100 = ${cagr.toFixed(2)}%.`
+        };
+      }
+    },
+
+    // 3. CIVIL CONSTRUCTION, ELECTRICAL & HOME
+    {
+      id: 'tool-plaster',
+      region: 'india',
+      category: 'home',
+      subCategory: 'Construction',
+      icon: 'brick',
+      title: 'Wall Plastering & Mortar Calculator',
+      titleTe: 'గోడ ప్లాస్టరింగ్ & సిమెంట్ లెక్క',
+      desc: 'Calculate cement bags (50kg) and sand (CFT & tons) for 12mm/15mm/20mm plaster.',
+      descTe: 'గోడ ప్లాస్టరింగ్ కోసం సిమెంట్ బస్తాలు మరియు ఇసుక (CFT/టన్నులు) లెక్క.',
+      keywords: ['plaster', 'mortar', 'cement', 'sand', 'wall', 'ప్లాస్టరింగ్'],
+      inputs: [
+        { id: 'length', label: 'Wall Length (ft)', labelTe: 'గోడ పొడవు (అడుగులు)', type: 'number', value: 20, min: 1 },
+        { id: 'height', label: 'Wall Height (ft)', labelTe: 'గోడ ఎత్తు (అడుగులు)', type: 'number', value: 10, min: 1 },
+        { id: 'walls', label: 'No. of Walls', labelTe: 'గోడల సంఖ్య', type: 'number', value: 2, min: 1 },
+        { id: 'deduct', label: 'Doors/Windows Area (sq ft)', labelTe: 'తలుపులు/కిటికీలు (sq ft)', type: 'number', value: 35, min: 0 },
+        { id: 'thick', label: 'Thickness (mm)', labelTe: 'మందం (mm)', type: 'select', value: '12', options: [['12', '12 mm (Internal)'], ['15', '15 mm (Rough)'], ['20', '20 mm (External)']] },
+        { id: 'ratio', label: 'Mortar Mix Ratio', labelTe: 'మిశ్రమం నిష్పత్తి', type: 'select', value: '5', options: [['4', '1 : 4 (Rich)'], ['5', '1 : 5 (Standard)'], ['6', '1 : 6 (Lean)']] }
+      ],
+      calculate(v) {
+        const netSqft = Math.max(0, v.length * v.height * v.walls - v.deduct);
+        const areaM2 = netSqft * 0.092903;
+        const wetVol = areaM2 * (Number(v.thick) / 1000);
+        const dryVol = wetVol * 1.33; // 33% dry bulkage
+        const parts = 1 + Number(v.ratio);
+        const cementM3 = dryVol * (1 / parts);
+        const bags = Math.ceil(cementM3 / 0.035);
+        const sandCft = dryVol * (Number(v.ratio) / parts) * 35.3147;
+        return {
+          heroLabel: 'Cement Required',
+          heroValue: `${bags} Bags`,
+          metrics: [
+            ['Net Area', `${netSqft.toFixed(0)} sq ft`],
+            ['Sand (CFT)', `${sandCft.toFixed(1)} CFT`],
+            ['Dry Mortar', `${dryVol.toFixed(2)} m³`]
+          ],
+          formula: `Net Area = ${netSqft.toFixed(0)} sq ft (${areaM2.toFixed(1)} m²). Dry Mortar (1.33×) = ${dryVol.toFixed(2)} m³. At 1:${v.ratio}, Cement = ${bags} bags (50kg), Sand = ${sandCft.toFixed(1)} CFT.`
+        };
+      }
+    },
+    {
+      id: 'tool-rebar',
+      region: 'india',
+      category: 'home',
+      subCategory: 'Construction',
+      icon: 'brick',
+      title: 'Steel / Rebar Weight Calculator',
+      titleTe: 'స్టీల్ / ఇనుప కడ్డీల బరువు',
+      desc: 'Calculate TMT steel bar weight in kg, quintals & tons using D² / 162.',
+      descTe: 'D²/162 సూత్రంతో 8mm–32mm TMT కడ్డీల బరువు మరియు ఖర్చు లెక్క.',
+      keywords: ['steel', 'rebar', 'tmt', 'd2/162', 'rod weight', 'స్టీల్'],
+      inputs: [
+        { id: 'dia', label: 'Bar Diameter (mm)', labelTe: 'కడ్డీ సైజు (mm)', type: 'select', value: '12', options: [['8', '8 mm'], ['10', '10 mm'], ['12', '12 mm'], ['16', '16 mm'], ['20', '20 mm'], ['25', '25 mm'], ['32', '32 mm']] },
+        { id: 'lenFt', label: 'Length per Bar (Feet)', labelTe: 'ఒక్క కడ్డీ పొడవు (అడుగులు)', type: 'number', value: 40, min: 1, presets: [12, 20, 40] },
+        { id: 'count', label: 'Number of Bars', labelTe: 'కడ్డీల సంఖ్య', type: 'number', value: 50, min: 1, presets: [10, 25, 50, 100] },
+        { id: 'rateKg', label: 'Steel Rate (₹/kg)', labelTe: 'కిలో స్టీల్ ధర (₹)', type: 'number', value: 68, min: 0 }
+      ],
+      calculate(v) {
+        const d = Number(v.dia);
+        const lenM = Math.max(0, v.lenFt) * 0.3048;
+        const unitWt = (d * d) / 162;
+        const totalKg = unitWt * lenM * Math.max(0, v.count);
+        const cost = Math.round(totalKg * Math.max(0, v.rateKg));
+        return {
+          heroLabel: 'Total Steel Weight',
+          heroValue: `${totalKg.toFixed(1)} kg`,
+          metrics: [
+            ['Quintals / Tons', `${(totalKg / 100).toFixed(2)} Qtl (${(totalKg / 1000).toFixed(3)} T)`],
+            ['Est. Cost', fmtInr(cost)],
+            ['Weight / Meter', `${unitWt.toFixed(3)} kg/m`]
+          ],
+          formula: `Unit weight = ${d}² / 162 = ${unitWt.toFixed(3)} kg/m. Total = ${unitWt.toFixed(3)} × ${lenM.toFixed(2)}m × ${v.count} bars = ${totalKg.toFixed(1)} kg.`
+        };
+      }
+    },
+    {
+      id: 'tool-inverter',
+      region: 'india',
+      category: 'home',
+      subCategory: 'Home Bills',
+      icon: 'zap',
+      title: 'Inverter & Battery Backup Calculator',
+      titleTe: 'ఇన్వర్టర్ & బ్యాటరీ బ్యాకప్',
+      desc: 'Calculate total home load (Watts), recommended inverter VA & backup hours.',
+      descTe: 'ఫ్యాన్లు, లైట్లు, టీవీ లోడ్‌కు తగిన ఇన్వర్టర్ VA & బ్యాకప్ గంటలు.',
+      keywords: ['inverter', 'battery', 'backup', 'va', 'watts', 'ఇన్వర్టర్'],
+      inputs: [
+        { id: 'fans', label: 'Ceiling Fans (75W each)', labelTe: 'సీలింగ్ ఫ్యాన్లు (75W)', type: 'number', value: 3, min: 0, presets: [2, 3, 4, 6] },
+        { id: 'leds', label: 'LED Bulbs (12W each)', labelTe: 'LED బల్బులు (12W)', type: 'number', value: 5, min: 0, presets: [4, 6, 8] },
+        { id: 'tvWifi', label: 'TV + Wi-Fi Load (Watts)', labelTe: 'టీవీ + వైఫై లోడ్ (Watts)', type: 'number', value: 120, min: 0 },
+        { id: 'ah', label: 'Battery Capacity (Ah)', labelTe: 'బ్యాటరీ సామర్థ్యం (Ah)', type: 'number', value: 150, min: 40, presets: [100, 150, 200] },
+        { id: 'volt', label: 'Battery System (12V / 24V)', labelTe: 'బ్యాటరీ వోల్టేజ్', type: 'select', value: '12', options: [['12', '12V (Single Battery)'], ['24', '24V (Double Battery)']] }
+      ],
+      calculate(v) {
+        const watts = Math.max(0, v.fans) * 75 + Math.max(0, v.leds) * 12 + Math.max(0, v.tvWifi);
+        const recVa = Math.ceil((watts / 0.8) / 100) * 100;
+        const usableWh = Math.max(0, v.ah) * Number(v.volt) * 0.8;
+        const hrs = watts > 0 ? usableWh / watts : 0;
+        return {
+          heroLabel: 'Estimated Backup Time',
+          heroValue: `${hrs.toFixed(1)} Hours`,
+          metrics: [
+            ['Total Load', `${watts} W`],
+            ['Recommended VA', `${Math.max(600, recVa)} VA`],
+            ['Usable Energy', `${usableWh.toFixed(0)} Wh`]
+          ],
+          formula: `Load = ${watts}W. Backup = (${v.ah}Ah × ${v.volt}V × 0.8 eff) / ${watts}W = ${hrs.toFixed(1)} hrs.`
+        };
+      }
+    },
+    {
+      id: 'tool-ac-ton',
+      region: 'india',
+      category: 'home',
+      subCategory: 'Home Bills',
+      icon: 'zap',
+      title: 'AC Tonnage & Cooling Estimator',
+      titleTe: 'AC టన్నుల సామర్థ్యం & కరెంట్ బిల్లు',
+      desc: 'Find ideal AC capacity (1.0T/1.5T/2.0T) and monthly electricity cost.',
+      descTe: 'గది సైజుకు తగిన AC టన్నేజ్ మరియు నెలవారీ కరెంట్ ఖర్చు అంచనా.',
+      keywords: ['ac', 'tonnage', 'cooling', 'air conditioner', 'ఏసీ'],
+      inputs: [
+        { id: 'len', label: 'Room Length (ft)', labelTe: 'గది పొడవు (అడుగులు)', type: 'number', value: 14, min: 5 },
+        { id: 'wid', label: 'Room Width (ft)', labelTe: 'గది వెడల్పు (అడుగులు)', type: 'number', value: 12, min: 5 },
+        { id: 'topFloor', label: 'Top Floor / Direct Sun?', labelTe: 'టాప్ ఫ్లోర్ / ఎండ ఎక్కువ?', type: 'select', value: 'no', options: [['no', 'No (Shaded / Lower Floor)'], ['yes', 'Yes (+0.3T Extra Heat)']] },
+        { id: 'hoursDay', label: 'Daily Usage (Hours)', labelTe: 'రోజుకు వాడే గంటలు', type: 'number', value: 8, min: 1, max: 24, presets: [6, 8, 12] },
+        { id: 'unitRate', label: 'Tariff (₹/Unit)', labelTe: 'యూనిట్ ధర (₹)', type: 'number', value: 7, min: 1, step: 0.5 }
+      ],
+      calculate(v) {
+        const sqft = Math.max(0, v.len) * Math.max(0, v.wid);
+        let tons = sqft / 120 + (v.topFloor === 'yes' ? 0.3 : 0);
+        const rec = tons <= 1.1 ? '1.0 Ton' : tons <= 1.65 ? '1.5 Ton' : '2.0 Ton';
+        const kw = tons <= 1.1 ? 0.95 : tons <= 1.65 ? 1.35 : 1.85;
+        const monthlyCost = Math.round(kw * 0.7 * Math.max(0, v.hoursDay) * 30 * Math.max(0, v.unitRate));
+        return {
+          heroLabel: 'Recommended AC Capacity',
+          heroValue: rec,
+          metrics: [
+            ['Room Area', `${sqft} sq ft`],
+            ['Est. Monthly Bill', fmtInr(monthlyCost)],
+            ['Calculated Load', `${tons.toFixed(2)} T`]
+          ],
+          formula: `Base Tonnage = ${sqft} sq ft / 120${v.topFloor === 'yes' ? ' + 0.3T heat load' : ''} -> ${rec}. Monthly bill assumes 70% compressor duty cycle.`
+        };
+      }
+    },
+    {
+      id: 'tool-rainwater',
+      region: 'telangana',
+      category: 'farm',
+      subCategory: 'Crops & Inputs',
+      icon: 'droplet',
+      title: 'Rainwater Harvesting Potential',
+      titleTe: 'వర్షపు నీటి సంరక్షణ (ఇంకుడు గుంత)',
+      desc: 'Estimate annual harvestable rainwater liters from roof area & rainfall.',
+      descTe: 'ఇంటి పైకప్పు విస్తీర్ణం & వర్షపాతం ద్వారా ఏటా సేకరించే నీరు (లీటర్లు).',
+      keywords: ['rainwater', 'harvesting', 'recharge', 'roof', 'వర్షపు నీరు'],
+      inputs: [
+        { id: 'sqft', label: 'Roof / Catchment Area (sq ft)', labelTe: 'పైకప్పు విస్తీర్ణం (sq ft)', type: 'number', value: 1200, min: 50, presets: [800, 1200, 2000] },
+        { id: 'rainMm', label: 'Annual Rainfall (mm)', labelTe: 'వార్షిక వర్షపాతం (mm)', type: 'number', value: 850, min: 50, presets: [600, 850, 1100] },
+        { id: 'coeff', label: 'Roof Type', labelTe: 'పైకప్పు రకం', type: 'select', value: '0.85', options: [['0.85', 'RCC Concrete (85%)'], ['0.75', 'Tiled / Sheet (75%)'], ['0.6', 'Open Yard (60%)']] }
+      ],
+      calculate(v) {
+        const m2 = Math.max(0, v.sqft) * 0.092903;
+        const liters = Math.round(m2 * Math.max(0, v.rainMm) * Number(v.coeff));
+        return {
+          heroLabel: 'Annual Harvestable Water',
+          heroValue: `${fmtNum(liters, 0)} L`,
+          metrics: [
+            ['Roof Area', `${m2.toFixed(1)} m²`],
+            ['Tankers (10k L)', `${(liters / 10000).toFixed(1)} Tankers`],
+            ['Efficiency', `${Math.round(Number(v.coeff) * 100)}%`]
+          ],
+          formula: `Liters = Roof Area (${m2.toFixed(1)} m²) × Rainfall (${v.rainMm} mm) × ${v.coeff} = ${fmtNum(liters, 0)} Liters/year.`
+        };
+      }
+    },
+
+    // 4. UNIVERSAL MATH, SCIENCE & EVERYDAY
+    {
+      id: 'tool-loan-compare',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Loans & Tax',
+      icon: 'landmark',
+      title: 'Loan Offer Comparator (A vs B)',
+      titleTe: 'లోన్ ఆఫర్ల పోలిక (బ్యాంక్ A vs B)',
+      desc: 'Compare two bank loan offers side-by-side including processing fees.',
+      descTe: 'రెండు బ్యాంకు రుణాల EMI, మొత్తం వడ్డీ మరియు ప్రాసెసింగ్ ఫీజు పోలిక.',
+      keywords: ['loan compare', 'emi compare', 'bank offer', 'రుణ పోలిక'],
+      inputs: [
+        { id: 'p', label: 'Loan Amount (₹)', labelTe: 'రుణం మొత్తం (₹)', type: 'number', value: 500000, min: 1000, presets: [200000, 500000, 1000000] },
+        { id: 'r1', label: 'Offer A Rate (% p.a.)', labelTe: 'ఆఫర్ A వడ్డీ (%)', type: 'number', value: 9.5, min: 0.1, step: 0.1 },
+        { id: 'm1', label: 'Offer A Tenure (Months)', labelTe: 'ఆఫర్ A నెలలు', type: 'number', value: 36, min: 1 },
+        { id: 'f1', label: 'Offer A Fee (₹)', labelTe: 'ఆఫర్ A ఫీజు (₹)', type: 'number', value: 5000, min: 0 },
+        { id: 'r2', label: 'Offer B Rate (% p.a.)', labelTe: 'ఆఫర్ B వడ్డీ (%)', type: 'number', value: 10.5, min: 0.1, step: 0.1 },
+        { id: 'm2', label: 'Offer B Tenure (Months)', labelTe: 'ఆఫర్ B నెలలు', type: 'number', value: 36, min: 1 },
+        { id: 'f2', label: 'Offer B Fee (₹)', labelTe: 'ఆఫర్ B ఫీజు (₹)', type: 'number', value: 1000, min: 0 }
+      ],
+      calculate(v) {
+        const calcLoan = (P, r, n, fee) => {
+          const mr = r / 1200;
+          const emi = mr > 0 ? (P * mr * Math.pow(1 + mr, n)) / (Math.pow(1 + mr, n) - 1) : P / n;
+          const total = emi * n + fee;
+          return { emi: Math.round(emi), total: Math.round(total), int: Math.round(total - P) };
+        };
+        const a = calcLoan(v.p, v.r1, v.m1, v.f1);
+        const b = calcLoan(v.p, v.r2, v.m2, v.f2);
+        const winner = a.total <= b.total ? 'Offer A' : 'Offer B';
+        const save = Math.abs(a.total - b.total);
+        return {
+          heroLabel: `${winner} Saves ${fmtInr(save)}`,
+          heroValue: `EMI ${fmtInr(Math.min(a.emi, b.emi))}/mo`,
+          metrics: [
+            ['Offer A Total', `${fmtInr(a.total)} (${fmtInr(a.emi)}/m)`],
+            ['Offer B Total', `${fmtInr(b.total)} (${fmtInr(b.emi)}/m)`],
+            ['Net Savings', fmtInr(save)]
+          ],
+          formula: `Reducing-balance EMI + processing fee compared across Offer A (${v.r1}%, ${v.m1}m) and Offer B (${v.r2}%, ${v.m2}m).`
+        };
+      }
+    },
+    {
+      id: 'tool-fraction-ratio',
+      region: 'intl',
+      category: 'sci',
+      subCategory: 'Math & Stats',
+      icon: 'calc',
+      title: 'Fraction, Ratio & Proportion',
+      titleTe: 'భిన్నాలు & నిష్పత్తి కాలిక్యులేటర్',
+      desc: 'Solve A : B = C : X proportions and simplify fractions step-by-step.',
+      descTe: 'A : B = C : X నిష్పత్తి మరియు భిన్నాల సూక్ష్మీకరణ.',
+      keywords: ['fraction', 'ratio', 'proportion', 'math', 'నిష్పత్తి'],
+      inputs: [
+        { id: 'a', label: 'A (Numerator / Left)', labelTe: 'A విలువ', type: 'number', value: 3 },
+        { id: 'b', label: 'B (Denominator / Right)', labelTe: 'B విలువ', type: 'number', value: 4 },
+        { id: 'c', label: 'C (Target Left in A:B = C:X)', labelTe: 'C విలువ', type: 'number', value: 15 }
+      ],
+      calculate(v) {
+        const gcd = (x, y) => (!y ? Math.abs(x) : gcd(y, x % y));
+        const g = gcd(Math.round(v.a), Math.round(v.b)) || 1;
+        const x = v.a !== 0 ? (v.b * v.c) / v.a : 0;
+        const pct = v.b !== 0 ? (v.a / v.b) * 100 : 0;
+        return {
+          heroLabel: `Proportion X (in ${v.a}:${v.b} = ${v.c}:X)`,
+          heroValue: `X = ${fmtNum(x, 3)}`,
+          metrics: [
+            ['Simplified Ratio', `${Math.round(v.a / g)} : ${Math.round(v.b / g)}`],
+            ['Decimal Value', `${v.b !== 0 ? (v.a / v.b).toFixed(4) : '∞'}`],
+            ['Percentage', `${pct.toFixed(2)}%`]
+          ],
+          formula: `X = (B × C) / A = (${v.b} × ${v.c}) / ${v.a} = ${fmtNum(x, 3)}. GCD(${v.a}, ${v.b}) = ${g}.`
+        };
+      }
+    },
+    {
+      id: 'tool-number-base',
+      region: 'intl',
+      category: 'sci',
+      subCategory: 'Math & Stats',
+      icon: 'calc',
+      title: 'Number Base & Roman Converter',
+      titleTe: 'బైనరీ, హెక్స్ & రోమన్ కన్వర్టర్',
+      desc: 'Instant conversion between Decimal, Binary, Octal, Hex & Roman Numerals.',
+      descTe: 'డెసిమల్, బైనరీ, ఆక్టల్, హెక్సాడెసిమల్ & రోమన్ అంకెల మార్పిడి.',
+      keywords: ['binary', 'hex', 'octal', 'decimal', 'roman', 'బైనరీ'],
+      inputs: [
+        { id: 'dec', label: 'Decimal Integer (0 – 3999 for Roman)', labelTe: 'డెసిమల్ సంఖ్య', type: 'number', value: 2026, min: 0, step: 1, presets: [15, 255, 1024, 2026] }
+      ],
+      calculate(v) {
+        const n = Math.max(0, Math.floor(v.dec));
+        const toRoman = (num) => {
+          if (num <= 0 || num > 3999) return 'N/A (1–3999)';
+          const map = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
+          let out = '', rem = num;
+          for (const [val, sym] of map) while (rem >= val) { out += sym; rem -= val; }
+          return out;
+        };
+        return {
+          heroLabel: 'Binary & Roman Equivalent',
+          heroValue: `0b${n.toString(2)}`,
+          metrics: [
+            ['Hexadecimal', `0x${n.toString(16).toUpperCase()}`],
+            ['Octal', `0o${n.toString(8)}`],
+            ['Roman Numeral', toRoman(n)]
+          ],
+          formula: `Decimal ${n} = Binary ${n.toString(2)} = Octal ${n.toString(8)} = Hex ${n.toString(16).toUpperCase()}.`
+        };
+      }
+    },
+    {
+      id: 'tool-group-split',
+      region: 'intl',
+      category: 'conv',
+      subCategory: 'Finance',
+      icon: 'users',
+      title: 'Group Expense Splitter',
+      titleTe: 'గ్రూప్ ఖర్చుల భాగస్వామ్య లెక్క',
+      desc: 'Split trip, event, or shared farm expenses equally and see net per-person balance.',
+      descTe: 'ప్రయాణం లేదా ఉమ్మడి ఖర్చులను అందరి మధ్య సమానంగా పంచే లెక్క.',
+      keywords: ['split', 'group expense', 'trip', 'bill split', 'భాగస్వామ్యం'],
+      inputs: [
+        { id: 'people', label: 'Number of People', labelTe: 'వ్యక్తుల సంఖ్య', type: 'number', value: 4, min: 1, presets: [2, 3, 4, 6] },
+        { id: 'exp1', label: 'Person 1 Paid (₹)', labelTe: 'మొదటి వ్యక్తి చెల్లించినది (₹)', type: 'number', value: 2400, min: 0 },
+        { id: 'exp2', label: 'Person 2 Paid (₹)', labelTe: 'రెండో వ్యక్తి చెల్లించినది (₹)', type: 'number', value: 800, min: 0 },
+        { id: 'exp3', label: 'Others Total Paid (₹)', labelTe: 'మిగిలిన వారు చెల్లించినది (₹)', type: 'number', value: 400, min: 0 }
+      ],
+      calculate(v) {
+        const ppl = Math.max(1, Math.round(v.people));
+        const total = Math.max(0, v.exp1) + Math.max(0, v.exp2) + Math.max(0, v.exp3);
+        const share = total / ppl;
+        const p1Net = v.exp1 - share;
+        const p2Net = v.exp2 - share;
+        return {
+          heroLabel: 'Equal Share Per Person',
+          heroValue: fmtInr(Math.round(share)),
+          metrics: [
+            ['Total Group Spend', fmtInr(total)],
+            ['Person 1 Balance', `${p1Net >= 0 ? 'Gets ' : 'Owes '}${fmtInr(Math.abs(Math.round(p1Net)))}`],
+            ['Person 2 Balance', `${p2Net >= 0 ? 'Gets ' : 'Owes '}${fmtInr(Math.abs(Math.round(p2Net)))}`]
+          ],
+          formula: `Total = ${fmtInr(total)} / ${ppl} people = ${fmtInr(Math.round(share))} each.`
+        };
+      }
+    },
+    {
+      id: 'tool-discount',
+      region: 'india',
+      category: 'conv',
+      subCategory: 'Finance',
+      icon: 'percent',
+      title: 'Discount & Final Price Calculator',
+      titleTe: 'డిస్కౌంట్ & తుది ధర లెక్క',
+      desc: 'Calculate MRP discount, extra coupon % off, and final payable amount.',
+      descTe: 'MRP పై డిస్కౌంట్ శాతం, కూపన్ తగ్గింపు మరియు తుది ధర లెక్క.',
+      keywords: ['discount', 'offer', 'mrp', 'sale', 'డిస్కౌంట్'],
+      inputs: [
+        { id: 'mrp', label: 'MRP / Original Price (₹)', labelTe: 'అసలు ధర (₹)', type: 'number', value: 2500, min: 0, presets: [500, 1000, 2500, 5000] },
+        { id: 'disc1', label: 'Discount (%)', labelTe: 'డిస్కౌంట్ (%)', type: 'number', value: 20, min: 0, max: 100, presets: [10, 20, 30, 50] },
+        { id: 'disc2', label: 'Extra Coupon (% Off)', labelTe: 'అదనపు కూపన్ (%)', type: 'number', value: 5, min: 0, max: 100 }
+      ],
+      calculate(v) {
+        const after1 = Math.max(0, v.mrp) * (1 - Math.min(100, Math.max(0, v.disc1)) / 100);
+        const finalPrice = Math.round(after1 * (1 - Math.min(100, Math.max(0, v.disc2)) / 100));
+        const saved = Math.round(Math.max(0, v.mrp) - finalPrice);
+        return {
+          heroLabel: 'Final Payable Price',
+          heroValue: fmtInr(finalPrice),
+          metrics: [
+            ['You Save', fmtInr(saved)],
+            ['Effective Off', `${(v.mrp > 0 ? (saved / v.mrp) * 100 : 0).toFixed(1)}%`],
+            ['Original MRP', fmtInr(v.mrp)]
+          ],
+          formula: `₹${fmtNum(v.mrp, 0)} × (1 − ${v.disc1}%) × (1 − ${v.disc2}%) = ${fmtInr(finalPrice)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-compound',
+      region: 'intl',
+      category: 'money',
+      subCategory: 'Finance',
+      icon: 'coins',
+      title: 'Compound Interest Calculator',
+      titleTe: 'చక్రవడ్డీ (Compound Interest)',
+      desc: 'Calculate compound interest with monthly, quarterly, or yearly compounding.',
+      descTe: 'నెలవారీ, త్రైమాసిక లేదా వార్షిక చక్రవడ్డీ లెక్క.',
+      keywords: ['compound interest', 'ci', 'chakravaddi', 'చక్రవడ్డీ'],
+      inputs: [
+        { id: 'p', label: 'Principal (₹)', labelTe: 'అసలు (₹)', type: 'number', value: 100000, min: 0, presets: [50000, 100000, 500000] },
+        { id: 'r', label: 'Annual Rate (%)', labelTe: 'వార్షిక వడ్డీ (%)', type: 'number', value: 10, min: 0, step: 0.5 },
+        { id: 't', label: 'Time (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 5, min: 0.5, step: 0.5 },
+        { id: 'n', label: 'Compounding', labelTe: 'చక్రవడ్డీ విధానం', type: 'select', value: '4', options: [['1', 'Yearly (1×)'], ['4', 'Quarterly (4×)'], ['12', 'Monthly (12×)']] }
+      ],
+      calculate(v) {
+        const freq = Number(v.n) || 1;
+        const amt = Math.round(Math.max(0, v.p) * Math.pow(1 + Math.max(0, v.r) / (100 * freq), freq * Math.max(0, v.t)));
+        const ci = amt - Math.max(0, v.p);
+        return {
+          heroLabel: 'Total Maturity Amount',
+          heroValue: fmtInr(amt),
+          metrics: [
+            ['Compound Interest', fmtInr(ci)],
+            ['Principal', fmtInr(v.p)],
+            ['Compounding', `${freq}× / yr`]
+          ],
+          formula: `A = P(1 + r/n)^(nt) = ₹${fmtNum(v.p, 0)} × (1 + ${v.r}%/${freq})^(${freq}×${v.t}) = ${fmtInr(amt)}.`
+        };
+      }
+    }
+  ];
+
+  function injectExtraCards() {
+    const isTe = global.STATE?.lang === 'te';
+    const grids = {
+      telangana: document.querySelector('#view-dashboard .dashboard-category[data-region-group="telangana"] .tools-grid'),
+      india: document.querySelector('#view-dashboard .dashboard-category[data-region-group="india"] .tools-grid'),
+      intl: document.querySelector('#view-dashboard .dashboard-category[data-region-group="intl"] .tools-grid')
+    };
+    for (const calc of CALCULATORS) {
+      const targetGrid = grids[calc.region] || grids.india;
+      if (!targetGrid) continue;
+      let card = targetGrid.querySelector(`.tool-card[data-open="${calc.id}"]`);
+      if (!card) {
+        card = document.createElement('div');
+        card.className = 'tool-card';
+        card.setAttribute('data-open', calc.id);
+        card.setAttribute('data-cat', calc.category || 'conv');
+        card.setAttribute('data-subcat', calc.subCategory || '');
+        card.setAttribute('data-keywords', (calc.keywords || []).join(' '));
+        card.innerHTML = `
+          <div class="tool-card-icon tool-svg-badge"></div>
+          <div class="tool-card-info">
+            <h4></h4>
+            <p></p>
+          </div>
+          <span class="arrow-indicator">➔</span>
+        `;
+        targetGrid.appendChild(card);
+      } else {
+        card.setAttribute('data-cat', calc.category || 'conv');
+      }
+      const iconBox = card.querySelector('.tool-card-icon, .tool-icon');
+      if (iconBox && global.AgroIcons) {
+        iconBox.innerHTML = global.AgroIcons.render(calc.icon || 'calc', { size: 22 });
+        iconBox.dataset.svgInjected = '1';
+      }
+      card.querySelector('h4').textContent = isTe ? calc.titleTe : calc.title;
+      card.querySelector('p').textContent = isTe ? calc.descTe : calc.desc;
+    }
+  }
+
+  function renderExtraCalculator(calc, container, isTe) {
+    const esc = global.escapeHtml || ((s) => String(s ?? ''));
+    const state = {};
+    calc.inputs.forEach((inp) => { state[inp.id] = inp.type === 'select' ? inp.value : Number(inp.value); });
+
+    const inputsHtml = calc.inputs.map((inp) => {
+      const lbl = isTe ? inp.labelTe : inp.label;
+      if (inp.type === 'select') {
+        return `
+          <div class="form-group">
+            <label for="ex-${inp.id}">${esc(lbl)}</label>
+            <select id="ex-${inp.id}" class="select-control">
+              ${inp.options.map(([val, txt]) => `<option value="${esc(val)}" ${String(val) === String(inp.value) ? 'selected' : ''}>${esc(txt)}</option>`).join('')}
+            </select>
+          </div>
+        `;
+      }
+      const presetsHtml = Array.isArray(inp.presets)
+        ? `<div class="preset-row">${inp.presets.map((p) => `<button type="button" class="preset-pill" data-ex-preset="${inp.id}" data-ex-val="${p}">${fmtNum(p, 0)}</button>`).join('')}</div>`
+        : '';
+      return `
+        <div class="form-group">
+          <label for="ex-${inp.id}">${esc(lbl)}</label>
+          <input type="number" inputmode="decimal" id="ex-${inp.id}" class="form-control" value="${inp.value}" ${inp.min !== undefined ? `min="${inp.min}"` : ''} ${inp.max !== undefined ? `max="${inp.max}"` : ''} ${inp.step !== undefined ? `step="${inp.step}"` : ''}>
+          ${presetsHtml}
+        </div>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="tool-detail-card">
+        <div class="tool-detail-header">
+          <h3>${esc(isTe ? calc.titleTe : calc.title)}</h3>
+          <p>${esc(isTe ? calc.descTe : calc.desc)}</p>
+        </div>
+        <div class="form-grid-2">${inputsHtml}</div>
+        <div class="output-card" id="ex-output" style="display:flex; margin-top:1.1rem;">
+          <div class="output-hero">
+            <span class="output-hero-label" id="ex-hero-lbl"></span>
+            <span class="output-hero-val" id="ex-hero-val"></span>
+          </div>
+          <div class="output-breakdown-grid" id="ex-metrics"></div>
+          <div class="formula-explain-box" id="ex-formula"></div>
+          <div class="result-export-bar">
+            <button type="button" class="btn-export-pill" id="ex-save">${global.AgroIcons ? global.AgroIcons.render('save', { size: 15 }) : ''} ${isTe ? 'సేవ్' : 'Save Record'}</button>
+            <button type="button" class="btn-export-pill" id="ex-copy">${global.AgroIcons ? global.AgroIcons.render('copy', { size: 15 }) : ''} ${isTe ? 'కాపీ' : 'Copy Receipt'}</button>
+            <button type="button" class="btn-export-pill" id="ex-wa">${global.AgroIcons ? global.AgroIcons.render('share', { size: 15 }) : ''} WhatsApp</button>
+            <button type="button" class="btn-export-pill" id="ex-pdf">${global.AgroIcons ? global.AgroIcons.render('file-text', { size: 15 }) : ''} PDF</button>
+            <button type="button" class="btn-export-pill" id="ex-xls">${global.AgroIcons ? global.AgroIcons.render('table', { size: 15 }) : ''} Excel</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const recompute = () => {
+      calc.inputs.forEach((inp) => {
+        const el = document.getElementById(`ex-${inp.id}`);
+        if (!el) return;
+        state[inp.id] = inp.type === 'select' ? el.value : (parseFloat(el.value) || 0);
+      });
+      const res = calc.calculate(state);
+      document.getElementById('ex-hero-lbl').textContent = res.heroLabel;
+      document.getElementById('ex-hero-val').textContent = res.heroValue;
+      document.getElementById('ex-metrics').innerHTML = (res.metrics || []).map(([k, v]) => `
+        <div class="breakdown-item">
+          <span class="breakdown-label">${esc(k)}</span>
+          <span class="breakdown-val">${esc(v)}</span>
+        </div>
+      `).join('');
+      document.getElementById('ex-formula').innerHTML = `<strong>${isTe ? 'లెక్కింపు విధానం:' : 'Step-by-Step Breakdown:'}</strong> ${esc(res.formula)}`;
+
+      const summary = `🌾 AgroCalc — ${calc.title}\nResult: ${res.heroValue}\n${(res.metrics || []).map(([k, v]) => `${k}: ${v}`).join('\n')}`;
+      document.getElementById('ex-save').onclick = () => global.saveHistory?.(calc.title, res.heroValue);
+      document.getElementById('ex-copy').onclick = () => global.copyText?.(summary);
+      document.getElementById('ex-wa').onclick = () => global.shareWhatsApp?.(summary);
+      document.getElementById('ex-pdf').onclick = () => {
+        if (!global.AgroExports) return;
+        const blob = global.AgroExports.buildPdfBlob(calc.title, 'AgroCalc Calculation Receipt', [{ heading: res.heroLabel, rows: res.metrics || [] }]);
+        global.AgroExports.triggerDownload(blob, `${calc.id}.pdf`);
+      };
+      document.getElementById('ex-xls').onclick = () => {
+        if (!global.AgroExports) return;
+        const blob = global.AgroExports.buildExcelBlob(calc.id, ['Metric', 'Value'], res.metrics || []);
+        global.AgroExports.triggerDownload(blob, `${calc.id}.xls`);
+      };
+    };
+
+    calc.inputs.forEach((inp) => {
+      const el = document.getElementById(`ex-${inp.id}`);
+      if (!el) return;
+      el.addEventListener('input', recompute);
+      el.addEventListener('change', recompute);
+    });
+    container.querySelectorAll('[data-ex-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-ex-preset');
+        const val = btn.getAttribute('data-ex-val');
+        const inp = document.getElementById(`ex-${id}`);
+        if (inp) {
+          inp.value = val;
+          recompute();
+        }
+      });
+    });
+
+    recompute();
+  }
+
+  function hookOpenTool() {
+    if (typeof global.openTool !== 'function' || global.openTool.__extraWrapped) return;
+    const prevOpen = global.openTool;
+    const byId = Object.fromEntries(CALCULATORS.map((c) => [c.id, c]));
+    const wrapped = function (toolId) {
+      const calc = byId[toolId];
+      if (!calc) return prevOpen.apply(this, arguments);
+
+      if (global.STATE) global.STATE.currentTool = toolId;
+      ['view-dashboard', 'view-farmers-news', 'view-platform'].forEach((vid) => {
+        const el = document.getElementById(vid);
+        if (el) { el.classList.remove('view-active'); el.classList.add('view-hidden'); }
+      });
+      const tv = document.getElementById('view-tool-detail');
+      if (tv) { tv.classList.remove('view-hidden'); tv.classList.add('view-active'); }
+
+      const isTe = global.STATE?.lang === 'te';
+      const badge = document.getElementById('tool-view-category-badge') || document.getElementById('tool-cat-badge');
+      if (badge) badge.textContent = calc.subCategory || (isTe ? calc.titleTe : calc.title);
+      if (typeof document !== 'undefined') {
+        document.title = `${isTe ? calc.titleTe : calc.title} — AgroCalc`;
+      }
+      const content = document.getElementById('tool-view-content');
+      if (content) renderExtraCalculator(calc, content, isTe);
+
+      if (global.AgroShell?.wrapToolIntoTwoPanel) global.AgroShell.wrapToolIntoTwoPanel(toolId);
+      if (global.AgroShell?.recordRecentTool) global.AgroShell.recordRecentTool(toolId);
+      if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    wrapped.__extraWrapped = true;
+    global.openTool = wrapped;
+  }
+
+  global.AgroExtraTools = { CALCULATORS, injectExtraCards };
+
+  function boot() {
+    injectExtraCards();
+    hookOpenTool();
+    global.AgroShell?.renderCategoryCards?.();
+    global.AgroShell?.renderCategoryToolsView?.();
+    const langBtn = document.getElementById('lang-toggle-btn');
+    if (langBtn) langBtn.addEventListener('click', () => setTimeout(injectExtraCards, 30));
+  }
+
+  if (typeof document !== 'undefined') {
+    injectExtraCards();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
