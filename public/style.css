@@ -4490,6 +4490,11 @@ body.dark-theme .indicative-disclaimer-box {
   font-size: 0.78rem;
   color: var(--text-muted);
 }
+/* Declutter Homepage: hide duplicate Popular chips strip (Search, Quick Tools & Categories cover it) */
+.quick-chips-row {
+  display: none !important;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -8227,6 +8232,11 @@ textarea {
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
+/* Declutter Homepage: hide duplicate Popular chips strip (Search, Quick Tools & Categories cover it) */
+.quick-chips-row {
+  display: none !important;
+}
+
 button:focus-visible,
 a:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--green) 48%, transparent);
@@ -9040,6 +9050,11 @@ body {
   background: var(--card) !important;
   box-shadow: 0 -2px 10px rgba(9, 9, 11, 0.04) !important;
 }
+/* Declutter Homepage: hide duplicate Popular chips strip (Search, Quick Tools & Categories cover it) */
+.quick-chips-row {
+  display: none !important;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,

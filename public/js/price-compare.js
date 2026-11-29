@@ -584,6 +584,7 @@
 
     let state = {
       count: 2,
+      proMode: false,
       targetQty: 7,
       targetUnit: 'kg',
       useQty: 250,
@@ -609,8 +610,16 @@
         <div class="tool-detail-card">
           <div class="calc-two-panel">
             <div class="calc-panel-left">
-              <h2>${isTe ? 'ధరల పోలిక & షాపింగ్ ఇంటెలిజెన్స్' : 'Daily-Life Price Comparison – Which Is Cheaper?'}</h2>
-              <p>${isTe ? '2 నుండి 5 ఉత్పత్తులను ఆఫర్లు, కూపన్, డెలివరీ & వృథాతో పోల్చి నిజమైన ఆదా కనుగొనండి.' : 'Compare 2–5 packs with sales, Buy X Get Y, coupons, delivery, wastage & smart pack combos.'}</p>
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+                <div>
+                  <h2 style="margin-bottom:2px !important;">${isTe ? 'ధరల పోలిక – ఏది చవక?' : 'Daily-Life Price Comparison – Which Is Cheaper?'}</h2>
+                  <p style="margin-bottom:0 !important;">${isTe ? '2 నుండి 5 ఉత్పత్తులను సులభంగా పోల్చి నిజమైన ఆదా కనుగొనండి.' : 'Compare 2–5 products across units, offers, wastage & usage.'}</p>
+                </div>
+                <div style="display:inline-flex; padding:3px; border-radius:8px; background:var(--pill); border:1px solid var(--card-border);">
+                  <button type="button" id="pc-mode-simple" class="preset-pill" style="min-height:30px !important; padding:4px 10px !important; border:none !important; ${!state.proMode ? 'background:var(--green) !important; color:#fff !important;' : 'background:transparent !important;'}">${isTe ? 'సింపుల్' : 'Simple'}</button>
+                  <button type="button" id="pc-mode-pro" class="preset-pill" style="min-height:30px !important; padding:4px 10px !important; border:none !important; ${state.proMode ? 'background:var(--green) !important; color:#fff !important;' : 'background:transparent !important;'}">${isTe ? 'ప్రో ఆఫర్లు' : 'Pro Offers'}</button>
+                </div>
+              </div>
 
               <div class="preset-row" aria-label="Everyday category examples">
                 ${PRESETS.map((p) => `<button type="button" class="preset-pill" data-pc-preset="${p.id}">${esc(isTe ? p.labelTe : p.labelEn)}</button>`).join('')}
@@ -649,7 +658,7 @@
                         <input type="text" id="pc-custom-${idx}" class="form-control" value="${esc(item.customUnit || '')}" placeholder="e.g. roll, spool, sachet">
                       </div>
 
-                      <details ${hasAdv ? 'open' : ''} style="margin-top:8px; border-top:1px dashed var(--card-border); padding-top:8px;">
+                      <details ${hasAdv ? 'open' : ''} style="margin-top:8px; border-top:1px dashed var(--card-border); padding-top:8px; display:${state.proMode ? 'block' : 'none'};">
                         <summary style="cursor:pointer; font-size:0.78rem; font-weight:600; color:var(--green);">
                           + ${isTe ? 'ఆఫర్లు (సేల్, BOGO, కూపన్, డెలివరీ & వృథా)' : 'Offers (Sale, BOGO, Coupon, Delivery & Wastage)'}
                         </summary>
@@ -709,7 +718,7 @@
               </div>
 
               <!-- Smart Pack Combo & Daily Consumption Settings -->
-              <details style="margin-top:12px; background:var(--card); border:1px solid var(--card-border); border-radius:10px; padding:12px;">
+              <details style="margin-top:12px; background:var(--card); border:1px solid var(--card-border); border-radius:10px; padding:12px; display:${state.proMode ? 'block' : 'none'};">
                 <summary style="cursor:pointer; font-size:0.84rem; font-weight:700; color:var(--ink);">
                   🧮 ${isTe ? 'స్మార్ట్ ప్యాక్ కలయిక & రోజువారీ వినియోగం (నెల/సంవత్సర ఖర్చు)' : 'Smart Pack Combo & Usage Cost (Day / Month / Year)'}
                 </summary>
@@ -869,12 +878,42 @@
           : `<div style="margin:10px 0; padding:8px 10px; border-radius:8px; border:1px solid var(--card-border); font-size:0.78rem; color:var(--muted);">🧩 ${esc(res.combo.reason)}</div>`)
         : '';
 
+      const maxBarPrice = Math.max(1e-6, ...res.rows.map((r) => r.unitPrice));
+      const visualBarsHtml = `
+        <div style="margin:10px 0; padding:10px 12px; border-radius:8px; background:var(--card-elevated); border:1px solid var(--card-border);">
+          <div style="font-size:0.75rem; font-weight:600; color:var(--muted); margin-bottom:8px;">
+            ${isTe ? `దృశ్య పోలిక (${res.stdUnitLabel} కు — చిన్న బార్ చవక)` : `Visual Cost per ${res.stdUnitLabel} (Shorter = Cheaper)`}
+          </div>
+          <div style="display:flex; flex-direction:column; gap:7px;">
+            ${res.rows.map((r) => {
+              const pctW = Math.max(18, Math.round((r.unitPrice / maxBarPrice) * 100));
+              return `
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:0.76rem; margin-bottom:3px;">
+                    <span style="${r.isWinner ? 'font-weight:700; color:var(--green-deep);' : 'color:var(--ink);'}">${esc(r.name)}${r.isWinner ? ' ✓' : ''}</span>
+                    <span style="font-variant-numeric:tabular-nums; font-weight:${r.isWinner ? '700' : '500'}; color:${r.isWinner ? 'var(--green-deep)' : 'var(--muted)'};">${fmtInr(r.unitPrice)} / ${esc(res.stdUnitLabel)}</span>
+                  </div>
+                  <div style="height:8px; border-radius:999px; background:var(--pill); overflow:hidden;">
+                    <div style="height:100%; width:${pctW}%; border-radius:999px; background:${r.isWinner ? '#057A55' : '#A1A1AA'};"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
       box.innerHTML = `
         <div class="res-hero-box">
-          <div class="res-hero-sub">${isTe ? 'అత్యుత్తమ విలువ (BEST OVERALL VALUE)' : 'BEST OVERALL VALUE'}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div class="res-hero-sub">${isTe ? 'అత్యుత్తమ విలువ (BEST OVERALL VALUE)' : 'BEST OVERALL VALUE'}</div>
+            <button type="button" id="pc-speak" class="preset-pill" style="min-height:26px !important; padding:2px 9px !important; font-size:0.72rem !important; background:rgba(255,255,255,0.16) !important; color:#fff !important; border:1px solid rgba(255,255,255,0.28) !important;">🔊 ${isTe ? 'విను' : 'Speak'}</button>
+          </div>
           <div class="res-hero-main">${esc(heroTitle)}</div>
           <div class="res-hero-sub" style="margin-top:4px; opacity:0.95;">${esc(heroSub)}</div>
         </div>
+
+        ${visualBarsHtml}
 
         ${res.cheapestDiffersFromBest ? `
           <div style="padding:8px 11px; border-radius:8px; border:1px solid #FCD34D; background:#FFFBEB; color:#92400E; font-size:0.78rem; margin-bottom:10px;">
@@ -962,6 +1001,17 @@
 
       const summary = `🛒 AgroCalc Price Comparison\nBest Value: ${heroTitle} (${fmtInr(res.bestValue.unitPrice)} / ${res.stdUnitLabel})\nSavings: ${fmtInr(res.savingsPerUnit)} per ${res.stdUnitLabel} (${res.savingsPct.toFixed(1)}% cheaper)\n${res.explanation}`;
 
+      document.getElementById('pc-speak')?.addEventListener('click', () => {
+        try {
+          if (global.speechSynthesis) {
+            global.speechSynthesis.cancel();
+            const utt = new global.SpeechSynthesisUtterance(res.explanation);
+            utt.lang = isTe ? 'te-IN' : 'en-IN';
+            global.speechSynthesis.speak(utt);
+          }
+        } catch {}
+      });
+
       document.getElementById('pc-save').onclick = () => {
         global.saveHistory?.('Price Comparison', `${heroTitle} (${res.savingsPct.toFixed(1)}% saved)`);
         const existing = safeLSGet(SAVED_CMP_KEY) || [];
@@ -1009,6 +1059,16 @@
         });
       }
 
+      document.getElementById('pc-mode-simple')?.addEventListener('click', () => {
+        readInputs();
+        state.proMode = false;
+        paintShell();
+      });
+      document.getElementById('pc-mode-pro')?.addEventListener('click', () => {
+        readInputs();
+        state.proMode = true;
+        paintShell();
+      });
       document.getElementById('btn-pc-add')?.addEventListener('click', () => {
         readInputs();
         if (state.count < 5) state.count += 1;

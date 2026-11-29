@@ -1296,6 +1296,28 @@
       });
     });
 
+    document.getElementById('btn-tool-font-toggle')?.addEventListener('click', () => {
+      const cur = parseFloat(document.documentElement.style.getPropertyValue('--font-scale') || '1') || 1;
+      const next = cur >= 1.12 ? 1 : 1.16;
+      applyFontScale(next);
+      const b = document.getElementById('btn-tool-font-toggle');
+      if (b) b.textContent = next > 1 ? 'A-' : 'A+';
+    });
+
+    document.getElementById('btn-tool-speak')?.addEventListener('click', () => {
+      try {
+        if (!global.speechSynthesis) return;
+        const hero = document.querySelector('#view-tool-detail .res-hero-box')?.textContent?.trim();
+        const fallback = document.querySelector('#view-tool-detail .result-box, #view-tool-detail .calc-panel-right')?.textContent?.trim();
+        const text = (hero || fallback || '').replace(/\s+/g, ' ').slice(0, 260);
+        if (!text) return;
+        global.speechSynthesis.cancel();
+        const utt = new global.SpeechSynthesisUtterance(text);
+        utt.lang = getLang() === 'te' ? 'te-IN' : 'en-IN';
+        global.speechSynthesis.speak(utt);
+      } catch {}
+    });
+
     document.getElementById('btn-onboarding-skip')?.addEventListener('click', () => {
       localStorage.setItem(STORAGE_KEYS.onboarded, '1');
       const m = document.getElementById('onboarding-modal');
