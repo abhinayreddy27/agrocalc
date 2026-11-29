@@ -12,6 +12,12 @@
   port = 8888
 
 [[redirects]]
+  from = "/*"
+  to = "https://agrocalcc.pages.dev/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/gold-silver-rates"
   to = "/gold-silver-rates.html"
   status = 200
