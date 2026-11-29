@@ -215,7 +215,8 @@ for (const lang of ['en', 'te']) {
 
   // 20. Daily-Life Price Comparison Calculator ("Which Is Cheaper?")
   window.openTool('tool-price-compare');
-  assert.ok(document.getElementById('pc-result-box').textContent.includes('Product A (5 kg)'), 'Price compare default winner failed');
+  const pcTxt = document.getElementById('pc-result-box').textContent;
+  assert.ok(pcTxt.includes('5 kg Family Pack') && pcTxt.includes('BEST OVERALL VALUE'), 'Price compare default winner failed');
   const oilCmp = window.AgroPriceCompare.compareProducts([
     { name: 'Oil 1L', qty: 1, unit: 'l', price: 145 },
     { name: 'Oil 500ml', qty: 500, unit: 'ml', price: 78 }
@@ -244,6 +245,23 @@ for (const lang of ['en', 'te']) {
     { name: 'Pack B', qty: 1, unit: 'packet', price: 30 }
   ]);
   assert.ok(packCmp.ok && packCmp.packWarning, 'Discrete pack assumption warning missing');
+
+  // Advanced Shopping Intelligence: 5 products, BOGO, coupon min-order, delivery, wastage, combo & usage cost
+  const advCmp = window.AgroPriceCompare.analyzeComparison([
+    { name: 'BOGO Oil', qty: 1, unit: 'l', price: 165, buyX: 2, getY: 1, delivery: 40, freeDelAbove: 300 },
+    { name: 'Sale Small', qty: 500, unit: 'ml', price: 90, salePrice: 80, discountPct: 10, delivery: 30, freeDelAbove: 200 },
+    { name: 'Coupon Jar', qty: 2, unit: 'l', price: 310, couponValue: 25, couponMin: 250 },
+    { name: 'Ineligible Coupon', qty: 1, unit: 'l', price: 140, couponValue: 30, couponMin: 200 },
+    { name: 'Wastage Bulk', qty: 5, unit: 'l', price: 520, wastagePct: 20 }
+  ], { targetQty: 3, targetUnit: 'l', useQty: 50, useUnit: 'ml', usesPerDay: 2 });
+  assert.strictEqual(advCmp.ok, true);
+  assert.strictEqual(advCmp.rows.length, 5);
+  assert.strictEqual(advCmp.rows[0].freeDeliveryApplied, true, 'BOGO subtotal 330 must waive delivery >= 300');
+  assert.strictEqual(advCmp.rows[3].couponEligible, false, 'Coupon below minOrder 200 must be ineligible');
+  assert.strictEqual(advCmp.bestValue.name, 'BOGO Oil', 'BOGO Oil (110/L) must win best overall value');
+  assert.strictEqual(advCmp.cheapestDiffersFromBest, true, 'Cheapest upfront bill (Sale Small 102) differs from best value (BOGO Oil 110/L)');
+  assert.ok(advCmp.bestValue.pricePerUse > 0 && advCmp.bestValue.monthlyCost > 0 && advCmp.bestValue.yearlyCost > 0, 'Usage/month/year costs missing');
+  assert.ok(advCmp.combo && advCmp.combo.ok && advCmp.combo.totalCost <= 330, 'Smart pack combo solver failed');
 
   console.log('✓ Formula accuracy, validation, exports, autocomplete, security, SEO & platform views verified');
   dom.window.close();
