@@ -24,6 +24,8 @@ const STATIC_ASSETS = [
   './js/agri-tools.js',
   './js/extra-tools.js',
   './js/extra-tools.js?v=32',
+  './js/price-compare.js',
+  './js/price-compare.js?v=34',
   './js/live-agri.js',
   './js/farm-manager.js',
   './js/disease-schemes.js',

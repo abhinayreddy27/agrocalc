@@ -20,6 +20,7 @@ const required = [
   'public/js/core.js',
   'public/js/exports.js',
   'public/js/agri-tools.js',
+  'public/js/price-compare.js',
   'public/js/live-agri.js',
   'public/js/farm-manager.js',
   'public/js/disease-schemes.js',

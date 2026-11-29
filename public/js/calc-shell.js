@@ -105,6 +105,7 @@
       'tool-house-tax': 'scheme',
       'tool-grocery': 'shop',
       'tool-multi-buy': 'shop',
+      'tool-price-compare': 'scale',
       'tool-fertilizer': 'flask',
       'tool-spray': 'sprayer',
       'tool-irrigation': 'droplet',
@@ -786,6 +787,7 @@
       if (/paddy|rice|వరి/.test(lower)) { global.openTool?.('tool-paddy'); return; }
       if (/fert|urea|dap|ఎరువ/.test(lower)) { global.openTool?.('tool-fertilizer'); return; }
       if (/emi|loan|రుణ/.test(lower)) { global.openTool?.('tool-loan'); return; }
+      if (/cheap|compare|value|పోలిక|చవక/.test(lower)) { global.openTool?.('tool-price-compare'); return; }
       if (/weather|rain|వాతావరణ/.test(lower)) { global.openPlatformSection?.('weather'); return; }
       if (/mandi|cotton|mirchi|మండి/.test(lower)) { global.openPlatformSection?.('mandi'); return; }
       const searchInp = document.getElementById('tool-search');

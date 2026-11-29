@@ -17,6 +17,7 @@ const scriptFiles = [
   'js/exports.js',
   'js/agri-tools.js',
   'js/extra-tools.js',
+  'js/price-compare.js',
   'js/live-agri.js',
   'js/farm-manager.js',
   'js/disease-schemes.js',
@@ -211,6 +212,38 @@ for (const lang of ['en', 'te']) {
   assert.ok(document.getElementById('platform-view-content').textContent.includes('Paddy Leaf & Neck Blast'), 'Crop Disease failed');
   window.openPlatformSection('schemes');
   assert.ok(document.getElementById('platform-view-content').textContent.includes('PM-KISAN'), 'Scheme Checker failed');
+
+  // 20. Daily-Life Price Comparison Calculator ("Which Is Cheaper?")
+  window.openTool('tool-price-compare');
+  assert.ok(document.getElementById('pc-result-box').textContent.includes('Product A (5 kg)'), 'Price compare default winner failed');
+  const oilCmp = window.AgroPriceCompare.compareProducts([
+    { name: 'Oil 1L', qty: 1, unit: 'l', price: 145 },
+    { name: 'Oil 500ml', qty: 500, unit: 'ml', price: 78 }
+  ]);
+  assert.strictEqual(oilCmp.ok, true);
+  assert.strictEqual(oilCmp.cheapest.name, 'Oil 1L');
+  assert.ok(Math.abs(oilCmp.savingsPerUnit - 11) < 0.01, 'L vs ml normalization mismatch');
+  const dozCmp = window.AgroPriceCompare.compareProducts([
+    { name: '1 Dozen', qty: 1, unit: 'dozen', price: 60 },
+    { name: '5 Pieces', qty: 5, unit: 'piece', price: 30 }
+  ]);
+  assert.strictEqual(dozCmp.ok && dozCmp.cheapest.name, '1 Dozen');
+  const badMix = window.AgroPriceCompare.compareProducts([
+    { name: 'Rice', qty: 1, unit: 'kg', price: 60 },
+    { name: 'Oil', qty: 1, unit: 'l', price: 140 }
+  ]);
+  assert.strictEqual(badMix.ok, false);
+  assert.strictEqual(badMix.incompatible, true);
+  const badZero = window.AgroPriceCompare.compareProducts([
+    { name: 'A', qty: 0, unit: 'kg', price: 60 },
+    { name: 'B', qty: 1, unit: 'kg', price: 70 }
+  ]);
+  assert.strictEqual(badZero.ok, false);
+  const packCmp = window.AgroPriceCompare.compareProducts([
+    { name: 'Pack A', qty: 2, unit: 'packet', price: 50 },
+    { name: 'Pack B', qty: 1, unit: 'packet', price: 30 }
+  ]);
+  assert.ok(packCmp.ok && packCmp.packWarning, 'Discrete pack assumption warning missing');
 
   console.log('✓ Formula accuracy, validation, exports, autocomplete, security, SEO & platform views verified');
   dom.window.close();
