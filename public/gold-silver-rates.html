@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
-  <link rel="stylesheet" href="css/tokens.css?v=33">
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="css/tokens.css?v=34">
+  <link rel="stylesheet" href="style.css?v=34">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -59,7 +59,8 @@
     };
     (function () {
       const savedTheme = localStorage.getItem('omni_theme') || 'light';
-      document.body.classList.toggle('dark-theme', savedTheme === 'dark');
+      document.documentElement.setAttribute('data-theme', savedTheme);
+      document.body.classList.toggle('dark-theme', savedTheme === 'dark' || savedTheme === 'amoled');
       const lBtn = document.getElementById('lang-toggle-btn');
       const lTxt = document.getElementById('lang-btn-text');
       const syncLangLabel = () => {
@@ -75,11 +76,13 @@
       }
       const btn = document.getElementById('theme-toggle');
       if (btn) {
-        btn.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+        btn.textContent = (savedTheme === 'dark' || savedTheme === 'amoled') ? 'Light' : 'Dark';
         btn.onclick = function () {
           const isDark = document.body.classList.toggle('dark-theme');
-          localStorage.setItem('omni_theme', isDark ? 'dark' : 'light');
-          btn.textContent = isDark ? '☀️' : '🌙';
+          const next = isDark ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', next);
+          localStorage.setItem('omni_theme', next);
+          btn.textContent = isDark ? 'Light' : 'Dark';
         };
       }
     })();

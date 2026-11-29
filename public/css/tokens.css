@@ -1,42 +1,42 @@
-/* AgroCalc 2026 App Design System - Unified Tokens (Light, Dark, AMOLED, Sunlight) */
+/* AgroCalc 2026 Premium Minimal Design System (Linear / Stripe / Apple Inspired) */
 :root {
-  /* Core App Surface & Brand Tokens */
-  --bg: #F4F6F9;
+  /* Core Surface & Brand Tokens */
+  --bg: #FAFAFA;
   --card: #FFFFFF;
-  --card-elevated: #F8FAFC;
-  --card-border: rgba(15, 23, 42, 0.08);
-  --ink: #0F172A;
-  --muted: #475569;
-  --subtle: #64748B;
+  --card-elevated: #F9FAFB;
+  --card-border: #E4E4E7;
+  --ink: #09090B;
+  --muted: #52525B;
+  --subtle: #71717A;
   --green: #057A55;
-  --green-deep: #03543F;
+  --green-deep: #046C4E;
   --green-bright: #10B981;
-  --green-tint: #E6F4EE;
-  --pill: #EEF2F6;
+  --green-tint: #ECFDF5;
+  --pill: #F4F4F5;
 
-  /* App Geometry */
-  --radius-card: 20px;
-  --radius-tile: 16px;
-  --radius-input: 12px;
+  /* Disciplined Minimal Geometry */
+  --radius-card: 14px;
+  --radius-tile: 10px;
+  --radius-input: 8px;
   --radius-pill: 999px;
 
   /* Semantic & Legacy Aliases */
   --primary: var(--green);
   --primary-hover: var(--green-deep);
   --primary-dark: var(--green-deep);
-  --secondary: #0D9488;
+  --secondary: #0F766E;
   --primary-soft: var(--green-tint);
   --primary-light: var(--green-tint);
-  --primary-gradient: linear-gradient(135deg, #03543F 0%, #057A55 55%, #10B981 100%);
-  --primary-glow: rgba(5, 122, 85, 0.18);
-  --banner-gradient: linear-gradient(135deg, #062E24 0%, #03543F 55%, #057A55 100%);
+  --primary-gradient: #057A55;
+  --primary-glow: rgba(5, 122, 85, 0.14);
+  --banner-gradient: #FFFFFF;
   --border-focus: var(--green);
 
-  --accent: #D97706;
+  --accent: #B45309;
   --accent-soft: #FEF3C7;
-  --status-gain: #16A34A;
+  --status-gain: #057A55;
   --status-loss: #DC2626;
-  --status-warn: #D97706;
+  --status-warn: #B45309;
 
   --bg-ground: var(--bg);
   --bg-surface: var(--card);
@@ -50,19 +50,19 @@
   --text-main: var(--ink);
   --text-sub: var(--muted);
   --border-subtle: var(--card-border);
-  --border-strong: rgba(15, 23, 42, 0.15);
+  --border-strong: #D4D4D8;
   --border-color: var(--card-border);
   --accent-color: var(--green);
 
-  /* 8 Domain Category Color Tokens */
-  --cat-farm-bg: #E6F7EE;   --cat-farm-fg: #047857;
-  --cat-land-bg: #F5EFE6;   --cat-land-fg: #854D0E;
-  --cat-money-bg: #EAF2FF;  --cat-money-fg: #1D4ED8;
-  --cat-gold-bg: #FEF4D6;   --cat-gold-fg: #B45309;
-  --cat-home-bg: #FFF1E6;   --cat-home-fg: #C2410C;
-  --cat-conv-bg: #F3EEFF;   --cat-conv-fg: #6D28D9;
-  --cat-health-bg: #E6FAF8; --cat-health-fg: #0F766E;
-  --cat-sci-bg: #ECEFFE;    --cat-sci-fg: #3730A3;
+  /* Calm Domain Category Tokens (Minimal Neutral + Emerald Accent) */
+  --cat-farm-bg: #ECFDF5;   --cat-farm-fg: #057A55;
+  --cat-land-bg: #F4F4F5;   --cat-land-fg: #3F3F46;
+  --cat-money-bg: #F4F4F5;  --cat-money-fg: #057A55;
+  --cat-gold-bg: #FEF3C7;   --cat-gold-fg: #92400E;
+  --cat-home-bg: #F4F4F5;   --cat-home-fg: #3F3F46;
+  --cat-conv-bg: #F4F4F5;   --cat-conv-fg: #3F3F46;
+  --cat-health-bg: #ECFDF5; --cat-health-fg: #0F766E;
+  --cat-sci-bg: #F4F4F5;    --cat-sci-fg: #3F3F46;
 
   /* 8px Spacing Scale */
   --space-1: 8px;
@@ -70,22 +70,22 @@
   --space-3: 24px;
   --space-4: 32px;
 
-  /* Modern App Typography (Plus Jakarta Sans + Inter + Noto Sans Telugu) */
+  /* Typography */
   --font-display: 'Plus Jakarta Sans', 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
   --font-serif: var(--font-display);
   --font-sans: 'Inter', 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-telugu: 'Noto Sans Telugu', 'Gautami', 'Nirmala UI', system-ui, sans-serif;
   --font-scale: 1;
 
-  /* Elevation & Motion */
-  --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 20px;
-  --radius-xl: 24px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 6px rgba(15, 23, 42, 0.03);
-  --shadow-md: 0 8px 24px -4px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 16px 40px -8px rgba(15, 23, 42, 0.12);
-  --trans-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Hairline Elevation & Motion */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --shadow-sm: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --shadow-md: 0 4px 12px -2px rgba(9, 9, 11, 0.06), 0 1px 2px rgba(9, 9, 11, 0.04);
+  --shadow-lg: 0 12px 28px -6px rgba(9, 9, 11, 0.1);
+  --trans-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 [data-theme="dark"] {
