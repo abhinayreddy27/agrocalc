@@ -1,12 +1,12 @@
-const CACHE_NAME = 'agrocalc-v42';
+const CACHE_NAME = 'agrocalc-v43';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
-  './css/tokens.css?v=42',
+  './css/tokens.css?v=43',
   './style.css',
-  './style.css?v=42',
-  './app.js?v=42',
+  './style.css?v=43',
+  './app.js?v=43',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
@@ -16,23 +16,20 @@ const STATIC_ASSETS = [
   './screenshots/screenshot-wide.png',
   './screenshots/screenshot-narrow.png',
   './images/hero-farmer.svg',
-  './js/rates.config.js',
-  './js/icons.js',
-  './js/icons.js?v=32',
-  './js/core.js?v=40',
-  './js/exports.js',
-  './js/agri-tools.js',
-  './js/extra-tools.js',
-  './js/extra-tools.js?v=32',
-  './js/price-compare.js',
-  './js/price-compare.js?v=34',
-  './js/live-agri.js',
-  './js/farm-manager.js',
-  './js/disease-schemes.js',
-  './js/admin-panel.js',
-  './js/bullion.js?v=41',
-  './js/platform.js?v=40',
-  './js/calc-shell.js?v=40',
+  './js/rates.config.js?v=43',
+  './js/icons.js?v=43',
+  './js/core.js?v=43',
+  './js/exports.js?v=43',
+  './js/agri-tools.js?v=43',
+  './js/extra-tools.js?v=43',
+  './js/price-compare.js?v=43',
+  './js/live-agri.js?v=43',
+  './js/farm-manager.js?v=43',
+  './js/disease-schemes.js?v=43',
+  './js/admin-panel.js?v=43',
+  './js/bullion.js?v=43',
+  './js/platform.js?v=43',
+  './js/calc-shell.js?v=43',
   './gold-silver-rates.html'
 ];
 
@@ -102,18 +99,36 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Code assets (JS/CSS): network-first so deployments take effect immediately, cached offline fallback
+  // Code assets (JS/CSS): instant cache-first for versioned (?v=) URLs, stale-while-revalidate for unversioned
   if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
-    event.respondWith(
-      fetch(request)
-        .then((networkRes) => {
-          if (networkRes && networkRes.ok) {
-            const copy = networkRes.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
-          }
-          return networkRes;
+    if (url.search && url.search.includes('v=')) {
+      event.respondWith(
+        caches.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request).then((networkRes) => {
+            if (networkRes && networkRes.ok) {
+              const copy = networkRes.clone();
+              caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+            }
+            return networkRes;
+          });
         })
-        .catch(() => caches.match(request))
+      );
+      return;
+    }
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const net = fetch(request)
+          .then((networkRes) => {
+            if (networkRes && networkRes.ok) {
+              const copy = networkRes.clone();
+              caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+            }
+            return networkRes;
+          })
+          .catch(() => cached);
+        return cached || net;
+      })
     );
     return;
   }
