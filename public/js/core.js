@@ -432,6 +432,18 @@
 
     let activeIdx = -1;
 
+    const selectACItem = (el) => {
+      if (!el) return;
+      const t = el.getAttribute('data-ac-type');
+      const id = el.getAttribute('data-ac-id');
+      acBox.style.display = 'none';
+      if (t === 'platform' && typeof global.openPlatformSection === 'function') {
+        global.openPlatformSection(id);
+      } else if (typeof global.openTool === 'function') {
+        global.openTool(id);
+      }
+    };
+
     const renderAC = (query) => {
       const q = (query || '').toLowerCase().trim();
       if (!q) {
@@ -474,14 +486,7 @@
       acBox.querySelectorAll('.ac-item').forEach((el) => {
         el.onmousedown = (e) => {
           e.preventDefault();
-          const t = el.getAttribute('data-ac-type');
-          const id = el.getAttribute('data-ac-id');
-          acBox.style.display = 'none';
-          if (t === 'platform' && typeof global.openPlatformSection === 'function') {
-            global.openPlatformSection(id);
-          } else if (typeof global.openTool === 'function') {
-            global.openTool(id);
-          }
+          selectACItem(el);
         };
       });
     };
@@ -522,9 +527,12 @@
         e.preventDefault();
         activeIdx = (activeIdx - 1 + rows.length) % rows.length;
         rows.forEach((r, idx) => r.classList.toggle('active', idx === activeIdx));
-      } else if (e.key === 'Enter' && activeIdx >= 0 && rows[activeIdx]) {
-        e.preventDefault();
-        rows[activeIdx].dispatchEvent(new Event('mousedown'));
+      } else if (e.key === 'Enter') {
+        const targetRow = activeIdx >= 0 ? rows[activeIdx] : rows[0];
+        if (targetRow) {
+          e.preventDefault();
+          selectACItem(targetRow);
+        }
       } else if (e.key === 'Escape') {
         acBox.style.display = 'none';
       }

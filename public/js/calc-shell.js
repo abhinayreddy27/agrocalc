@@ -615,6 +615,16 @@
       const inp = document.getElementById('dir-search-input');
       if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
+    document.getElementById('dir-search-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const firstCard = view.querySelector('.dir-tool-card[data-open]');
+        if (firstCard) {
+          e.preventDefault();
+          const id = firstCard.getAttribute('data-open');
+          if (id && typeof global.openTool === 'function') global.openTool(id);
+        }
+      }
+    });
     document.getElementById('btn-dir-load-more')?.addEventListener('click', () => {
       dirPageLimit += 18;
       renderCategoryToolsView();

@@ -143,10 +143,18 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
         { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=900, s-maxage=900" } }
       );
     } catch (err) {
-      return new Response(
-        JSON.stringify({ ok: false, status: "unavailable", error: err instanceof Error ? err.message : "Mandi fetch failed", records: [] }),
-        { status: 502, headers: { "Content-Type": "application/json; charset=utf-8" } }
-      );
+      if (!apiKey) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            status: "unavailable",
+            error: err instanceof Error ? err.message : "Mandi fetch failed",
+            message: "Telangana live yard portal blocks cloud edge IPs. Add DATA_GOV_API_KEY in Cloudflare for live Agmarknet fallback, or view official CACP MSP rates below.",
+            records: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } }
+        );
+      }
     }
   }
 

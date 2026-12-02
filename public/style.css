@@ -9077,3 +9077,101 @@ select:focus-visible {
   outline: 2px solid var(--green) !important;
   outline-offset: 2px !important;
 }
+
+/* 10. Responsive Header, Search & Card Word-Wrap Fixes */
+.slim-header-search {
+  max-width: 460px !important;
+}
+.tool-card h4,
+.tool-card p,
+.dir-tool-card h4,
+.dir-tool-card p,
+.popular-scroll-card strong,
+.cat-nav-card strong {
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+}
+.app-shell > .app-container {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+@media (max-width: 1024px) {
+  .app-header.slim-header .header-main-bar {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+  .header-greeting-wrap {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+  .header-right-controls {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+  .slim-header-search {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    display: block !important;
+  }
+  .slim-header-search .search-box {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .slim-header-search .search-box input {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+@media (max-width: 767px) {
+  .app-shell > .app-container {
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+    padding: 0 12px calc(92px + env(safe-area-inset-bottom)) !important;
+  }
+  .app-header.slim-header {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 10px 0 12px !important;
+  }
+  .app-header.slim-header .header-main-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  .greeting-sub {
+    white-space: normal !important;
+  }
+  .header-right-controls {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+  }
+  .header-actions {
+    gap: 5px !important;
+    flex-shrink: 0 !important;
+  }
+  .lang-switch-btn {
+    padding: 0 8px !important;
+    font-size: 0.76rem !important;
+    white-space: nowrap !important;
+  }
+  .settings-trigger-btn {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+  }
+  .voice-btn {
+    padding: 4px !important;
+    min-width: 28px !important;
+  }
+  .search-kbd {
+    display: none !important;
+  }
+}
