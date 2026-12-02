@@ -536,7 +536,7 @@
       } else if (e.key === 'Escape') {
         acBox.style.display = 'none';
       }
-    });
+    }, true);
 
     if (voiceBtn) {
       const SpeechRec = global.SpeechRecognition || global.webkitSpeechRecognition;

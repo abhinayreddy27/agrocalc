@@ -9140,15 +9140,20 @@ select:focus-visible {
   }
   .app-header.slim-header .header-main-bar {
     flex-direction: column !important;
+    flex-wrap: nowrap !important;
     align-items: stretch !important;
     width: 100% !important;
+  }
+  .header-greeting-wrap,
+  .header-right-controls {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
   }
   .greeting-sub {
     white-space: normal !important;
   }
   .header-right-controls {
-    width: 100% !important;
-    min-width: 0 !important;
     flex-wrap: nowrap !important;
     gap: 6px !important;
   }

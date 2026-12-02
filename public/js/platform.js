@@ -192,7 +192,7 @@
     if (searchEl) {
       searchEl.placeholder = isTe
         ? '101+ కాలిక్యులేటర్లలో వెతకండి (వడ్డీ, ధరణి, EMI...)'
-        : 'Search 101+ calculators (Vaddi, Dharani, EMI, Gold...)';
+        : 'Search calculators (Vaddi, EMI, Gold...)';
     }
     setTxt('#offline-status-banner span', isTe
       ? '📴 మీరు ఆఫ్‌లైన్‌లో ఉన్నారు — అన్ని కాలిక్యులేటర్లు & సేవ్ చేసిన పొలం రికార్డులు ఆఫ్‌లైన్‌లో పనిచేస్తాయి.'

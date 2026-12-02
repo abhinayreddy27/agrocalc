@@ -617,7 +617,7 @@
     });
     document.getElementById('dir-search-input')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        const firstCard = view.querySelector('.dir-tool-card[data-open]');
+        const firstCard = view.querySelector('.tool-card[data-open]');
         if (firstCard) {
           e.preventDefault();
           const id = firstCard.getAttribute('data-open');

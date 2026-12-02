@@ -1126,7 +1126,7 @@ function initLanguage() {
     if (searchEl) {
       searchEl.placeholder = lang === 'te'
         ? '101+ కాలిక్యులేటర్లలో వెతకండి (వడ్డీ, ధరణి, EMI...)'
-        : 'Search 101+ calculators (vaddi, dharani, EMI, gold...)';
+        : 'Search calculators (Vaddi, EMI, Gold...)';
     }
     document.getElementById('txt-app-sub').textContent = t.appSub;
     document.getElementById('txt-banner-title').textContent = t.bannerTitle;
