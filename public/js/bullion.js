@@ -804,8 +804,8 @@
           <div class="form-group">
             <label>${isTe ? 'IBJA సెషన్' : 'IBJA Session'}</label>
             <select id="jc-session" class="select-control">
-              <option value="PM" selected>${isTe ? 'PM సెషన్' : 'PM Session'}</option>
-              <option value="AM">${isTe ? 'AM సెషన్' : 'AM Session'}</option>
+              <option value="PM" ${data?.activeSession === 'AM' ? '' : 'selected'}>${isTe ? 'PM సెషన్' : 'PM Session'}</option>
+              <option value="AM" ${data?.activeSession === 'AM' ? 'selected' : ''}>${isTe ? 'AM సెషన్' : 'AM Session'}</option>
             </select>
           </div>
           <div class="form-group">
