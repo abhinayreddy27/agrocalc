@@ -602,6 +602,7 @@ function initApp() {
   initPushNotifications();
   initDeveloperPublisher();
   initVideoGuideModal();
+  if (typeof renderHomeMainCalculator === 'function') renderHomeMainCalculator();
 
   // Handle manifest shortcuts & deep links (?tool=vaddi, ?tool=news, ?view=farm, etc.)
   try {
@@ -1163,6 +1164,7 @@ function initLanguage() {
     document.getElementById('txt-popular-label').textContent = t.popularLabel;
     document.getElementById('txt-back-home').textContent = t.backHome;
     document.getElementById('txt-history-title').textContent = t.historyTitle;
+    if (typeof renderHomeMainCalculator === 'function') renderHomeMainCalculator();
 
     document.querySelectorAll('[data-en][data-te]').forEach((el) => {
       el.textContent = lang === 'te' ? el.getAttribute('data-te') : el.getAttribute('data-en');
@@ -7746,33 +7748,60 @@ function renderPaintTool(container, isTe) {
 
 
 
-function renderCalcTool(container, isTe) {
+function mountCalculatorWidget(container, opts = {}) {
+  if (!container) return;
+  const isTe = Boolean(opts.isTe);
+  const isHome = Boolean(opts.isHome);
+  let sciMode = opts.initialSci !== undefined ? Boolean(opts.initialSci) : !isHome;
+  let sciDegMode = true;
+  let lastCalcSummary = '';
+
+  const headerHtml = isHome ? `
+    <div class="home-calc-head">
+      <div class="home-calc-title-group">
+        <span class="bento-icon-circle" data-svg-icon="calc">🧮</span>
+        <div>
+          <h2 class="bento-serif-title">${isTe ? 'కాలిక్యులేటర్ (సాధారణ &amp; సైంటిఫిక్)' : 'Calculator'}</h2>
+          <p class="home-calc-sub">${isTe ? 'సాధారణ &amp; సైంటిఫిక్ లెక్కలు — మిగిలిన అన్ని టూల్స్ క్రింద ఉన్నాయి' : 'Normal &amp; Scientific modes • All Agro, Gold, Weather &amp; Finance tools below'}</p>
+        </div>
+      </div>
+      <div class="home-calc-head-actions">
+        <div class="calc-mode-segmented" role="tablist" aria-label="Calculator Mode">
+          <button type="button" class="calc-mode-pill ${!sciMode ? 'active' : ''}" data-calc-mode="normal" role="tab" aria-selected="${!sciMode}">${isTe ? 'సాధారణ (Normal)' : 'Normal'}</button>
+          <button type="button" class="calc-mode-pill ${sciMode ? 'active' : ''}" data-calc-mode="sci" role="tab" aria-selected="${sciMode}">${isTe ? 'సైంటిఫిక్ (Sci)' : 'Scientific'}</button>
+        </div>
+        <button type="button" class="btn-explore-below" data-scroll-below="1">${isTe ? 'అన్ని టూల్స్ ↓' : 'All Tools ↓'}</button>
+      </div>
+    </div>
+  ` : '';
+
   container.innerHTML = `
-    <div class="calc-widget">
+    ${headerHtml}
+    <div class="calc-widget ${isHome ? 'home-calc-widget' : ''}">
       <div class="calc-screen">
         <div class="calc-screen-top">
           <div class="calc-status-dots">
             <span class="calc-dot dot-gold" title="Agro Mode"></span>
             <span class="calc-dot dot-green" title="Ready"></span>
           </div>
-          <div class="calc-brand-tag">AGROCALC</div>
+          <div class="calc-brand-tag">AGROCALC${sciMode ? ' • SCI' : ''}</div>
         </div>
-        <div class="expression-line" id="calc-expression"></div>
-        <div class="result-line" id="calc-result">0</div>
+        <div class="expression-line" ${isHome ? '' : 'id="calc-expression"'} data-calc-expr="1"></div>
+        <div class="result-line" ${isHome ? '' : 'id="calc-result"'} data-calc-res="1">0</div>
       </div>
 
       <!-- Quick Agro Multipliers -->
       <div class="calc-agro-bar">
-        <button class="key-agro" data-agro="acre" title="1 Acre = 4840 Sq.Yds / 40 Guntas">🌾 ACRE</button>
-        <button class="key-agro" data-agro="gunta" title="1 Gunta = 121 Sq.Yards">📐 GUNTA</button>
-        <button class="key-agro" data-agro="qnt" title="1 Quintal = 100 KG">⚖️ QNT</button>
-        <button class="key-agro" data-agro="gst" title="+18% GST">+18% GST</button>
-        <button class="key-agro" id="btn-sci-toggle" type="button" title="Toggle Scientific Functions">🔬 Sci</button>
+        <button class="key-agro" type="button" data-agro="acre" title="1 Acre = 4840 Sq.Yds / 40 Guntas">🌾 ACRE</button>
+        <button class="key-agro" type="button" data-agro="gunta" title="1 Gunta = 121 Sq.Yards">📐 GUNTA</button>
+        <button class="key-agro" type="button" data-agro="qnt" title="1 Quintal = 100 KG">⚖️ QNT</button>
+        <button class="key-agro" type="button" data-agro="gst" title="+18% GST">+18% GST</button>
+        <button class="key-agro ${sciMode ? 'active' : ''}" ${isHome ? '' : 'id="btn-sci-toggle"'} data-sci-toggle="1" type="button" title="Toggle Scientific Functions">🔬 Sci</button>
       </div>
 
-      <!-- Scientific Functions Bar (Open by Default) -->
-      <div class="calc-agro-bar" id="calc-sci-bar" style="display:flex; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.5rem;">
-        <button type="button" class="key-agro" id="btn-sci-deg" data-sci="deg">DEG</button>
+      <!-- Scientific Functions Bar -->
+      <div class="calc-agro-bar" ${isHome ? '' : 'id="calc-sci-bar"'} data-calc-sci-bar="1" style="display:${sciMode ? 'flex' : 'none'}; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.5rem;">
+        <button type="button" class="key-agro" ${isHome ? '' : 'id="btn-sci-deg"'} data-sci="deg">DEG</button>
         <button type="button" class="key-agro" data-sci="sin">sin</button>
         <button type="button" class="key-agro" data-sci="cos">cos</button>
         <button type="button" class="key-agro" data-sci="tan">tan</button>
@@ -7785,50 +7814,76 @@ function renderCalcTool(container, isTe) {
       </div>
 
       <div class="keypad standard-keypad">
-        <button class="key action" data-action="clear">C</button>
-        <button class="key action" data-action="paren-open">(</button>
-        <button class="key action" data-action="paren-close">)</button>
-        <button class="key action" data-action="backspace">⌫</button>
+        <button class="key action" type="button" data-action="clear">C</button>
+        <button class="key action" type="button" data-action="paren-open">(</button>
+        <button class="key action" type="button" data-action="paren-close">)</button>
+        <button class="key action" type="button" data-action="backspace">⌫</button>
 
-        <button class="key action" data-action="pct">%</button>
-        <button class="key action" data-action="negate">±</button>
-        <button class="key op" data-action="divide">÷</button>
-        <button class="key op" data-action="multiply">×</button>
+        <button class="key action" type="button" data-action="pct">%</button>
+        <button class="key action" type="button" data-action="negate">±</button>
+        <button class="key op" type="button" data-action="divide">÷</button>
+        <button class="key op" type="button" data-action="multiply">×</button>
 
-        <button class="key num" data-val="7">7</button>
-        <button class="key num" data-val="8">8</button>
-        <button class="key num" data-val="9">9</button>
-        <button class="key op" data-action="subtract">−</button>
+        <button class="key num" type="button" data-val="7">7</button>
+        <button class="key num" type="button" data-val="8">8</button>
+        <button class="key num" type="button" data-val="9">9</button>
+        <button class="key op" type="button" data-action="subtract">−</button>
 
-        <button class="key num" data-val="4">4</button>
-        <button class="key num" data-val="5">5</button>
-        <button class="key num" data-val="6">6</button>
-        <button class="key op" data-action="add">+</button>
+        <button class="key num" type="button" data-val="4">4</button>
+        <button class="key num" type="button" data-val="5">5</button>
+        <button class="key num" type="button" data-val="6">6</button>
+        <button class="key op" type="button" data-action="add">+</button>
 
-        <button class="key num" data-val="1">1</button>
-        <button class="key num" data-val="2">2</button>
-        <button class="key num" data-val="3">3</button>
-        <button class="key equals" data-action="equals">=</button>
+        <button class="key num" type="button" data-val="1">1</button>
+        <button class="key num" type="button" data-val="2">2</button>
+        <button class="key num" type="button" data-val="3">3</button>
+        <button class="key equals" type="button" data-action="equals">=</button>
 
-        <button class="key num span-2" data-val="0">0</button>
-        <button class="key num" data-val=".">.</button>
+        <button class="key num span-2" type="button" data-val="0">0</button>
+        <button class="key num" type="button" data-val=".">.</button>
       </div>
 
       <div class="calc-action-bar">
-        <button class="btn-copy" id="btn-calc-copy" style="flex:1;">📋 ${isTe ? 'ఫలితం కాపీ' : 'Copy Result'}</button>
-        <button class="btn-share" id="btn-calc-share" style="flex:1;">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
+        <button class="btn-copy" type="button" ${isHome ? '' : 'id="btn-calc-copy"'} data-calc-copy="1" style="flex:1;">📋 ${isTe ? 'ఫలితం కాపీ' : 'Copy Result'}</button>
+        <button class="btn-share" type="button" ${isHome ? '' : 'id="btn-calc-share"'} data-calc-share="1" style="flex:1;">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
       </div>
     </div>
   `;
 
-  const exprEl = document.getElementById('calc-expression');
-  const resEl = document.getElementById('calc-result');
-  let lastCalcSummary = '';
+  const exprEl = container.querySelector('[data-calc-expr="1"]');
+  const resEl = container.querySelector('[data-calc-res="1"]');
+  const sciBar = container.querySelector('[data-calc-sci-bar="1"]');
+  const sciToggleBtn = container.querySelector('[data-sci-toggle="1"]');
+  const brandTag = container.querySelector('.calc-brand-tag');
 
   function update() {
-    exprEl.textContent = STATE.calcExpr || '';
-    resEl.textContent = STATE.calcResult || '0';
+    document.querySelectorAll('[data-calc-expr="1"]').forEach((el) => {
+      el.textContent = STATE.calcExpr || '';
+    });
+    document.querySelectorAll('[data-calc-res="1"]').forEach((el) => {
+      el.textContent = STATE.calcResult || '0';
+    });
   }
+
+  function setSciMode(open) {
+    sciMode = Boolean(open);
+    if (isHome) STATE.homeCalcSci = sciMode;
+    if (sciBar) sciBar.style.display = sciMode ? 'flex' : 'none';
+    if (sciToggleBtn) sciToggleBtn.classList.toggle('active', sciMode);
+    if (brandTag) brandTag.textContent = `AGROCALC${sciMode ? ' • SCI' : ''}`;
+    container.querySelectorAll('[data-calc-mode]').forEach((b) => {
+      const active = (b.dataset.calcMode === 'sci') === sciMode;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+  }
+
+  container.querySelectorAll('[data-calc-mode]').forEach((b) => {
+    b.addEventListener('click', () => setSciMode(b.dataset.calcMode === 'sci'));
+  });
+  container.querySelector('[data-scroll-below="1"]')?.addEventListener('click', () => {
+    document.getElementById('bento-home-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   function flashButton(selector) {
     const btn = container.querySelector(selector);
@@ -7850,23 +7905,17 @@ function renderCalcTool(container, isTe) {
 
   function handleAgro(type) {
     if (type === 'acre') {
-      if (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr)) {
-        STATE.calcExpr = (STATE.calcExpr || '') + '4840';
-      } else {
-        STATE.calcExpr += ' × 4840';
-      }
+      STATE.calcExpr = (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr))
+        ? (STATE.calcExpr || '') + '4840'
+        : STATE.calcExpr + ' × 4840';
     } else if (type === 'gunta') {
-      if (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr)) {
-        STATE.calcExpr = (STATE.calcExpr || '') + '121';
-      } else {
-        STATE.calcExpr += ' × 121';
-      }
+      STATE.calcExpr = (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr))
+        ? (STATE.calcExpr || '') + '121'
+        : STATE.calcExpr + ' × 121';
     } else if (type === 'qnt') {
-      if (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr)) {
-        STATE.calcExpr = (STATE.calcExpr || '') + '100';
-      } else {
-        STATE.calcExpr += ' × 100';
-      }
+      STATE.calcExpr = (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr))
+        ? (STATE.calcExpr || '') + '100'
+        : STATE.calcExpr + ' × 100';
     } else if (type === 'gst') {
       const baseExpr = STATE.calcExpr && STATE.calcExpr.trim()
         ? STATE.calcExpr
@@ -7878,15 +7927,8 @@ function renderCalcTool(container, isTe) {
     update();
   }
 
-  let sciDegMode = true;
-  const sciToggleBtn = document.getElementById('btn-sci-toggle');
-  const sciBar = document.getElementById('calc-sci-bar');
   if (sciToggleBtn && sciBar) {
-    sciToggleBtn.addEventListener('click', () => {
-      const open = sciBar.style.display === 'none';
-      sciBar.style.display = open ? 'flex' : 'none';
-      sciToggleBtn.classList.toggle('active', open);
-    });
+    sciToggleBtn.addEventListener('click', () => setSciMode(sciBar.style.display === 'none'));
   }
 
   function getActiveNum() {
@@ -7956,9 +7998,7 @@ function renderCalcTool(container, isTe) {
     else if (action === 'divide') STATE.calcExpr += ' ÷ ';
     else if (action === 'pct') STATE.calcExpr += '%';
     else if (action === 'negate') {
-      if (STATE.calcExpr) {
-        STATE.calcExpr = `-(${STATE.calcExpr})`;
-      }
+      if (STATE.calcExpr) STATE.calcExpr = `-(${STATE.calcExpr})`;
     } else if (action === 'paren-open') {
       STATE.calcExpr += '(';
     } else if (action === 'paren-close') {
@@ -7991,14 +8031,11 @@ function renderCalcTool(container, isTe) {
     update();
   }
 
-  // Quick Agro multiplier handlers
-  container.querySelectorAll('.key-agro').forEach(btn => {
-    btn.addEventListener('click', () => {
-      handleAgro(btn.dataset.agro);
-    });
+  container.querySelectorAll('.key-agro[data-agro]').forEach((btn) => {
+    btn.addEventListener('click', () => handleAgro(btn.dataset.agro));
   });
 
-  container.querySelectorAll('.key').forEach(btn => {
+  container.querySelectorAll('.key').forEach((btn) => {
     btn.addEventListener('click', () => {
       const val = btn.dataset.val;
       const action = btn.dataset.action;
@@ -8007,100 +8044,61 @@ function renderCalcTool(container, isTe) {
     });
   });
 
-  // Comprehensive Physical Keyboard Handler for Numbers, NumPad, Operators, and Enter
-  function onCalcKeyDown(e) {
-    if (STATE.currentTool !== 'tool-calc') return;
-    if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  if (!isHome) {
+    function onCalcKeyDown(e) {
+      if (STATE.currentTool !== 'tool-calc') return;
+      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
 
-    const key = e.key;
-    let handled = false;
+      const key = e.key;
+      let handled = false;
+      if (/^[0-9]$/.test(key)) { handleVal(key); flashButton(`[data-val="${key}"]`); handled = true; }
+      else if (key === '.' || key === 'Decimal') { handleVal('.'); flashButton('[data-val="."]'); handled = true; }
+      else if (key === '+' || key === 'Add') { handleAction('add'); flashButton('[data-action="add"]'); handled = true; }
+      else if (key === '-' || key === 'Subtract') { handleAction('subtract'); flashButton('[data-action="subtract"]'); handled = true; }
+      else if (key === '*' || key === 'Multiply' || key.toLowerCase() === 'x') { handleAction('multiply'); flashButton('[data-action="multiply"]'); handled = true; }
+      else if (key === '/' || key === 'Divide') { handleAction('divide'); flashButton('[data-action="divide"]'); handled = true; }
+      else if (key === '%' || key === 'Percent') { handleAction('pct'); flashButton('[data-action="pct"]'); handled = true; }
+      else if (key === '(') { handleAction('paren-open'); flashButton('[data-action="paren-open"]'); handled = true; }
+      else if (key === ')') { handleAction('paren-close'); flashButton('[data-action="paren-close"]'); handled = true; }
+      else if (key === 'Enter' || key === '=') { handleAction('equals'); flashButton('[data-action="equals"]'); handled = true; }
+      else if (key === 'Backspace') { handleAction('backspace'); flashButton('[data-action="backspace"]'); handled = true; }
+      else if (key === 'Escape' || key.toLowerCase() === 'c') { handleAction('clear'); flashButton('[data-action="clear"]'); handled = true; }
+      else if (key.toLowerCase() === 'a') { handleAgro('acre'); flashButton('[data-agro="acre"]'); handled = true; }
+      else if (key.toLowerCase() === 'g') { handleAgro('gunta'); flashButton('[data-agro="gunta"]'); handled = true; }
+      else if (key.toLowerCase() === 'q') { handleAgro('qnt'); flashButton('[data-agro="qnt"]'); handled = true; }
 
-    // Numbers 0-9
-    if (/^[0-9]$/.test(key)) {
-      handleVal(key);
-      flashButton(`[data-val="${key}"]`);
-      handled = true;
-    } else if (key === '.' || key === 'Decimal') {
-      handleVal('.');
-      flashButton('[data-val="."]');
-      handled = true;
-    } else if (key === '+' || key === 'Add') {
-      handleAction('add');
-      flashButton('[data-action="add"]');
-      handled = true;
-    } else if (key === '-' || key === 'Subtract') {
-      handleAction('subtract');
-      flashButton('[data-action="subtract"]');
-      handled = true;
-    } else if (key === '*' || key === 'Multiply' || key.toLowerCase() === 'x') {
-      handleAction('multiply');
-      flashButton('[data-action="multiply"]');
-      handled = true;
-    } else if (key === '/' || key === 'Divide') {
-      handleAction('divide');
-      flashButton('[data-action="divide"]');
-      handled = true;
-    } else if (key === '%' || key === 'Percent') {
-      handleAction('pct');
-      flashButton('[data-action="pct"]');
-      handled = true;
-    } else if (key === '(') {
-      handleAction('paren-open');
-      flashButton('[data-action="paren-open"]');
-      handled = true;
-    } else if (key === ')') {
-      handleAction('paren-close');
-      flashButton('[data-action="paren-close"]');
-      handled = true;
-    } else if (key === 'Enter' || key === '=') {
-      handleAction('equals');
-      flashButton('[data-action="equals"]');
-      handled = true;
-    } else if (key === 'Backspace') {
-      handleAction('backspace');
-      flashButton('[data-action="backspace"]');
-      handled = true;
-    } else if (key === 'Escape' || key.toLowerCase() === 'c') {
-      handleAction('clear');
-      flashButton('[data-action="clear"]');
-      handled = true;
-    } else if (key.toLowerCase() === 'a') {
-      handleAgro('acre');
-      flashButton('[data-agro="acre"]');
-      handled = true;
-    } else if (key.toLowerCase() === 'g') {
-      handleAgro('gunta');
-      flashButton('[data-agro="gunta"]');
-      handled = true;
-    } else if (key.toLowerCase() === 'q') {
-      handleAgro('qnt');
-      flashButton('[data-agro="qnt"]');
-      handled = true;
+      if (handled) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
     }
-
-    if (handled) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+    if (window._calcKeyListener) document.removeEventListener('keydown', window._calcKeyListener);
+    window._calcKeyListener = onCalcKeyDown;
+    document.addEventListener('keydown', onCalcKeyDown);
   }
 
-  if (window._calcKeyListener) {
-    document.removeEventListener('keydown', window._calcKeyListener);
-  }
-  window._calcKeyListener = onCalcKeyDown;
-  document.addEventListener('keydown', onCalcKeyDown);
-
-  document.getElementById('btn-calc-copy').addEventListener('click', () => {
-    const textToCopy = lastCalcSummary || `Result: ${STATE.calcResult}`;
-    copyText(textToCopy);
+  container.querySelector('[data-calc-copy="1"]')?.addEventListener('click', () => {
+    copyText(lastCalcSummary || `Result: ${STATE.calcResult}`);
   });
-
-  document.getElementById('btn-calc-share').addEventListener('click', () => {
-    const textToShare = lastCalcSummary || `🧮 AgroCalc Calculation:\nResult: ${STATE.calcResult}\n-----------------------------------\n📲 Calculated on AgroCalc`;
-    shareWhatsApp(textToShare);
+  container.querySelector('[data-calc-share="1"]')?.addEventListener('click', () => {
+    shareWhatsApp(lastCalcSummary || `🧮 AgroCalc Calculation:\nResult: ${STATE.calcResult}\n-----------------------------------\n📲 Calculated on AgroCalc`);
   });
 
   update();
+}
+
+function renderHomeMainCalculator() {
+  const host = document.getElementById('home-main-calculator-section');
+  if (!host) return;
+  mountCalculatorWidget(host, {
+    isTe: STATE.lang === 'te',
+    isHome: true,
+    initialSci: Boolean(STATE.homeCalcSci)
+  });
+}
+
+function renderCalcTool(container, isTe) {
+  mountCalculatorWidget(container, { isTe, isHome: false, initialSci: true });
 }
 
 

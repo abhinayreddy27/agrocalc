@@ -9180,3 +9180,99 @@ select:focus-visible {
     display: none !important;
   }
 }
+
+/* 11. Homepage Main Normal & Scientific Calculator */
+.home-main-calc-section {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-top: 3px solid var(--green);
+  border-radius: 14px;
+  padding: 16px 18px 18px;
+  margin: 14px 0 16px;
+  box-shadow: var(--shadow-sm);
+}
+.home-calc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+.home-calc-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.home-calc-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.home-calc-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.calc-mode-segmented {
+  display: inline-flex;
+  background: var(--pill);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+.calc-mode-pill {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  min-height: 34px;
+  transition: background 0.15s, color 0.15s;
+}
+.calc-mode-pill.active {
+  background: var(--card);
+  color: var(--green-deep);
+  box-shadow: var(--shadow-sm);
+}
+[data-theme="dark"] .calc-mode-pill.active,
+[data-theme="amoled"] .calc-mode-pill.active {
+  color: #34D399;
+}
+.btn-explore-below {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-explore-below:hover {
+  border-color: var(--green);
+  color: var(--green-deep);
+}
+.home-calc-widget {
+  max-width: 560px;
+  margin: 0 auto;
+}
+@media (max-width: 767px) {
+  .home-main-calc-section {
+    padding: 14px 12px 16px;
+    margin: 10px 0 14px;
+  }
+  .home-calc-head-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
