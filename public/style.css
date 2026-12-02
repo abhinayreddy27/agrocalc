@@ -8950,6 +8950,21 @@ body {
 .ibja-pulse-card.silver-card {
   border-top: 3px solid #64748B !important;
 }
+.ibja-pulse-card-top {
+  color: var(--ink) !important;
+}
+.ibja-pulse-card-top strong {
+  color: var(--ink) !important;
+  font-weight: 700;
+}
+.ibja-unit-pill {
+  background: var(--surface-2, #F4F4F5) !important;
+  color: var(--muted) !important;
+  border: 1px solid var(--card-border);
+}
+.ibja-pulse-gram {
+  color: var(--muted) !important;
+}
 .ibja-pulse-price {
   color: var(--ink) !important;
   font-variant-numeric: tabular-nums;

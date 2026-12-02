@@ -5868,7 +5868,9 @@ function renderDairyTool(container, isTe) {
 }
 
 function renderGoldTool(container, isTe) {
-  const isBullionVerified = LIVE_RATES.bullionStatus === 'live';
+  const isBullionVerified = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live';
+  const isBullionCached = LIVE_RATES.bullionStatus === 'cached' && Boolean(LIVE_RATES.gold_24k_10g);
+  const hasBullionRates = isBullionVerified || isBullionCached;
   const cur22k = LIVE_RATES.gold_22k_10g || 126150;
   const cur24k = LIVE_RATES.gold_24k_10g || 137620;
   const cur18k = LIVE_RATES.gold_18k_10g || 103220;
@@ -5889,15 +5891,17 @@ function renderGoldTool(container, isTe) {
       <div class="gold-hyd-tracker-banner">
         <div class="hyd-tracker-header">
           <div class="hyd-title-group">
-            <span class="hyd-pulse-dot">${isBullionVerified ? '🟢' : '🟡'}</span>
+            <span class="hyd-pulse-dot" id="hyd-pulse-dot">${hasBullionRates ? '🟢' : '🟡'}</span>
             <div>
               <h4 class="hyd-tracker-title">
                 ${isTe ? '🪙 బంగారం & వెండి రేటు సూచన (IBJA / మాన్యువల్)' : '🪙 Gold & Silver Rate Reference (IBJA / Local Quote)'}
               </h4>
-              <p class="hyd-tracker-sub">
+              <p class="hyd-tracker-sub" id="hyd-tracker-sub">
                 ${isBullionVerified
-                  ? (isTe ? 'ధృవీకరించబడిన IBJA / API రేట్లు లోడ్ అయ్యాయి.' : 'Verified bullion benchmark rates loaded. Tap any purity card to apply.')
-                  : (isTe ? 'లైవ్ బులియన్ API కీ సెట్ చేయబడలేదు — క్రింది ఇన్‌పుట్‌లో మీ స్థానిక రేటును నమోదు చేయండి లేదా IBJA పేజీ చూడండి.' : 'Live IBJA/Bullion verification pending — values below are editable reference figures, not live quotes.')}
+                  ? (isTe ? 'ధృవీకరించబడిన IBJA / API రేట్లు లోడ్ అయ్యాయి.' : 'Verified IBJA benchmark rates loaded. Tap any purity card to apply.')
+                  : isBullionCached
+                    ? (isTe ? 'చివరి పనిదినం యొక్క ధృవీకరించబడిన IBJA రేట్లు లోడ్ అయ్యాయి.' : `Last verified IBJA benchmark loaded (${LIVE_RATES.bullionSource || 'IBJA'}). Tap any purity card to apply.`)
+                    : (isTe ? 'లైవ్ బులియన్ API కీ సెట్ చేయబడలేదు — క్రింది ఇన్‌పుట్‌లో మీ స్థానిక రేటును నమోదు చేయండి లేదా IBJA పేజీ చూడండి.' : 'Live IBJA/Bullion verification pending — values below are editable reference figures, not live quotes.')}
               </p>
             </div>
           </div>
@@ -5921,7 +5925,7 @@ function renderGoldTool(container, isTe) {
             <span class="rate-badge">24 Karat (999)</span>
             <span class="rate-main-val" id="hyd-rate-24k">₹${p1g_24k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-24k">₹${cur24k.toLocaleString('en-IN')} / 10gm</span>
-            <div style="font-size:0.72rem; color:${isBullionVerified ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : 'Reference (Editable)'}</div>
+            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '24K వర్తింపజేయి' : 'Tap to Apply 24K'}</span>
           </div>
 
@@ -5929,7 +5933,7 @@ function renderGoldTool(container, isTe) {
             <span class="rate-badge">22 Karat (916)</span>
             <span class="rate-main-val" id="hyd-rate-22k">₹${p1g_22k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-22k">₹${cur22k.toLocaleString('en-IN')} / 10gm</span>
-            <div style="font-size:0.72rem; color:${isBullionVerified ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : 'Reference (Editable)'}</div>
+            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '22K వర్తింపజేయి' : 'Tap to Apply 22K'}</span>
           </div>
 
@@ -5937,7 +5941,7 @@ function renderGoldTool(container, isTe) {
             <span class="rate-badge">18 Karat (750)</span>
             <span class="rate-main-val" id="hyd-rate-18k">₹${p1g_18k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-18k">₹${cur18k.toLocaleString('en-IN')} / 10gm</span>
-            <div style="font-size:0.72rem; color:${isBullionVerified ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : 'Reference (Editable)'}</div>
+            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '18K వర్తింపజేయి' : 'Tap to Apply 18K'}</span>
           </div>
 
@@ -5945,7 +5949,7 @@ function renderGoldTool(container, isTe) {
             <span class="rate-badge">Silver (999)</span>
             <span class="rate-main-val" id="hyd-rate-silver">₹${Math.round(curSilver / 1000).toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-silver">₹${curSilver.toLocaleString('en-IN')} / 1 KG</span>
-            <span class="rate-info-pill">${isBullionVerified ? 'Verified Spot' : 'Reference Only'}</span>
+            <span class="rate-info-pill">${isBullionVerified ? 'Verified Spot' : isBullionCached ? 'Last Verified IBJA' : 'Reference Only'}</span>
           </div>
         </div>
 
@@ -6003,10 +6007,10 @@ function renderGoldTool(container, isTe) {
 
         <div class="hyd-tracker-footer">
           <span class="hyd-updated-text">
-            🕒 ${isTe ? 'చివరి అప్‌డేట్:' : 'Status:'} <strong id="hyd-rate-updated">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Verified') : 'Manual / Reference (See /gold-silver-rates for IBJA)'}</strong>
+            🕒 ${isTe ? 'చివరి అప్‌డేట్:' : 'Status:'} <strong id="hyd-rate-updated">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Verified') : isBullionCached ? (LIVE_RATES.bullionSource || 'Last Verified IBJA') : 'Manual / Reference (See /gold-silver-rates for IBJA)'}</strong>
           </span>
-          <span class="hyd-status-tag">
-            ${isBullionVerified ? '🟢 Verified API Rate' : '🟡 Reference Rate — Edit Below'}
+          <span class="hyd-status-tag" id="hyd-status-tag">
+            ${isBullionVerified ? '🟢 Verified API Rate' : isBullionCached ? '🟢 Last Verified IBJA' : '🟡 Reference Rate — Edit Below'}
           </span>
         </div>
       </div>
@@ -6169,10 +6173,18 @@ function renderGoldTool(container, isTe) {
     document.getElementById('gd-share').onclick = () => shareWhatsApp(summary);
   };
 
+  const syncRatePillActive = (purity) => {
+    ['24', '22', '18'].forEach((k) => {
+      const pill = document.getElementById(`pill-r-${k}k`);
+      if (pill) pill.classList.toggle('active', k === purity);
+    });
+  };
+
   if (card24) {
     card24.addEventListener('click', () => {
       purSelect.value = '24';
       rInput.value = LIVE_RATES.gold_24k_10g || 137620;
+      syncRatePillActive('24');
       recalculate();
     });
   }
@@ -6180,6 +6192,7 @@ function renderGoldTool(container, isTe) {
     card22.addEventListener('click', () => {
       purSelect.value = '22';
       rInput.value = LIVE_RATES.gold_22k_10g || 126150;
+      syncRatePillActive('22');
       recalculate();
     });
   }
@@ -6187,15 +6200,48 @@ function renderGoldTool(container, isTe) {
     card18.addEventListener('click', () => {
       purSelect.value = '18';
       rInput.value = LIVE_RATES.gold_18k_10g || 103220;
+      syncRatePillActive('18');
       recalculate();
     });
   }
 
+  ['24', '22', '18'].forEach((k) => {
+    const pill = document.getElementById(`pill-r-${k}k`);
+    if (pill) {
+      pill.addEventListener('click', () => {
+        purSelect.value = k;
+        syncRatePillActive(k);
+        recalculate();
+      });
+    }
+  });
+
   // Refresh rate button in banner
   const bannerRefreshBtn = document.getElementById('btn-hyd-refresh');
   if (bannerRefreshBtn) {
-    bannerRefreshBtn.addEventListener('click', () => {
-      fetchLiveRates(true);
+    bannerRefreshBtn.addEventListener('click', async () => {
+      await fetchLiveRates(true);
+      const verified = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live';
+      const cached = LIVE_RATES.bullionStatus === 'cached' && Boolean(LIVE_RATES.gold_24k_10g);
+      const hasRates = verified || cached;
+      const dot = document.getElementById('hyd-pulse-dot');
+      const sub = document.getElementById('hyd-tracker-sub');
+      const tag = document.getElementById('hyd-status-tag');
+      const upd = document.getElementById('hyd-rate-updated');
+      if (dot) dot.textContent = hasRates ? '🟢' : '🟡';
+      if (sub) {
+        sub.textContent = verified
+          ? (isTe ? 'ధృవీకరించబడిన IBJA / API రేట్లు లోడ్ అయ్యాయి.' : 'Verified IBJA benchmark rates loaded. Tap any purity card to apply.')
+          : cached
+            ? (isTe ? 'చివరి పనిదినం యొక్క ధృవీకరించబడిన IBJA రేట్లు లోడ్ అయ్యాయి.' : `Last verified IBJA benchmark loaded (${LIVE_RATES.bullionSource || 'IBJA'}). Tap any purity card to apply.`)
+            : (isTe ? 'లైవ్ బులియన్ API కీ సెట్ చేయబడలేదు — క్రింది ఇన్‌పుట్‌లో మీ స్థానిక రేటును నమోదు చేయండి లేదా IBJA పేజీ చూడండి.' : 'Live IBJA/Bullion verification pending — values below are editable reference figures, not live quotes.');
+      }
+      if (tag) tag.textContent = verified ? '🟢 Verified API Rate' : cached ? '🟢 Last Verified IBJA' : '🟡 Reference Rate — Edit Below';
+      if (upd) upd.textContent = verified ? (LIVE_RATES.lastUpdated || 'Verified') : cached ? (LIVE_RATES.bullionSource || 'Last Verified IBJA') : 'Manual / Reference (See /gold-silver-rates for IBJA)';
+      document.querySelectorAll('.hyd-card-badge').forEach((el) => {
+        el.style.color = hasRates ? '#16a34a' : '#b45309';
+        el.textContent = verified ? 'Verified Rate' : cached ? 'Last Verified IBJA' : 'Reference (Editable)';
+      });
     });
   }
 
@@ -6205,6 +6251,7 @@ function renderGoldTool(container, isTe) {
     if (p === '24') rInput.value = LIVE_RATES.gold_24k_10g || 137620;
     else if (p === '22') rInput.value = LIVE_RATES.gold_22k_10g || 126150;
     else if (p === '18') rInput.value = LIVE_RATES.gold_18k_10g || 103220;
+    syncRatePillActive(p);
     recalculate();
   });
 
