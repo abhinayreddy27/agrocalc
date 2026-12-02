@@ -1,12 +1,12 @@
-const CACHE_NAME = 'agrocalc-v38';
+const CACHE_NAME = 'agrocalc-v39';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
-  './css/tokens.css?v=38',
+  './css/tokens.css?v=39',
   './style.css',
-  './style.css?v=38',
-  './app.js',
+  './style.css?v=39',
+  './app.js?v=39',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
@@ -19,7 +19,7 @@ const STATIC_ASSETS = [
   './js/rates.config.js',
   './js/icons.js',
   './js/icons.js?v=32',
-  './js/core.js',
+  './js/core.js?v=39',
   './js/exports.js',
   './js/agri-tools.js',
   './js/extra-tools.js',
@@ -31,9 +31,8 @@ const STATIC_ASSETS = [
   './js/disease-schemes.js',
   './js/admin-panel.js',
   './js/bullion.js',
-  './js/platform.js',
-  './js/calc-shell.js',
-  './js/calc-shell.js?v=32',
+  './js/platform.js?v=39',
+  './js/calc-shell.js?v=39',
   './gold-silver-rates.html'
 ];
 
