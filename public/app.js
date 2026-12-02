@@ -747,6 +747,35 @@ function updateLiveRatesUI() {
 
   if (hydUpdEl) hydUpdEl.textContent = LIVE_RATES.lastUpdated || (isBullionLive ? getDynamicDailyTimestamp() : 'IBJA Verified / Local Quote');
 
+  const gdPurEl = document.getElementById('gd-pur');
+  const gdRateEl = document.getElementById('gd-r');
+  if (gdPurEl && isBullionLive && LIVE_RATES.gold_24k_10g) {
+    const r24 = Math.round(LIVE_RATES.gold_24k_10g);
+    const r22 = Math.round(LIVE_RATES.gold_22k_10g || r24 * 0.916);
+    const r18 = Math.round(LIVE_RATES.gold_18k_10g || r24 * 0.75);
+    const r14 = Math.round(r24 * 0.585);
+    const optMap = {
+      '22': `22 Karat (916 KDM - ₹${Math.round(r22 / 10).toLocaleString('en-IN')}/g)`,
+      '24': `24 Karat (999 Pure - ₹${Math.round(r24 / 10).toLocaleString('en-IN')}/g)`,
+      '18': `18 Karat (750 - ₹${Math.round(r18 / 10).toLocaleString('en-IN')}/g)`,
+      '14': `14 Karat (585 - ₹${Math.round(r14 / 10).toLocaleString('en-IN')}/g)`
+    };
+    Array.from(gdPurEl.options).forEach((opt) => {
+      if (optMap[opt.value]) opt.textContent = optMap[opt.value];
+    });
+    const p22 = document.getElementById('pill-r-22k');
+    const p24 = document.getElementById('pill-r-24k');
+    const p18 = document.getElementById('pill-r-18k');
+    if (p22) p22.textContent = `22K (₹${r22.toLocaleString('en-IN')})`;
+    if (p24) p24.textContent = `24K (₹${r24.toLocaleString('en-IN')})`;
+    if (p18) p18.textContent = `18K (₹${r18.toLocaleString('en-IN')})`;
+    if (gdRateEl && gdRateEl.dataset.userEdited !== '1') {
+      const sel = gdPurEl.value;
+      gdRateEl.value = sel === '24' ? r24 : sel === '18' ? r18 : sel === '14' ? r14 : r22;
+      gdRateEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
   const crUpdEl = document.getElementById('cr-upd');
   if (crUpdEl) crUpdEl.textContent = LIVE_RATES.lastUpdated || 'Cached / Offline';
   const crRunBtn = document.getElementById('btn-run-cr');
@@ -6020,9 +6049,10 @@ function renderGoldTool(container, isTe) {
         <div class="form-group">
           <label>${isTe ? 'బంగారం రకం (Purity):' : 'Gold Purity:'}</label>
           <select id="gd-pur" class="select-control">
-            <option value="22" selected>22 Karat (916 KDM - ₹${p1g_22k}/g)</option>
-            <option value="24">24 Karat (999 Pure - ₹${p1g_24k}/g)</option>
-            <option value="18">18 Karat (Diamond - ₹${p1g_18k}/g)</option>
+            <option value="22" selected>22 Karat (916 KDM - ₹${p1g_22k.toLocaleString('en-IN')}/g)</option>
+            <option value="24">24 Karat (999 Pure - ₹${p1g_24k.toLocaleString('en-IN')}/g)</option>
+            <option value="18">18 Karat (750 - ₹${p1g_18k.toLocaleString('en-IN')}/g)</option>
+            <option value="14">14 Karat (585 - ₹${Math.round((cur24k * 0.585) / 10).toLocaleString('en-IN')}/g)</option>
           </select>
         </div>
 
@@ -6030,9 +6060,9 @@ function renderGoldTool(container, isTe) {
           <label>${isTe ? 'రేటు (₹ per 10g / తులం):' : 'Rate (₹ per 10g / Tola):'}</label>
           <input type="number" id="gd-r" class="form-control" value="${cur22k}">
           <div class="preset-row">
-            <button type="button" class="preset-pill active" id="pill-r-22k" onclick="setPreset('gd-r', '${cur22k}', this)">22K (₹${cur22k.toLocaleString('en-IN')})</button>
-            <button type="button" class="preset-pill" id="pill-r-24k" onclick="setPreset('gd-r', '${cur24k}', this)">24K (₹${cur24k.toLocaleString('en-IN')})</button>
-            <button type="button" class="preset-pill" id="pill-r-18k" onclick="setPreset('gd-r', '${cur18k}', this)">18K (₹${cur18k.toLocaleString('en-IN')})</button>
+            <button type="button" class="preset-pill active" id="pill-r-22k">22K (₹${cur22k.toLocaleString('en-IN')})</button>
+            <button type="button" class="preset-pill" id="pill-r-24k">24K (₹${cur24k.toLocaleString('en-IN')})</button>
+            <button type="button" class="preset-pill" id="pill-r-18k">18K (₹${cur18k.toLocaleString('en-IN')})</button>
           </div>
         </div>
 
@@ -6210,6 +6240,10 @@ function renderGoldTool(container, isTe) {
     if (pill) {
       pill.addEventListener('click', () => {
         purSelect.value = k;
+        if (k === '24') rInput.value = LIVE_RATES.gold_24k_10g || 137620;
+        else if (k === '22') rInput.value = LIVE_RATES.gold_22k_10g || 126150;
+        else if (k === '18') rInput.value = LIVE_RATES.gold_18k_10g || 103220;
+        rInput.dataset.userEdited = '0';
         syncRatePillActive(k);
         recalculate();
       });
@@ -6248,9 +6282,12 @@ function renderGoldTool(container, isTe) {
   // Purity dropdown change
   purSelect.addEventListener('change', (e) => {
     const p = e.target.value;
-    if (p === '24') rInput.value = LIVE_RATES.gold_24k_10g || 137620;
+    const base24 = LIVE_RATES.gold_24k_10g || 137620;
+    if (p === '24') rInput.value = base24;
     else if (p === '22') rInput.value = LIVE_RATES.gold_22k_10g || 126150;
     else if (p === '18') rInput.value = LIVE_RATES.gold_18k_10g || 103220;
+    else if (p === '14') rInput.value = Math.round(base24 * 0.585);
+    rInput.dataset.userEdited = '0';
     syncRatePillActive(p);
     recalculate();
   });
@@ -6268,7 +6305,10 @@ function renderGoldTool(container, isTe) {
   });
 
   // Reactive inputs
-  document.getElementById('gd-r').addEventListener('input', () => recalculate(false));
+  document.getElementById('gd-r').addEventListener('input', (e) => {
+    if (e.isTrusted) e.target.dataset.userEdited = '1';
+    recalculate(false);
+  });
   document.getElementById('gd-w').addEventListener('input', () => recalculate(false));
   document.getElementById('gd-va').addEventListener('input', () => recalculate(false));
   document.getElementById('gd-mk').addEventListener('input', () => recalculate(false));
