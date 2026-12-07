@@ -289,10 +289,11 @@
   --primary-gradient: linear-gradient(135deg, #475569 0%, #1E293B 100%);
 }
 
-[data-theme="dark"][data-color-theme] ,
+[data-theme="dark"][data-color-theme],
 [data-theme="amoled"][data-color-theme] {
-  --primary-soft: rgba(255, 255, 255, 0.08);
-  --primary-light: rgba(255, 255, 255, 0.08);
+  --primary-soft: color-mix(in srgb, var(--primary) 18%, transparent);
+  --primary-light: color-mix(in srgb, var(--primary) 18%, transparent);
+  --primary-glow: color-mix(in srgb, var(--primary) 28%, transparent);
 }
 [data-theme="dark"][data-color-theme="titanium"],
 [data-theme="amoled"][data-color-theme="titanium"] {

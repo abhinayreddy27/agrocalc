@@ -731,7 +731,7 @@
     });
 
     // Full JSON Backup & Restore in Settings
-    const sheetBody = sheet?.querySelector('.settings-sheet');
+    const sheetBody = sheet?.querySelector('.settings-sheet-body') || sheet?.querySelector('.settings-sheet') || sheet;
     if (sheetBody && !document.getElementById('btn-json-backup')) {
       const backupWrap = document.createElement('div');
       backupWrap.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px solid var(--card-border);';
@@ -1566,6 +1566,9 @@
     };
     syncNetlifyHudOffset();
     setTimeout(syncNetlifyHudOffset, 600);
+    if (global.STATE?.currentTool) {
+      wrapToolIntoTwoPanel(global.STATE.currentTool);
+    }
   }
 
   global.AgroShell = {

@@ -1174,6 +1174,7 @@ function initLanguage() {
     document.getElementById('txt-back-home').textContent = t.backHome;
     document.getElementById('txt-history-title').textContent = t.historyTitle;
     if (typeof renderHomeMainCalculator === 'function') renderHomeMainCalculator();
+    if (window.AgroShell?.renderRecentTools) window.AgroShell.renderRecentTools();
 
     document.querySelectorAll('[data-en][data-te]').forEach((el) => {
       el.textContent = lang === 'te' ? el.getAttribute('data-te') : el.getAttribute('data-en');

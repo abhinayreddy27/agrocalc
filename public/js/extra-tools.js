@@ -1169,7 +1169,9 @@
   function renderExtraCalculator(calc, container, isTe) {
     const esc = global.escapeHtml || ((s) => String(s ?? ''));
     const state = {};
-    calc.inputs.forEach((inp) => { state[inp.id] = inp.type === 'select' ? inp.value : Number(inp.value); });
+    calc.inputs.forEach((inp) => {
+      state[inp.id] = (inp.type === 'select' || inp.type === 'date' || inp.type === 'text') ? inp.value : Number(inp.value);
+    });
 
     const inputsHtml = calc.inputs.map((inp) => {
       const lbl = isTe ? inp.labelTe : inp.label;
@@ -1180,6 +1182,14 @@
             <select id="ex-${inp.id}" class="select-control">
               ${inp.options.map(([val, txt]) => `<option value="${esc(val)}" ${String(val) === String(inp.value) ? 'selected' : ''}>${esc(txt)}</option>`).join('')}
             </select>
+          </div>
+        `;
+      }
+      if (inp.type === 'date' || inp.type === 'text') {
+        return `
+          <div class="form-group">
+            <label for="ex-${inp.id}">${esc(lbl)}</label>
+            <input type="${inp.type}" id="ex-${inp.id}" class="form-control" value="${esc(inp.value || '')}">
           </div>
         `;
       }
@@ -1224,7 +1234,7 @@
       calc.inputs.forEach((inp) => {
         const el = document.getElementById(`ex-${inp.id}`);
         if (!el) return;
-        state[inp.id] = inp.type === 'select' ? el.value : (parseFloat(el.value) || 0);
+        state[inp.id] = (inp.type === 'select' || inp.type === 'date' || inp.type === 'text') ? el.value : (parseFloat(el.value) || 0);
       });
       const res = calc.calculate(state);
       document.getElementById('ex-hero-lbl').textContent = res.heroLabel;
