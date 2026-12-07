@@ -276,7 +276,9 @@ for (const lang of ['en', 'te']) {
   assert.ok(!document.getElementById('live-status-text').textContent.includes('Live Rates Active'), 'Must not fake live status when offline');
   assert.strictEqual(document.getElementById('ticker-gold').textContent.trim(), '–', 'Must not display hardcoded gold as live rate');
   window.openTool('tool-vaddi');
+  const vStart = document.getElementById('v-start');
   const vEnd = document.getElementById('v-end');
+  vStart.value = '2025-01-01';
   vEnd.value = '2026-11-14';
   vEnd.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert.ok(document.getElementById('v-output').textContent.includes('72,433'), 'Calculators must work offline');

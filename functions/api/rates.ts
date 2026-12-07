@@ -3,7 +3,7 @@ function jsonRes(body: unknown, status = 200, cacheSec = 900) {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": status === 200 ? `public, max-age=${cacheSec}, s-maxage=${cacheSec}` : "no-store",
+      "Cache-Control": status === 200 ? "public, s-maxage=300, stale-while-revalidate=3600" : "no-store",
     },
   });
 }

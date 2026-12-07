@@ -54,7 +54,7 @@ export const onRequestGet = async () => {
         status: 200,
         headers: {
           "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "public, max-age=900, s-maxage=900",
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
         },
       }
     );

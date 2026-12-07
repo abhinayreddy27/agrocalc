@@ -248,9 +248,9 @@ const I18N = {
     popularLabel: 'Popular:',
     backHome: 'Back to All Tools',
     tab_all: 'All Tools',
-    tab_tg: 'Telangana',
+    tab_tg: 'Farmer & Telangana',
     tab_india: 'India',
-    tab_intl: 'International',
+    tab_intl: 'Universal',
     tab_news: 'Farmers News & Schemes',
     emptyHistory: 'No calculations recorded yet.',
     historyTitle: 'Calculation History',
@@ -1047,8 +1047,17 @@ function initTheme() {
       document.documentElement.setAttribute('data-color-theme', STATE.colorTheme);
     }
 
+    const headerThemeBtn = document.getElementById('header-theme-btn');
+    const isDarkLike = STATE.theme === 'dark' || STATE.theme === 'amoled';
     if (icon) {
-      icon.textContent = STATE.theme === 'dark' ? '☀️' : '🌙';
+      icon.textContent = isDarkLike ? '☀️' : '🌙';
+    } else if (toggleBtn) {
+      toggleBtn.innerHTML = `<span data-svg-icon="${isDarkLike ? 'sun' : 'moon'}" aria-hidden="true">${isDarkLike ? '☀️' : '🌙'}</span>`;
+    }
+    if (headerThemeBtn) {
+      const sunSvg = window.AgroIcons?.getSvg ? window.AgroIcons.getSvg(isDarkLike ? 'sun' : 'moon') : '';
+      headerThemeBtn.innerHTML = sunSvg || `<span>${isDarkLike ? '☀️' : '🌙'}</span>`;
+      headerThemeBtn.title = isDarkLike ? 'Switch to Light Mode' : 'Switch to Dark Mode';
     }
 
     if (btnModeLight && btnModeDark) {
@@ -1171,17 +1180,15 @@ function initLanguage() {
     });
 
     const navHome = document.getElementById('lbl-nav-home');
-    const navCalc = document.getElementById('lbl-nav-calc');
-    const navVaddi = document.getElementById('lbl-nav-vaddi');
-    const navFert = document.getElementById('lbl-nav-fertilizer');
-    const navNews = document.getElementById('lbl-nav-news');
-    const navGold = document.getElementById('lbl-nav-gold');
+    const navTools = document.getElementById('lbl-nav-tools');
+    const navRates = document.getElementById('lbl-nav-rates');
+    const navFarm = document.getElementById('lbl-nav-farm');
+    const navMore = document.getElementById('lbl-nav-more');
     if (navHome) navHome.textContent = lang === 'te' ? 'హోమ్' : 'Home';
-    if (navCalc) navCalc.textContent = lang === 'te' ? 'లెక్కలు' : 'Calculator';
-    if (navVaddi) navVaddi.textContent = lang === 'te' ? 'వడ్డీ' : 'Vaddi';
-    if (navFert) navFert.textContent = lang === 'te' ? 'వ్యవసాయం' : 'Agri';
-    if (navNews) navNews.textContent = lang === 'te' ? 'రైతు వార్తలు' : 'News';
-    if (navGold) navGold.textContent = lang === 'te' ? 'బంగారం' : 'Gold';
+    if (navTools) navTools.textContent = lang === 'te' ? 'టూల్స్' : 'Calculators';
+    if (navRates) navRates.textContent = lang === 'te' ? 'రేట్లు' : 'Rates';
+    if (navFarm) navFarm.textContent = lang === 'te' ? 'నా పొలం' : 'My Farm';
+    if (navMore) navMore.textContent = lang === 'te' ? 'మరిన్ని' : 'More';
 
     const btnBackNews = document.getElementById('btn-back-news-home');
     if (btnBackNews) {
@@ -1820,7 +1827,7 @@ function renderVaddiTool(container, isTe) {
       <div class="tool-detail-header">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <h3 style="margin:0;">${isTe ? '🌾 గ్రామీణ వడ్డీ లెక్కింపు (Village Monthly Interest - Vaddi)' : '🌾 Village / Monthly Interest (Vaddi)'}</h3>
-          <span class="tool-tag-pill" style="background:#fef3c7; color:#b45309; padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
+          <span class="tool-tag-pill badge-warn" style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
         </div>
         <p>${isTe ? 'రూపాయి, రూపాయిన్నర, రెండు రూపాయలు (₹1, ₹1.50, ₹2, ₹3, ₹5) నెలవారీ వడ్డీ క్యాలెండర్ తేదీలు లేదా నెలలు/రోజులతో లెక్కించండి.' : 'Indian monthly interest (₹1, ₹1.50, ₹2, ₹3, ₹5 per ₹100/month) with date-to-date and months/days calculation.'}</p>
       </div>
@@ -1846,19 +1853,37 @@ function renderVaddiTool(container, isTe) {
         </div>
       </div>
 
-      <div class="form-group">
-        <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'లెక్కింపు విధానం (CALCULATION MODE):' : 'CALCULATION MODE'}</label>
-        <select id="v-mode" class="select-control">
-          <option value="calendar" selected>Date to Date (Calendar)</option>
-          <option value="direct">Direct Months & Days</option>
-        </select>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'లెక్కింపు విధానం (CALCULATION MODE):' : 'CALCULATION MODE'}</label>
+          <select id="v-mode" class="select-control">
+            <option value="calendar" selected>Date to Date (Calendar)</option>
+            <option value="direct">Direct Months & Days</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'వడ్డీ రకం (INTEREST TYPE):' : 'INTEREST TYPE'}</label>
+          <select id="v-int-type" class="select-control">
+            <option value="simple" selected>${isTe ? 'సాధారణ వడ్డీ (Simple Vaddi)' : 'Simple Interest (Saadha Vaddi)'}</option>
+            <option value="compound">${isTe ? 'చక్రవడ్డీ - వార్షికం (Annual Chakravaddi)' : 'Annual Compound (Chakravaddi)'}</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Partial Repayment Ledger -->
+      <div class="surface-subtle" style="padding:10px 12px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:0.84rem;">📒 ${isTe ? 'మధ్యంతర చెల్లింపుల లెడ్జర్ (Partial Repayments)' : 'Partial Repayment Ledger (Optional)'}</strong>
+          <button type="button" class="btn-text-action" id="v-add-repay" style="min-height:32px; padding:4px 10px; font-size:0.78rem;">+ ${isTe ? 'చెల్లింపు జోడించు' : 'Add Payment'}</button>
+        </div>
+        <div id="v-repay-list" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
       </div>
 
       <!-- Calendar Date Mode -->
       <div id="v-sec-calendar" class="form-grid-2">
         <div class="form-group">
           <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'అప్పు తీసుకున్న తేదీ (LOAN TAKEN DATE):' : 'LOAN TAKEN DATE'}</label>
-          <input type="date" id="v-start" class="form-control" value="2025-01-01">
+          <input type="date" id="v-start" class="form-control" value="${(() => { const d = new Date(); d.setMonth(d.getMonth() - 6); return d.toISOString().slice(0, 10); })()}">
         </div>
         <div class="form-group">
           <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'చెల్లింపు తేదీ (SETTLEMENT DATE):' : 'SETTLEMENT DATE'}</label>
@@ -1937,10 +1962,76 @@ function renderVaddiTool(container, isTe) {
       totalDays = Math.round((months * 30) + days);
     }
 
+    const intType = document.getElementById('v-int-type')?.value || 'simple';
     const oneMonthInt = Math.round(P * (r / 100));
     const oneDayInt = Math.round(oneMonthInt / 30);
-    const totalInterest = Math.round((months * oneMonthInt) + (days * (oneMonthInt / 30)));
-    const grandTotal = P + totalInterest;
+    const totalMonthsExact = months + (days / 30);
+    let totalInterest = 0;
+    if (intType === 'compound' && totalMonthsExact > 12) {
+      const fullYears = Math.floor(totalMonthsExact / 12);
+      const remMonths = totalMonthsExact - (fullYears * 12);
+      let bal = P;
+      for (let y = 0; y < fullYears; y++) {
+        bal = bal * (1 + (r * 12) / 100);
+      }
+      bal = bal * (1 + (r * remMonths) / 100);
+      totalInterest = Math.round(bal - P);
+    } else {
+      totalInterest = Math.round((months * oneMonthInt) + (days * (oneMonthInt / 30)));
+    }
+
+    // Partial Repayment Ledger calculation (if any payments entered)
+    const repayRows = Array.from(document.querySelectorAll('#v-repay-list .v-repay-row')).map((row) => ({
+      date: row.querySelector('.v-repay-date')?.value || '',
+      amt: parseFloat(row.querySelector('.v-repay-amt')?.value) || 0
+    })).filter((x) => x.amt > 0);
+    let totalRepaid = 0;
+    let ledgerHtml = '';
+    if (repayRows.length > 0 && mode === 'calendar') {
+      const startDt = new Date(document.getElementById('v-start').value);
+      const endDt = new Date(document.getElementById('v-end').value);
+      repayRows.sort((a, b) => new Date(a.date) - new Date(b.date));
+      let curPrincipal = P;
+      let prevDt = startDt;
+      let accruedInt = 0;
+      const steps = [];
+      repayRows.forEach((rp) => {
+        const rpDt = rp.date ? new Date(rp.date) : endDt;
+        const clampedDt = rpDt < prevDt ? prevDt : (rpDt > endDt ? endDt : rpDt);
+        const segDays = Math.max(0, Math.round((clampedDt - prevDt) / 86400000));
+        const segInt = curPrincipal * (r / 100) * (segDays / 30);
+        accruedInt += segInt;
+        const paid = rp.amt;
+        totalRepaid += paid;
+        const intPaid = Math.min(accruedInt, paid);
+        accruedInt -= intPaid;
+        const prinPaid = Math.max(0, paid - intPaid);
+        curPrincipal = Math.max(0, curPrincipal - prinPaid);
+        prevDt = clampedDt;
+        steps.push({ date: rp.date || 'Payment', paid, intPaid: Math.round(intPaid), prinPaid: Math.round(prinPaid), remPrincipal: Math.round(curPrincipal) });
+      });
+      const tailDays = Math.max(0, Math.round((endDt - prevDt) / 86400000));
+      const tailInt = curPrincipal * (r / 100) * (tailDays / 30);
+      totalInterest = Math.round(accruedInt + tailInt + steps.reduce((s, x) => s + x.intPaid, 0));
+      const remainingDue = Math.max(0, Math.round(curPrincipal + accruedInt + tailInt));
+      ledgerHtml = `
+        <div class="surface-subtle" style="padding:10px 12px; margin-bottom:12px;">
+          <strong style="font-size:0.84rem;">📒 ${isTe ? 'చెల్లింపుల వారీగా నిల్వ' : 'Partial Repayment Breakdown'}</strong>
+          <div style="overflow-x:auto; margin-top:6px;">
+            <table class="agro-table">
+              <thead><tr><th>Date</th><th>Paid</th><th>To Interest</th><th>To Principal</th><th>Balance Principal</th></tr></thead>
+              <tbody>
+                ${steps.map((s) => `<tr><td>${s.date}</td><td>₹${s.paid.toLocaleString('en-IN')}</td><td>₹${s.intPaid.toLocaleString('en-IN')}</td><td>₹${s.prinPaid.toLocaleString('en-IN')}</td><td>₹${s.remPrincipal.toLocaleString('en-IN')}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top:8px; font-weight:700; color:var(--primary);">Remaining Balance Due: ₹ ${remainingDue.toLocaleString('en-IN')} (Paid: ₹ ${totalRepaid.toLocaleString('en-IN')})</div>
+        </div>
+      `;
+    }
+    const grandTotal = totalRepaid > 0 && mode === 'calendar'
+      ? Math.max(0, P + totalInterest - totalRepaid)
+      : (P + totalInterest);
     const paRate = (r * 12).toFixed(1);
 
     const timePeriodText = `${months} Months, ${days} Days (${totalDays} Total Days)`;
@@ -1974,13 +2065,14 @@ function renderVaddiTool(container, isTe) {
         </div>
         <div class="breakdown-table-row">
           <span class="breakdown-row-label">Total Interest Payable</span>
-          <span class="breakdown-row-val" style="color:#6366f1;">₹ ${totalInterest.toLocaleString('en-IN')}</span>
+          <span class="breakdown-row-val" style="color:var(--primary);">₹ ${totalInterest.toLocaleString('en-IN')}</span>
         </div>
         <div class="breakdown-table-row">
           <span class="breakdown-row-label">Grand Total Amount to Pay</span>
           <span class="breakdown-row-val" style="color:#10b981; font-weight:800; font-size:1.05rem;">₹ ${grandTotal.toLocaleString('en-IN')}</span>
         </div>
       </div>
+      ${ledgerHtml}
 
       <div class="tool-action-trio">
         <button class="btn-action-save" id="v-btn-save">💾 ${isTe ? 'సేవ్ చేయండి' : 'Save Record'}</button>
@@ -2022,6 +2114,26 @@ function renderVaddiTool(container, isTe) {
   document.getElementById('v-rate-300').onclick = () => { document.getElementById('v-r').value = '3'; update(); };
   document.getElementById('v-amt-50k').onclick = () => { document.getElementById('v-p').value = '50000'; update(); };
   document.getElementById('v-amt-1l').onclick = () => { document.getElementById('v-p').value = '100000'; update(); };
+
+  // Partial Repayment Ledger Add Row
+  const addRepayBtn = document.getElementById('v-add-repay');
+  const repayList = document.getElementById('v-repay-list');
+  if (addRepayBtn && repayList) {
+    addRepayBtn.addEventListener('click', () => {
+      const row = document.createElement('div');
+      row.className = 'v-repay-row';
+      row.style.cssText = 'display:flex; gap:6px; align-items:center; flex-wrap:wrap;';
+      const defDate = document.getElementById('v-end')?.value || new Date().toISOString().slice(0, 10);
+      row.innerHTML = `
+        <input type="date" class="form-control v-repay-date" value="${defDate}" style="flex:1; min-width:130px; min-height:38px;">
+        <input type="number" class="form-control v-repay-amt" placeholder="Amount ₹" min="0" inputmode="decimal" style="flex:1; min-width:110px; min-height:38px;">
+        <button type="button" class="btn-text-action v-repay-del" style="min-height:38px; padding:4px 10px;">✕</button>
+      `;
+      row.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', update));
+      row.querySelector('.v-repay-del')?.addEventListener('click', () => { row.remove(); update(); });
+      repayList.appendChild(row);
+    });
+  }
 
   // Live input listeners
   const allInputs = container.querySelectorAll('input, select');
@@ -2186,7 +2298,7 @@ function renderKataTool(container, isTe) {
       <div class="tool-detail-header">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <h3 style="margin:0;">${isTe ? '⚖️ వరి ధాన్యం కాటా, తేమ తగ్గింపు & హమాలీ లెక్కింపు' : '⚖️ Grain Kata, Moisture Cut & Hamali Deductions'}</h3>
-          <span class="tool-tag-pill" style="background:#fef3c7; color:#b45309; padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Agri & Mandi</span>
+          <span class="tool-tag-pill badge-warn" style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Agri & Mandi</span>
         </div>
         <p>${isTe ? 'మండీ, ఐకేపీ & మిల్లు కాటా లెక్కలు: గన్నీ బస్తాల తరుగు, 17% కంటే ఎక్కువ తేమ కట్, హమాలీ చార్జీలు, కాటా రుసుము మరియు రైతు నికర చేతికి అందే సొమ్ము.' : 'Official Mandi, PACS & Mill weighbridge statement: tare gunny deduction, excess moisture cut, hamali loading fees, and final net farmer payment.'}</p>
       </div>
@@ -2382,7 +2494,7 @@ function renderTractorTool(container, isTe) {
       <div class="tool-detail-header">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <h3 style="margin:0;">${isTe ? '🚜 ట్రాక్టర్, జేసీబీ & హార్వెస్టర్ అద్దె (సమయం & ధర)' : '🚜 Tractor, JCB & Harvester Rent (Time & Price)'}</h3>
-          <span class="tool-tag-pill" style="background:#fef3c7; color:#b45309; padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
+          <span class="tool-tag-pill badge-warn" style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
         </div>
         <p>${isTe ? 'ప్రారంభ సమయం నుండి ముగింపు సమయం వరకు (ఉదా. 02:20 నుండి 04:15), గంట రేటు, బ్రేక్ తగ్గింపులు మరియు డీజిల్ లెక్కించండి.' : 'Calculate tractor, JCB, harvester, and thresher rent from start time (e.g. 2:20) to end time (4:15), hourly rate, break deductions, and diesel.'}</p>
       </div>
@@ -3438,7 +3550,7 @@ function renderMarginTool(container, isTe) {
           </div>
           <div class="breakdown-table-row">
             <span class="breakdown-row-label">${isTe ? 'ప్రాఫిట్ మార్జిన్ (Profit Margin %)' : 'Profit Margin (on Revenue)'}</span>
-            <span class="breakdown-row-val" style="color:#6366f1;">${margin.toFixed(2)}%</span>
+            <span class="breakdown-row-val" style="color:var(--primary);">${margin.toFixed(2)}%</span>
           </div>
           <div class="breakdown-table-row">
             <span class="breakdown-row-label">${isTe ? 'మార్కప్ శాతం (Markup %)' : 'Markup (on Cost Price)'}</span>
@@ -3497,7 +3609,7 @@ function renderMarginTool(container, isTe) {
           </div>
           <div class="breakdown-table-row">
             <span class="breakdown-row-label">${isTe ? 'కోరుకున్న మార్జిన్ (Target Margin)' : 'Target Profit Margin'}</span>
-            <span class="breakdown-row-val" style="color:#6366f1;">${targetMargin.toFixed(2)}%</span>
+            <span class="breakdown-row-val" style="color:var(--primary);">${targetMargin.toFixed(2)}%</span>
           </div>
           <div class="breakdown-table-row">
             <span class="breakdown-row-label">${isTe ? 'సిఫార్సు అమ్మకపు ధర (Selling Price)' : 'Recommended Selling Price'}</span>
@@ -3553,7 +3665,7 @@ function renderMarginTool(container, isTe) {
           </div>
           <div class="breakdown-table-row">
             <span class="breakdown-row-label">${isTe ? 'డిస్కౌంట్ శాతం' : 'Discount Rate'}</span>
-            <span class="breakdown-row-val" style="color:#6366f1;">${discPct}% Off</span>
+            <span class="breakdown-row-val" style="color:var(--primary);">${discPct}% Off</span>
           </div>
           <div class="breakdown-table-row">
             <span class="breakdown-row-label">${isTe ? 'మీరు ఆదా చేసిన మొత్తం' : 'You Save (Discount)'}</span>
@@ -3990,7 +4102,7 @@ function renderStorageTool(container, isTe) {
       <!-- SECTION 1: STORAGE CONVERTER -->
       <div id="st-conv-sec">
         <!-- Standard Toggle (Decimal 1000 vs Binary 1024) -->
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem; padding:0.5rem 0.75rem; background:rgba(0,0,0,0.03); border-radius:8px; border:1px solid var(--border-color);">
+        <div class="surface-subtle" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem; padding:0.5rem 0.75rem;">
           <span style="font-weight:600; font-size:0.85rem;">
             ${isTe ? 'లెక్కించే ప్రమాణం (Standard System):' : 'Calculation Standard:'}
           </span>
@@ -5956,7 +6068,7 @@ function renderGoldTool(container, isTe) {
             <span class="rate-badge">24 Karat (999)</span>
             <span class="rate-main-val" id="hyd-rate-24k">₹${p1g_24k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-24k">₹${cur24k.toLocaleString('en-IN')} / 10gm</span>
-            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
+            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '24K వర్తింపజేయి' : 'Tap to Apply 24K'}</span>
           </div>
 
@@ -5964,7 +6076,7 @@ function renderGoldTool(container, isTe) {
             <span class="rate-badge">22 Karat (916)</span>
             <span class="rate-main-val" id="hyd-rate-22k">₹${p1g_22k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-22k">₹${cur22k.toLocaleString('en-IN')} / 10gm</span>
-            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
+            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '22K వర్తింపజేయి' : 'Tap to Apply 22K'}</span>
           </div>
 
@@ -5972,7 +6084,7 @@ function renderGoldTool(container, isTe) {
             <span class="rate-badge">18 Karat (750)</span>
             <span class="rate-main-val" id="hyd-rate-18k">₹${p1g_18k.toLocaleString('en-IN')}</span>
             <span class="rate-sub-text" id="hyd-sub-18k">₹${cur18k.toLocaleString('en-IN')} / 10gm</span>
-            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? '#16a34a' : '#b45309'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
+            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
             <span class="btn-apply-rate">${isTe ? '18K వర్తింపజేయి' : 'Tap to Apply 18K'}</span>
           </div>
 
@@ -6275,7 +6387,7 @@ function renderGoldTool(container, isTe) {
       if (tag) tag.textContent = verified ? '🟢 Verified API Rate' : cached ? '🟢 Last Verified IBJA' : '🟡 Reference Rate — Edit Below';
       if (upd) upd.textContent = verified ? (LIVE_RATES.lastUpdated || 'Verified') : cached ? (LIVE_RATES.bullionSource || 'Last Verified IBJA') : 'Manual / Reference (See /gold-silver-rates for IBJA)';
       document.querySelectorAll('.hyd-card-badge').forEach((el) => {
-        el.style.color = hasRates ? '#16a34a' : '#b45309';
+        el.style.color = hasRates ? 'var(--status-gain)' : 'var(--status-warn)';
         el.textContent = verified ? 'Verified Rate' : cached ? 'Last Verified IBJA' : 'Reference (Editable)';
       });
     });
@@ -6538,6 +6650,31 @@ function renderChitTool(container, isTe) {
             <small style="color:var(--text-muted); font-size:0.75rem;">(చివరి వరకు ఉంటే)</small>
           </div>
         </div>
+
+        <details class="surface-subtle" style="padding:10px 12px; margin-bottom:10px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:0.86rem;">📅 ${isTe ? `నెలవారీ వేలం షెడ్యూల్ (${m} నెలలు)` : `Month-by-Month Auction Schedule (${m} Months)`}</summary>
+          <div style="overflow-x:auto; max-height:260px; margin-top:8px;">
+            <table class="agro-table">
+              <thead><tr><th>Mo</th><th>Est. Bid</th><th>Comm (5%)</th><th>Dividend</th><th>Net Inst.</th><th>Cumulative</th></tr></thead>
+              <tbody>
+                ${(() => {
+                  const rows = [];
+                  let cum = 0;
+                  for (let mo = 1; mo <= Math.min(m, 60); mo++) {
+                    const taper = m > 1 ? Math.max(0, 1 - (mo - 1) / (m - 1)) : 0;
+                    const moBid = mo === m ? comm : Math.max(comm, Math.round(bid * taper));
+                    const moPool = Math.max(0, moBid - comm);
+                    const moDiv = moPool / m;
+                    const moNet = Math.max(0, baseInst - moDiv);
+                    cum += moNet;
+                    rows.push(`<tr><td>${mo}</td><td>${formatCurrency(moBid)}</td><td>${formatCurrency(comm)}</td><td>+${formatCurrency(moDiv)}</td><td><strong>${formatCurrency(moNet)}</strong></td><td>${formatCurrency(cum)}</td></tr>`);
+                  }
+                  return rows.join('');
+                })()}
+              </tbody>
+            </table>
+          </div>
+        </details>
 
         <div class="output-actions-row">
           <button class="btn-copy" id="cf-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
@@ -7421,7 +7558,7 @@ function renderWordsTool(container, isTe) {
         </div>
         <div class="breakdown-table-row">
           <span class="breakdown-row-label">Cheque / Invoice Text</span>
-          <span class="breakdown-row-val" style="color:#6366f1; font-weight:750;">${chequeText}</span>
+          <span class="breakdown-row-val" style="color:var(--primary); font-weight:750;">${chequeText}</span>
         </div>
       </div>
 
@@ -10186,7 +10323,7 @@ function renderGroceryTool(container, isTe) {
       <div class="tool-detail-header">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <h3 style="margin:0;">${isTe ? '🌾 కూరగాయలు & కిరాణా ధరల లెక్కింపు (కిలోలు / గ్రాములు)' : '🌾 Grocery & Market Price (Kg / Grams)'}</h3>
-          <span class="tool-tag-pill" style="background:#fef3c7; color:#b45309; padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
+          <span class="tool-tag-pill badge-warn" style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
         </div>
         <p>${isTe ? 'గ్రాముల వారీగా ఖచ్చితమైన కూరగాయల ధరలు (50గ్రా, 100గ్రా, పావు కిలో, అర కిలో) లేదా బడ్జెట్‌కు ఎంత బరువు వస్తుందో లెక్కించండి.' : 'Calculate exact vegetable and grocery prices for grams (50g, 100g, 250g paavu, 500g half kg) or budget to weight.'}</p>
       </div>
@@ -14649,7 +14786,7 @@ function renderFarmersNewsHub() {
           </div>
         </div>
         <div class="stat-strip-card">
-          <div class="stat-strip-icon" style="background:#fef3c7; color:#b45309;">💰</div>
+          <div class="stat-strip-icon badge-warn">💰</div>
           <div>
             <div class="stat-strip-val">₹ 2,00,000</div>
             <div class="stat-strip-lbl">${isTe ? 'రైతు రుణమాఫీ పరిమితి' : 'Crop Loan Waiver Cap'}</div>

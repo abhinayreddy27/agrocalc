@@ -940,6 +940,189 @@
           formula: `A = P(1 + r/n)^(nt) = ₹${fmtNum(v.p, 0)} × (1 + ${v.r}%/${freq})^(${freq}×${v.t}) = ${fmtInr(amt)}.`
         };
       }
+    },
+    {
+      id: 'tool-crop-calendar',
+      region: 'telangana',
+      category: 'farm',
+      subCategory: 'Agri Planner',
+      icon: 'calendar',
+      title: 'Crop Sowing-to-Harvest Calendar',
+      titleTe: 'పంట విత్తనం నుండి కోత క్యాలెండర్',
+      desc: 'Sowing date to nursery, fertilizer windows (20d/45d), irrigation stages & harvest date.',
+      descTe: 'విత్తన తేదీ నుండి నారుమడి, ఎరువుల దశలు (20/45 రోజులు), నీటి తడులు & కోత తేదీ.',
+      keywords: ['crop calendar', 'sowing', 'harvest', 'paddy', 'cotton', 'పంట క్యాలెండర్'],
+      inputs: [
+        { id: 'crop', label: 'Crop', labelTe: 'పంట', type: 'select', value: 'paddy', options: [['paddy', 'Paddy (130 Days)'], ['cotton', 'Bt Cotton (165 Days)'], ['mirchi', 'Mirchi / Chilli (180 Days)'], ['maize', 'Maize (110 Days)'], ['redgram', 'Red Gram / Tur (160 Days)'], ['groundnut', 'Groundnut (115 Days)']] },
+        { id: 'sowDate', label: 'Sowing / Nursery Date', labelTe: 'విత్తన తేదీ', type: 'date', value: new Date().toISOString().slice(0, 10) }
+      ],
+      calculate(v) {
+        const durations = { paddy: 130, cotton: 165, mirchi: 180, maize: 110, redgram: 160, groundnut: 115 };
+        const days = durations[v.crop] || 130;
+        const base = v.sowDate ? new Date(v.sowDate) : new Date();
+        const addDays = (d) => { const x = new Date(base); x.setDate(x.getDate() + d); return x.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); };
+        return {
+          heroLabel: 'Estimated Harvest Date',
+          heroValue: addDays(days),
+          metrics: [
+            ['Nursery / Germination', addDays(v.crop === 'paddy' || v.crop === 'mirchi' ? 21 : 7)],
+            ['1st Top-Dressing (20 Days)', addDays(20)],
+            ['2nd Top-Dressing (45 Days)', addDays(45)],
+            ['Peak Irrigation / Flowering', addDays(Math.round(days * 0.55))],
+            ['Crop Duration', `${days} Days`]
+          ],
+          formula: `Sowing ${addDays(0)} + ${days} days = Harvest ${addDays(days)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-kusum-pump',
+      region: 'india',
+      category: 'farm',
+      subCategory: 'Solar Subsidy',
+      icon: 'sun',
+      title: 'PM-KUSUM Solar Agri Pump Subsidy',
+      titleTe: 'PM-KUSUM సోలార్ పంపు సబ్సిడీ',
+      desc: 'Calculate 3–10 HP solar pump cost, 60%–90% subsidy, farmer share & diesel savings.',
+      descTe: '3–10 HP సోలార్ పంపు ధర, 60%–90% సబ్సిడీ, రైతు వాటా & డీజిల్ ఆదా లెక్క.',
+      keywords: ['kusum', 'solar pump', 'subsidy', 'irrigation', 'సోలార్ పంపు'],
+      inputs: [
+        { id: 'hp', label: 'Pump Capacity', labelTe: 'పంపు సామర్థ్యం', type: 'select', value: '5', options: [['3', '3 HP Solar Pump'], ['5', '5 HP Solar Pump'], ['7.5', '7.5 HP Solar Pump'], ['10', '10 HP Solar Pump']] },
+        { id: 'subPct', label: 'Total Subsidy (%)', labelTe: 'మొత్తం సబ్సిడీ (%)', type: 'number', value: 60, min: 0, max: 95, presets: [60, 75, 90] },
+        { id: 'dieselHrs', label: 'Diesel Pump Hours/Yr Saved', labelTe: 'ఆదా అయ్యే గంటలు/సం.', type: 'number', value: 600, min: 0 }
+      ],
+      calculate(v) {
+        const costs = { '3': 210000, '5': 295000, '7.5': 415000, '10': 540000 };
+        const totalCost = costs[String(v.hp)] || 295000;
+        const pct = Math.min(95, Math.max(0, Number(v.subPct) || 60));
+        const subsidyAmt = Math.round(totalCost * (pct / 100));
+        const farmerShare = totalCost - subsidyAmt;
+        const annualDieselSaved = Math.round((Number(v.dieselHrs) || 0) * 1.2 * 96);
+        const paybackYears = annualDieselSaved > 0 ? (farmerShare / annualDieselSaved).toFixed(1) : '—';
+        return {
+          heroLabel: 'Farmer Contribution',
+          heroValue: fmtInr(farmerShare),
+          metrics: [
+            ['Benchmark Pump Cost', fmtInr(totalCost)],
+            [`Govt Subsidy (${pct}%)`, fmtInr(subsidyAmt)],
+            ['Est. Annual Diesel Savings', fmtInr(annualDieselSaved)],
+            ['Farmer Payback Period', `${paybackYears} Years`]
+          ],
+          formula: `Farmer Share = ${fmtInr(totalCost)} × (1 - ${pct}%) = ${fmtInr(farmerShare)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-compost-pit',
+      region: 'telangana',
+      category: 'farm',
+      subCategory: 'Organic Inputs',
+      icon: 'leaf',
+      title: 'Vermicompost & Silage Pit Volume',
+      titleTe: 'వర్మీకంపోస్ట్ & సైలేజ్ గుంట లెక్క',
+      desc: 'Calculate pit volume (L × W × D ft), compost/silage metric tons & per-acre dosage.',
+      descTe: 'గుంట కొలతల నుండి కంపోస్ట్/సైలేజ్ టన్నులు & ఎకరా మోతాదు.',
+      keywords: ['compost', 'vermicompost', 'silage', 'manure', 'వర్మీకంపోస్ట్'],
+      inputs: [
+        { id: 'l', label: 'Pit Length (ft)', labelTe: 'పొడవు (అడుగులు)', type: 'number', value: 12, min: 1 },
+        { id: 'w', label: 'Pit Width (ft)', labelTe: 'వెడల్పు (అడుగులు)', type: 'number', value: 4, min: 1 },
+        { id: 'd', label: 'Pit Depth (ft)', labelTe: 'లోతు (అడుగులు)', type: 'number', value: 3, min: 1 },
+        { id: 'type', label: 'Pit Type', labelTe: 'రకం', type: 'select', value: 'vermi', options: [['vermi', 'Vermicompost (~550 kg/m³)'], ['fym', 'Farmyard Manure (~650 kg/m³)'], ['silage', 'Maize Silage (~600 kg/m³)']] }
+      ],
+      calculate(v) {
+        const cuFt = Math.max(0, v.l) * Math.max(0, v.w) * Math.max(0, v.d);
+        const cuM = cuFt * 0.0283168;
+        const density = v.type === 'fym' ? 650 : v.type === 'silage' ? 600 : 550;
+        const kg = Math.round(cuM * density);
+        const tons = (kg / 1000).toFixed(2);
+        const acresCovered = (kg / 2000).toFixed(1);
+        return {
+          heroLabel: 'Estimated Output Weight',
+          heroValue: `${tons} Tons (${fmtNum(kg, 0)} kg)`,
+          metrics: [
+            ['Pit Volume', `${fmtNum(cuFt, 1)} cu.ft (${cuM.toFixed(2)} m³)`],
+            ['Est. Acres Covered (@ 2t/ac)', `${acresCovered} Acres`],
+            ['50 kg Bags Equivalent', `${Math.round(kg / 50)} Bags`]
+          ],
+          formula: `Volume = ${v.l}×${v.w}×${v.d} ft³ = ${cuM.toFixed(2)} m³ × ${density} kg/m³ = ${tons} Tons.`
+        };
+      }
+    },
+    {
+      id: 'tool-ppf-nps',
+      region: 'india',
+      category: 'money',
+      subCategory: 'Tax-Free & Pension',
+      icon: 'shield',
+      title: 'PPF (15-Yr) & NPS Pension Planner',
+      titleTe: 'PPF (15 సం.) & NPS పెన్షన్ ప్లానర్',
+      desc: 'Compare 15-year PPF tax-free corpus and NPS 60% lump sum + 40% monthly pension.',
+      descTe: '15 ఏళ్ల PPF మొత్తం మరియు NPS 60% నగదు + 40% నెలవారీ పెన్షన్.',
+      keywords: ['ppf', 'nps', 'pension', 'retirement', 'పెన్షన్'],
+      inputs: [
+        { id: 'monthly', label: 'Monthly Investment (₹)', labelTe: 'నెలవారీ పొదుపు (₹)', type: 'number', value: 5000, min: 500, presets: [2500, 5000, 12500] },
+        { id: 'years', label: 'Tenure (Years)', labelTe: 'కాలపరిమితి (సం.)', type: 'number', value: 15, min: 15, max: 40, presets: [15, 20, 25, 30] },
+        { id: 'npsRate', label: 'NPS Expected Return (%)', labelTe: 'NPS రాబడి (%)', type: 'number', value: 10, min: 6, max: 14, step: 0.5 }
+      ],
+      calculate(v) {
+        const yrAmt = Math.max(0, v.monthly) * 12;
+        const yrs = Math.max(15, Number(v.years) || 15);
+        const ppfRate = 0.071;
+        let ppfCorpus = 0;
+        for (let y = 0; y < yrs; y++) ppfCorpus = (ppfCorpus + yrAmt) * (1 + ppfRate);
+        const rM = (Number(v.npsRate) || 10) / 1200;
+        const nM = yrs * 12;
+        const npsCorpus = Math.round(v.monthly * ((Math.pow(1 + rM, nM) - 1) / rM) * (1 + rM));
+        const npsLump = Math.round(npsCorpus * 0.6);
+        const npsAnnuity = Math.round(npsCorpus * 0.4);
+        const monthlyPension = Math.round((npsAnnuity * 0.062) / 12);
+        return {
+          heroLabel: `PPF Corpus (${yrs} Yrs @ 7.1%)`,
+          heroValue: fmtInr(Math.round(ppfCorpus)),
+          metrics: [
+            ['Total Invested', fmtInr(yrAmt * yrs)],
+            ['NPS Total Corpus', fmtInr(npsCorpus)],
+            ['NPS 60% Tax-Free Lump Sum', fmtInr(npsLump)],
+            ['NPS 40% Est. Monthly Pension', `${fmtInr(monthlyPension)} / mo`]
+          ],
+          formula: `PPF @ 7.1% p.a. over ${yrs}y = ${fmtInr(Math.round(ppfCorpus))}; NPS @ ${v.npsRate}% = ${fmtInr(npsCorpus)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-cagr',
+      region: 'intl',
+      category: 'money',
+      subCategory: 'Returns',
+      icon: 'chart',
+      title: 'Lump Sum & CAGR Return Calculator',
+      titleTe: 'లంప్‌సమ్ & CAGR రాబడి లెక్క',
+      desc: 'Calculate annualized CAGR %, absolute gain, and total return % for land, gold, or funds.',
+      descTe: 'భూమి, బంగారం లేదా మ్యూచువల్ ఫండ్స్ వార్షిక CAGR % రాబడి.',
+      keywords: ['cagr', 'return', 'lump sum', 'growth', 'రాబడి'],
+      inputs: [
+        { id: 'startVal', label: 'Initial Investment (₹)', labelTe: 'ప్రారంభ పెట్టుబడి (₹)', type: 'number', value: 100000, min: 1, presets: [50000, 100000, 500000] },
+        { id: 'endVal', label: 'Final / Current Value (₹)', labelTe: 'ప్రస్తుత విలువ (₹)', type: 'number', value: 250000, min: 1 },
+        { id: 'years', label: 'Holding Period (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 5, min: 0.25, step: 0.25, presets: [3, 5, 10] }
+      ],
+      calculate(v) {
+        const s = Math.max(1, Number(v.startVal) || 1);
+        const e = Math.max(0, Number(v.endVal) || 0);
+        const y = Math.max(0.1, Number(v.years) || 1);
+        const cagr = (Math.pow(e / s, 1 / y) - 1) * 100;
+        const absGain = e - s;
+        const totalPct = (absGain / s) * 100;
+        return {
+          heroLabel: 'Annualized Return (CAGR)',
+          heroValue: `${cagr.toFixed(2)}% p.a.`,
+          metrics: [
+            ['Absolute Gain / Loss', fmtInr(absGain)],
+            ['Total Return (%)', `${totalPct.toFixed(1)}%`],
+            ['Wealth Multiplier', `${(e / s).toFixed(2)}×`]
+          ],
+          formula: `CAGR = ((${fmtNum(e, 0)} / ${fmtNum(s, 0)})^(1/${y}) - 1) × 100 = ${cagr.toFixed(2)}%.`
+        };
+      }
     }
   ];
 

@@ -37,7 +37,7 @@
     'tool-home-loan': 'money', 'tool-gold-loan': 'money', 'tool-flat-loan': 'money', 'tool-loan': 'money',
     'tool-mudra': 'money', 'tool-sip': 'money', 'tool-fd': 'money', 'tool-rd': 'money',
     'tool-bank-rd': 'money', 'tool-po-rd': 'money', 'tool-post-office': 'money', 'tool-ssy': 'money',
-    'tool-ppf': 'money', 'tool-epf': 'money', 'tool-nps': 'money', 'tool-lumpsum': 'money',
+    'tool-ppf': 'money', 'tool-epf': 'money', 'tool-nps': 'money', 'tool-ppf-nps': 'money', 'tool-lumpsum': 'money', 'tool-cagr': 'money',
     'tool-stepup-sip': 'money', 'tool-swp': 'money', 'tool-hra': 'money', 'tool-gratuity': 'money',
     'tool-loan-compare': 'money', 'tool-break-even': 'money', 'tool-roi': 'money', 'tool-compound': 'money',
     'tool-chit': 'money', 'tool-margin': 'money', 'tool-discount': 'conv', 'tool-salary': 'money',
@@ -54,6 +54,7 @@
     'tool-house-tax': 'home', 'tool-agri-loan': 'farm', 'tool-seed-rate': 'farm', 'tool-irrigation': 'farm',
     'tool-crop-profit': 'farm', 'tool-plant-population': 'farm', 'tool-machinery-labour': 'farm',
     'tool-rythu-bharosa': 'farm', 'tool-cold-storage': 'farm', 'tool-rainwater': 'farm',
+    'tool-crop-calendar': 'farm', 'tool-kusum-pump': 'farm', 'tool-compost-pit': 'farm',
     'tool-house': 'home', 'tool-fencing': 'home', 'tool-power': 'home', 'tool-appliances': 'home',
     'tool-water': 'home', 'tool-brick': 'home', 'tool-concrete': 'home', 'tool-paint': 'home',
     'tool-tile': 'home', 'tool-tiles': 'home', 'tool-plaster': 'home', 'tool-rebar': 'home',
@@ -157,10 +158,15 @@
       'tool-post-office': 'bank',
       'tool-ssy': 'shield',
       'tool-ppf': 'shield',
+      'tool-ppf-nps': 'shield',
       'tool-epf': 'shield',
       'tool-nps': 'chart',
       'tool-sip': 'chart',
       'tool-lumpsum': 'piggy',
+      'tool-cagr': 'chart',
+      'tool-crop-calendar': 'calendar',
+      'tool-kusum-pump': 'solar',
+      'tool-compost-pit': 'seedling',
       'tool-stepup-sip': 'chart',
       'tool-swp': 'wallet',
       'tool-pension': 'shield',
@@ -723,6 +729,54 @@
       const m = document.getElementById('quick-tiles-modal');
       if (m) m.style.display = 'none';
     });
+
+    // Full JSON Backup & Restore in Settings
+    const sheetBody = sheet?.querySelector('.settings-sheet');
+    if (sheetBody && !document.getElementById('btn-json-backup')) {
+      const backupWrap = document.createElement('div');
+      backupWrap.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px solid var(--card-border);';
+      backupWrap.innerHTML = `
+        <button type="button" class="settings-chip" id="btn-json-backup" style="flex:1; padding:8px 10px;">💾 Export JSON Backup</button>
+        <label class="settings-chip" style="flex:1; padding:8px 10px; text-align:center; cursor:pointer;">📂 Restore JSON<input type="file" id="inp-json-restore" accept="application/json,.json" style="display:none;"></label>
+      `;
+      sheetBody.appendChild(backupWrap);
+
+      document.getElementById('btn-json-backup')?.addEventListener('click', () => {
+        const keys = ['omni_history', 'omni_favs', 'agro_farm_records_v1', 'agrocalc_saved_comparisons_v1', 'agro_quick_tiles_v1', 'omni_lang', 'omni_theme', 'omni_color_theme'];
+        const dump = { exportedAt: new Date().toISOString(), app: 'AgroCalc', data: {} };
+        keys.forEach((k) => {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw !== null) dump.data[k] = raw;
+          } catch {}
+        });
+        const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `agrocalc_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        global.AgroLegacy?.showToast?.('✓ JSON backup downloaded.');
+      });
+
+      document.getElementById('inp-json-restore')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const payload = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+          Object.entries(payload).forEach(([k, v]) => {
+            if (typeof v === 'string') localStorage.setItem(k, v);
+          });
+          global.AgroLegacy?.showToast?.('✓ Backup restored! Reloading...');
+          setTimeout(() => global.location?.reload(), 600);
+        } catch {
+          global.AgroLegacy?.showToast?.('⚠️ Invalid JSON backup file.');
+        }
+      });
+    }
   }
 
   function initSidebarNav() {
@@ -1079,6 +1133,173 @@
     content.querySelectorAll('input[type="number"]').forEach((inp) => {
       if (!inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'decimal');
     });
+
+    // Decode Shareable URL Parameters (?tool=vaddi&p=50000&r=2 or ?v-p=50000)
+    try {
+      const urlParams = new URLSearchParams(global.location?.search || '');
+      const aliasMap = { p: 'v-p', r: 'v-r', m: 'v-m-direct' };
+      urlParams.forEach((val, key) => {
+        if (key === 'tool' || key === 'view') return;
+        const targetId = aliasMap[key] || key;
+        const el = document.getElementById(targetId);
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) {
+          el.value = val;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+    } catch {}
+
+    // Live Auto-Calculation + "Save Record" button upgrade
+    const calcBtn = content.querySelector('.calc-panel-left .btn-calc-large, .tool-detail-card .btn-calc-large');
+    if (calcBtn && !calcBtn.dataset.liveWired) {
+      calcBtn.dataset.liveWired = '1';
+      if (/calculate|లెక్కించు/i.test(calcBtn.textContent || '')) {
+        calcBtn.innerHTML = `<span>💾</span> ${getLang() === 'te' ? 'రికార్డ్ సేవ్ చేయి' : 'Save Record'}`;
+      }
+      const leftPanel = content.querySelector('.calc-panel-left') || content;
+      leftPanel.querySelectorAll('input, select').forEach((inp) => {
+        const triggerLive = () => {
+          if (calcBtn.dataset.autoRunning) return;
+          calcBtn.dataset.autoRunning = '1';
+          try { calcBtn.click(); } catch {}
+          delete calcBtn.dataset.autoRunning;
+        };
+        inp.addEventListener('input', triggerLive);
+        inp.addEventListener('change', triggerLive);
+      });
+    }
+
+    // PNG Receipt Slip Generator, Optional Receipt Metadata & Copy Share Link
+    const rightPanel = content.querySelector('.calc-panel-right');
+    if (rightPanel && !rightPanel.querySelector('.receipt-tools-bar')) {
+      const entry = getAllToolEntries().find((t) => t.id === toolId);
+      const toolTitle = entry ? entry.title : toolId;
+      const isTeLang = getLang() === 'te';
+
+      const printMeta = document.createElement('div');
+      printMeta.className = 'print-receipt-meta';
+      printMeta.style.display = 'none';
+      rightPanel.prepend(printMeta);
+
+      const rcptBox = document.createElement('div');
+      rcptBox.className = 'receipt-tools-bar';
+      rcptBox.style.cssText = 'margin-top:10px; padding-top:10px; border-top:1px solid var(--card-border);';
+      rcptBox.innerHTML = `
+        <details class="surface-subtle" style="padding:8px 10px; margin-bottom:8px;">
+          <summary style="cursor:pointer; font-size:0.8rem; font-weight:700;">🧾 ${isTeLang ? 'రసీదు వివరాలు (ఐచ్ఛికం)' : 'Receipt Slip Details (Optional)'}</summary>
+          <div class="form-grid-3" style="margin-top:8px; gap:6px;">
+            <input type="text" id="rcpt-party" class="form-control" placeholder="${isTeLang ? 'రైతు / పేరు' : 'Farmer / Party Name'}" style="min-height:38px; font-size:0.82rem;">
+            <input type="text" id="rcpt-village" class="form-control" placeholder="${isTeLang ? 'గ్రామం' : 'Village'}" style="min-height:38px; font-size:0.82rem;">
+            <input type="text" id="rcpt-lot" class="form-control" placeholder="${isTeLang ? 'లాట్ / వాహనం నం.' : 'Lot / Vehicle No.'}" style="min-height:38px; font-size:0.82rem;">
+          </div>
+        </details>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-export-pill" id="btn-tool-receipt-png" style="flex:1;">🖼️ ${isTeLang ? 'రసీదు PNG' : 'Receipt PNG'}</button>
+          <button type="button" class="btn-export-pill" id="btn-tool-copy-link" style="flex:1;">🔗 ${isTeLang ? 'లింక్ కాపీ' : 'Copy Link'}</button>
+        </div>
+      `;
+      rightPanel.appendChild(rcptBox);
+
+      const syncPrintMeta = () => {
+        const p = document.getElementById('rcpt-party')?.value?.trim() || '';
+        const v = document.getElementById('rcpt-village')?.value?.trim() || '';
+        const l = document.getElementById('rcpt-lot')?.value?.trim() || '';
+        const parts = [];
+        if (p) parts.push(`Party: ${p}`);
+        if (v) parts.push(`Village: ${v}`);
+        if (l) parts.push(`Lot/Vehicle: ${l}`);
+        printMeta.textContent = parts.length ? `${toolTitle} • ${parts.join(' | ')}` : toolTitle;
+      };
+      rcptBox.querySelectorAll('input').forEach((i) => i.addEventListener('input', syncPrintMeta));
+      syncPrintMeta();
+
+      document.getElementById('btn-tool-copy-link')?.addEventListener('click', () => {
+        const slug = toolId.replace(/^tool-/, '');
+        const qs = new URLSearchParams({ tool: slug });
+        content.querySelectorAll('.calc-panel-left input[id], .calc-panel-left select[id]').forEach((el) => {
+          if (el.id && el.value !== '' && !el.id.startsWith('rcpt-')) qs.set(el.id, el.value);
+        });
+        const shareUrl = `${global.location?.origin || 'https://agrocalcc.pages.dev'}/?${qs.toString()}`;
+        global.navigator?.clipboard?.writeText(shareUrl).catch(() => {});
+        global.AgroLegacy?.showToast?.(isTeLang ? '✓ షేర్ లింక్ కాపీ అయింది!' : '✓ Shareable link copied!');
+      });
+
+      document.getElementById('btn-tool-receipt-png')?.addEventListener('click', async () => {
+        try {
+          const canvas = document.createElement('canvas');
+          const rows = Array.from(rightPanel.querySelectorAll('.breakdown-table-row, .breakdown-item')).slice(0, 10);
+          const party = document.getElementById('rcpt-party')?.value?.trim();
+          const village = document.getElementById('rcpt-village')?.value?.trim();
+          const lot = document.getElementById('rcpt-lot')?.value?.trim();
+          const heroMain = rightPanel.querySelector('.res-hero-main, .output-hero-val')?.textContent?.trim() || 'Result';
+          const heroSub = rightPanel.querySelector('.res-hero-sub, .output-hero-label')?.textContent?.trim() || '';
+
+          const w = 780;
+          const h = 290 + rows.length * 40 + ((party || village || lot) ? 44 : 0);
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#059669';
+          ctx.fillRect(0, 0, w, 72);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = 'bold 24px sans-serif';
+          ctx.fillText('AgroCalc Official Receipt Slip', 28, 36);
+          ctx.font = '14px sans-serif';
+          ctx.fillText(`${toolTitle} • ${new Date().toLocaleString('en-IN')}`, 28, 58);
+
+          let y = 104;
+          if (party || village || lot) {
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 15px sans-serif';
+            const metaLine = [party && `Party: ${party}`, village && `Village: ${village}`, lot && `Lot/Veh: ${lot}`].filter(Boolean).join('   |   ');
+            ctx.fillText(metaLine.slice(0, 82), 28, y);
+            y += 38;
+          }
+          ctx.fillStyle = '#ECFDF5';
+          ctx.fillRect(28, y - 22, w - 56, 76);
+          ctx.fillStyle = '#065F46';
+          ctx.font = 'bold 30px sans-serif';
+          ctx.fillText(heroMain.slice(0, 44), 44, y + 14);
+          ctx.font = '14px sans-serif';
+          ctx.fillText(heroSub.slice(0, 78), 44, y + 40);
+          y += 82;
+
+          rows.forEach((r, idx) => {
+            const lbl = r.querySelector('.breakdown-row-label, .breakdown-label')?.textContent?.trim() || '';
+            const val = r.querySelector('.breakdown-row-val, .breakdown-val')?.textContent?.trim() || '';
+            if (idx % 2 === 0) { ctx.fillStyle = '#F8FAFC'; ctx.fillRect(28, y - 20, w - 56, 36); }
+            ctx.fillStyle = '#475569';
+            ctx.font = '15px sans-serif';
+            ctx.fillText(lbl.slice(0, 44), 40, y + 2);
+            ctx.fillStyle = '#0F172A';
+            ctx.font = 'bold 15px sans-serif';
+            ctx.fillText(val.slice(0, 34), w - 300, y + 2);
+            y += 40;
+          });
+
+          ctx.fillStyle = '#64748B';
+          ctx.font = '12px sans-serif';
+          ctx.fillText('Generated by AgroCalc (https://agrocalcc.pages.dev)', 28, h - 18);
+
+          canvas.toBlob(async (blob) => {
+            if (!blob) return;
+            const file = new File([blob], `agrocalc_receipt_${toolId.replace('tool-', '')}.png`, { type: 'image/png' });
+            if (global.navigator?.canShare?.({ files: [file] })) {
+              try { await global.navigator.share({ files: [file], title: `${toolTitle} - AgroCalc` }); return; } catch {}
+            }
+            const u = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = u;
+            a.download = file.name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(u), 1000);
+          }, 'image/png');
+        } catch {}
+      });
+    }
 
     // Related tools strip (with explicit cross-links for overlapping converters)
     if (!content.querySelector('.related-tools-strip')) {

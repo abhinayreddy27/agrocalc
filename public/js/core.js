@@ -18,7 +18,8 @@
     'tool-house-tax', 'tool-survey', 'tool-dairy', 'tool-cattle-feed',
     'tool-leveling', 'tool-land-partition', 'tool-agri-loan',
     'tool-seed-rate', 'tool-irrigation', 'tool-crop-profit',
-    'tool-plant-population', 'tool-machinery-labour'
+    'tool-plant-population', 'tool-machinery-labour',
+    'tool-crop-calendar', 'tool-kusum-pump', 'tool-compost-pit'
   ]);
 
   const FORMULA_GUIDES = {
