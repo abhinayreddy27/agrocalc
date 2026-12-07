@@ -202,13 +202,26 @@
   function initPwaInstallAndUpdate() {
     let deferredPrompt = null;
     const installBtn = document.getElementById('btn-pwa-install');
+    const dismissBtn = document.getElementById('btn-pwa-dismiss');
     const iosBtn = document.getElementById('btn-ios-install-help');
+    const wasDismissed = localStorage.getItem('agrocalc_install_dismissed') === '1';
 
     global.addEventListener?.('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      if (installBtn) installBtn.style.display = 'inline-flex';
+      if (installBtn && !wasDismissed) {
+        installBtn.style.display = 'inline-flex';
+        if (dismissBtn) dismissBtn.style.display = 'inline-flex';
+      }
     });
+
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', () => {
+        localStorage.setItem('agrocalc_install_dismissed', '1');
+        if (installBtn) installBtn.style.display = 'none';
+        dismissBtn.style.display = 'none';
+      });
+    }
 
     if (installBtn) {
       installBtn.addEventListener('click', async () => {
@@ -216,9 +229,31 @@
         deferredPrompt.prompt();
         try { await deferredPrompt.userChoice; } catch {}
         deferredPrompt = null;
+        localStorage.setItem('agrocalc_install_dismissed', '1');
         installBtn.style.display = 'none';
+        if (dismissBtn) dismissBtn.style.display = 'none';
       });
     }
+
+    // Footer Privacy / About / Contact info modal
+    document.querySelectorAll('[data-info-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.getAttribute('data-info-modal');
+        const isTe = global.STATE?.lang === 'te';
+        const copy = {
+          privacy: isTe
+            ? 'గోప్యత (Privacy): AgroCalc పూర్తిగా మీ పరికరంలోనే పనిచేస్తుంది. మీ చరిత్ర, ఇష్టమైనవి మరియు పొలం రికార్డులు IndexedDB & localStorage లో మాత్రమే సేవ్ అవుతాయి — ఎలాంటి వ్యక్తిగత ట్రాకింగ్ లేదు.'
+            : 'Privacy: AgroCalc runs offline-first on your device. Your calculation history, favorites, and farm logs stay in local IndexedDB/localStorage with zero ad tracking.',
+          about: isTe
+            ? 'గురించి (About): AgroCalc 2.0 భారతదేశంలోని రైతులు, విద్యార్థులు మరియు కుటుంబాల కోసం రూపొందించబడిన ఉచిత ద్విభాషా (తెలుగు / English) కాలిక్యులేటర్ & అగ్రి-ఫిన్‌టెక్ ప్లాట్‌ఫారమ్.'
+            : 'About: AgroCalc 2.0 is a free, bilingual (English/Telugu) offline-capable calculator and agri-fintech platform built for Indian farmers, students, and everyday users.',
+          contact: isTe
+            ? 'సంప్రదించండి (Contact): తప్పు విలువను నివేదించడానికి లేదా కొత్త కాలిక్యులేటర్‌ను సూచించడానికి ఫుటర్‌లోని "Report Wrong Value / Suggest Calculator" ఉపయోగించండి.'
+            : 'Contact: Use "Report Wrong Value / Suggest Calculator" in the footer or Feedback in Settings to report an issue or suggest a new tool.'
+        };
+        global.AgroLegacy?.showToast ? global.AgroLegacy.showToast(copy[kind] || copy.about) : alert(copy[kind] || copy.about);
+      });
+    });
 
     const ua = (global.navigator?.userAgent || '').toLowerCase();
     const isIos = /iphone|ipad|ipod/.test(ua);

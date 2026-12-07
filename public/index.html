@@ -20,8 +20,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="css/tokens.css?v=47">
-  <link rel="stylesheet" href="style.css?v=47">
+  <link rel="stylesheet" href="css/tokens.css?v=48">
+  <link rel="stylesheet" href="style.css?v=48">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -287,8 +287,8 @@
             <span class="today-offline-note" id="today-offline-note" style="display:none;"></span>
             <!-- Hidden legacy status anchors preserved for app.js & offline checks -->
             <span style="display:none;" id="live-dot"></span>
-            <span style="display:none;" id="live-status-text">Checking live rates...</span>
-            <span style="display:none;" id="live-source-text">Sources: Pending check</span>
+            <span style="display:none;" id="live-status-text"></span>
+            <span style="display:none;" id="live-source-text"></span>
             <span style="display:none;" id="ticker-gold"></span>
             <span style="display:none;" id="ticker-silver"></span>
             <span style="display:none;" id="ticker-gold-22k">–</span>
@@ -1236,9 +1236,15 @@
     <footer class="app-footer" id="app-footer">
       <div class="footer-actions-row">
         <button type="button" class="btn-export-pill" id="btn-pwa-install" style="display:none;" aria-label="Install AgroCalc App">Install AgroCalc App</button>
+        <button type="button" class="btn-export-pill" id="btn-pwa-dismiss" style="display:none;" aria-label="Dismiss Install Prompt">✕</button>
         <button type="button" class="btn-export-pill" id="btn-ios-install-help" style="display:none;" aria-label="How to Install on iOS">iOS Install Guide</button>
         <button type="button" class="btn-export-pill" data-platform="feedback" id="btn-footer-feedback">Report Wrong Value / Suggest Calculator</button>
         <a href="./gold-silver-rates.html" class="btn-export-pill" style="text-decoration:none;">IBJA Gold &amp; Silver</a>
+      </div>
+      <div class="footer-links-row" style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap; margin:8px 0; font-size:0.82rem;">
+        <button type="button" class="btn-text-action" data-info-modal="privacy" style="min-height:32px; padding:4px 10px;">Privacy</button>
+        <button type="button" class="btn-text-action" data-info-modal="about" style="min-height:32px; padding:4px 10px;">About</button>
+        <button type="button" class="btn-text-action" data-info-modal="contact" style="min-height:32px; padding:4px 10px;">Contact</button>
       </div>
       <div class="footer-note-text" id="footer-privacy-note">
         Works offline. No tracking. Your history stays on this device.
@@ -1396,7 +1402,7 @@
   <script defer src="js/disease-schemes.js?v=44"></script>
   <script defer src="js/admin-panel.js?v=44"></script>
   <script defer src="js/bullion.js?v=44"></script>
-  <script defer src="js/platform.js?v=44"></script>
-  <script defer src="js/calc-shell.js?v=46"></script>
+  <script defer src="js/platform.js?v=48"></script>
+  <script defer src="js/calc-shell.js?v=48"></script>
 </body>
 </html>

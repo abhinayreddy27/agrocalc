@@ -369,7 +369,20 @@
     const byId = Object.fromEntries(tools.map((t) => [t.id, t]));
     const items = ids.slice(0, 3).map((id) => byId[id]).filter(Boolean);
     if (items.length === 0) {
-      sec.style.display = 'none';
+      const lang = getLang();
+      sec.style.display = 'block';
+      sec.innerHTML = `
+        <div class="section-head-row">
+          <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి' : 'Recently Used'}</h3>
+        </div>
+        <div class="surface-subtle" style="padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <span style="font-size:0.86rem; color:var(--muted);">${global.AgroIcons ? global.AgroIcons.render('calc', { size: 18 }) : ''} ${lang === 'te' ? 'మీరు ఇటీవల వాడిన కాలిక్యులేటర్లు ఇక్కడ కనిపిస్తాయి.' : 'Your recently used calculators will appear here.'}</span>
+          <button type="button" class="btn-text-action" data-recent-open="tool-vaddi">${lang === 'te' ? 'వడ్డీ లెక్కించు →' : 'Try Vaddi Calculator →'}</button>
+        </div>
+      `;
+      sec.querySelectorAll('[data-recent-open]').forEach((b) => {
+        b.addEventListener('click', () => global.openTool && global.openTool(b.getAttribute('data-recent-open')));
+      });
       return;
     }
     const lang = getLang();
@@ -1333,6 +1346,33 @@
       }
     }
 
+    // Rate-as-of label & indicative disclaimer on rate-based calculators
+    const RATE_BASED_TOOLS = new Set(['tool-post-office', 'tool-po-rd', 'tool-ssy', 'tool-agri-loan', 'tool-ts-reg', 'tool-kusum-pump', 'tool-rythu-bharosa', 'tool-income-tax', 'tool-ppf-nps']);
+    if (rightPanel && RATE_BASED_TOOLS.has(toolId) && !rightPanel.querySelector('.rate-as-of-note')) {
+      const rateNote = document.createElement('div');
+      rateNote.className = 'rate-as-of-note badge-warn';
+      rateNote.style.cssText = 'margin-top:8px; font-size:0.76rem;';
+      const asOf = global.AGRO_RATES_CONFIG?.asOf || 'Dec 2026';
+      rateNote.textContent = getLang() === 'te'
+        ? `రేటు తేదీ: ${asOf} • ఇది అంచనా మాత్రమే, దయచేసి మీ బ్యాంకు / కార్యాలయంలో నిర్ధారించుకోండి.`
+        : `Rate as of ${asOf} • Indicative only, confirm with your bank/office.`;
+      rightPanel.appendChild(rateNote);
+    }
+
+    // Wrap formula-explain-box into collapsed "Show steps" details
+    content.querySelectorAll('.formula-explain-box').forEach((fb) => {
+      if (fb.closest('details.calc-show-steps')) return;
+      const det = document.createElement('details');
+      det.className = 'calc-show-steps surface-subtle';
+      det.style.cssText = 'padding:8px 10px; margin-top:8px;';
+      const sum = document.createElement('summary');
+      sum.style.cssText = 'cursor:pointer; font-size:0.82rem; font-weight:700;';
+      sum.textContent = getLang() === 'te' ? 'లెక్కింపు దశలు చూడు (Show steps)' : 'Show steps';
+      fb.parentNode?.insertBefore(det, fb);
+      det.appendChild(sum);
+      det.appendChild(fb);
+    });
+
     attachAmountInWords(content);
     if (!content.dataset.wordsObserved && typeof MutationObserver !== 'undefined') {
       content.dataset.wordsObserved = '1';
@@ -1572,6 +1612,11 @@
     setTimeout(() => {
       if (global.STATE?.currentTool) wrapToolIntoTwoPanel(global.STATE.currentTool);
     }, 60);
+
+    // Dynamic unified tool count across UI
+    const totalTools = getAllToolEntries().length;
+    const countChip = document.getElementById('hero-count-chip');
+    if (countChip && totalTools > 0) countChip.textContent = `${totalTools} Calculators`;
   }
 
   global.AgroShell = {

@@ -1,11 +1,11 @@
-const CACHE_NAME = 'agrocalc-v47';
+const CACHE_NAME = 'agrocalc-v48';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
-  './css/tokens.css?v=47',
+  './css/tokens.css?v=48',
   './style.css',
-  './style.css?v=47',
+  './style.css?v=48',
   './app.js?v=47',
   './manifest.json',
   './favicon.png',
@@ -29,8 +29,8 @@ const STATIC_ASSETS = [
   './js/disease-schemes.js?v=44',
   './js/admin-panel.js?v=44',
   './js/bullion.js?v=44',
-  './js/platform.js?v=44',
-  './js/calc-shell.js?v=46',
+  './js/platform.js?v=48',
+  './js/calc-shell.js?v=48',
   './gold-silver-rates.html'
 ];
 
