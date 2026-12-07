@@ -777,20 +777,68 @@ function updateLiveRatesUI() {
 
     if (LIVE_RATES.isOnline && !syncCurrencyMarketCards.__fetchingExtra && typeof fetch === 'function') {
       syncCurrencyMarketCards.__fetchingExtra = true;
-      fetch('/api/weather?q=Hyderabad').then((r) => r.ok ? r.json() : null).then((w) => {
-        const temp = w?.current?.temperature_2m ?? w?.current?.temperature;
-        if (temp !== undefined && temp !== null) {
+      let weatherCity = 'Hyderabad';
+      let savedWeatherTemp = null;
+      let savedWeatherTs = null;
+      try {
+        const wCache = JSON.parse(localStorage.getItem('agrocalc_weather_cache_v2') || 'null');
+        if (wCache?.location?.name) weatherCity = wCache.location.name;
+        if (wCache?.current?.tempC !== undefined && wCache?.current?.tempC !== null) {
+          savedWeatherTemp = `${Math.round(Number(wCache.current.tempC))}°C`;
+          savedWeatherTs = wCache.lastUpdated ? new Date(wCache.lastUpdated).getTime() : null;
+        }
+      } catch {}
+
+      const showWeatherFallback = () => {
+        if (!cmWeatherVal) return;
+        if (cache.weather?.val) {
+          cmWeatherVal.textContent = cache.weather.val;
+          if (cmWeatherTime) cmWeatherTime.textContent = fmtAgo(cache.weather.ts);
+        } else if (savedWeatherTemp) {
+          cmWeatherVal.textContent = savedWeatherTemp;
+          if (cmWeatherTime) cmWeatherTime.textContent = `${weatherCity} • ${fmtAgo(savedWeatherTs)}`;
+        } else {
+          cmWeatherVal.textContent = 'Weather unavailable, tap to retry';
+          cmWeatherVal.style.fontSize = '0.88rem';
+          if (cmWeatherTime) cmWeatherTime.textContent = weatherCity;
+          const cardBtn = cmWeatherVal.closest('button');
+          if (cardBtn && !cardBtn.dataset.retryWired) {
+            cardBtn.dataset.retryWired = '1';
+            cardBtn.addEventListener('click', (ev) => {
+              if (cmWeatherVal.textContent.includes('unavailable')) {
+                ev.stopImmediatePropagation();
+                syncCurrencyMarketCards.__fetchingExtra = false;
+                cmWeatherVal.style.fontSize = '';
+                cmWeatherVal.innerHTML = '<span class="skeleton-pill"></span>';
+                updateLiveStatusBanner();
+              }
+            }, true);
+          }
+        }
+      };
+
+      fetch(`/api/weather?q=${encodeURIComponent(weatherCity)}`).then((r) => r.ok ? r.json() : null).then((w) => {
+        const temp = w?.current?.tempC ?? w?.current?.temperature_2m ?? w?.current?.temperature;
+        if (w?.ok && temp !== undefined && temp !== null) {
           const val = `${Math.round(Number(temp))}°C`;
+          const locName = w?.location?.name || weatherCity;
           const ts = Date.now();
-          if (cmWeatherVal) cmWeatherVal.textContent = val;
-          if (cmWeatherTime) cmWeatherTime.textContent = 'updated just now';
+          if (cmWeatherVal) {
+            cmWeatherVal.style.fontSize = '';
+            cmWeatherVal.textContent = val;
+          }
+          if (cmWeatherTime) cmWeatherTime.textContent = `${locName} • updated just now`;
           try {
             const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {};
-            c.weather = { val, ts };
+            c.weather = { val, ts, city: locName };
             localStorage.setItem(CACHE_KEY, JSON.stringify(c));
           } catch {}
+        } else {
+          showWeatherFallback();
         }
-      }).catch(() => {});
+      }).catch(() => {
+        showWeatherFallback();
+      });
 
       fetch('/api/mandi?state=Telangana&limit=5').then((r) => r.ok ? r.json() : null).then((m) => {
         const top = Array.isArray(m?.records) && m.records.length ? m.records[0] : null;
