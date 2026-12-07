@@ -1569,6 +1569,9 @@
     if (global.STATE?.currentTool) {
       wrapToolIntoTwoPanel(global.STATE.currentTool);
     }
+    setTimeout(() => {
+      if (global.STATE?.currentTool) wrapToolIntoTwoPanel(global.STATE.currentTool);
+    }, 60);
   }
 
   global.AgroShell = {
