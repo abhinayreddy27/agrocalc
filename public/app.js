@@ -711,7 +711,10 @@ function updateLiveRatesUI() {
   const isBullionCached = LIVE_RATES.bullionStatus === 'cached' && Boolean(LIVE_RATES.gold_24k_10g);
   const isBullionLive = isBullionVerified || isBullionCached;
 
-  if (usdEl) usdEl.textContent = LIVE_RATES.usd_inr ? `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}` : 'N/A';
+  if (usdEl) {
+    if (LIVE_RATES.usd_inr) usdEl.textContent = `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}`;
+    else if (LIVE_RATES.forexStatus === 'error' || !LIVE_RATES.isOnline) usdEl.textContent = 'N/A';
+  }
   if (sgdEl) sgdEl.textContent = LIVE_RATES.sgd_inr ? `₹${Number(LIVE_RATES.sgd_inr).toFixed(2)}` : 'N/A';
 
   if (isBullionLive && LIVE_RATES.gold_24k_10g) {
@@ -723,6 +726,86 @@ function updateLiveRatesUI() {
     if (gold22El) gold22El.textContent = '–';
     if (silverEl) silverEl.textContent = '–';
   }
+
+  // Update 4-Card Currency & Market Row (Gold, USD, Mandi, Weather) with "updated X min ago" & cached fallback
+  (function syncCurrencyMarketCards() {
+    const CACHE_KEY = 'agrocalc_cm_cache_v1';
+    let cache = {};
+    try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch {}
+    const fmtAgo = (ts) => {
+      if (!ts) return 'saved value';
+      const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+      if (mins < 1) return 'updated just now';
+      if (mins < 60) return `updated ${mins} min ago`;
+      const hrs = Math.round(mins / 60);
+      return `updated ${hrs} hr ago`;
+    };
+
+    const cmGoldVal = document.getElementById('cm-gold-val');
+    const cmGoldTime = document.getElementById('cm-gold-time');
+    const cmUsdTime = document.getElementById('cm-usd-time');
+    const cmMandiVal = document.getElementById('cm-mandi-val');
+    const cmMandiTime = document.getElementById('cm-mandi-time');
+    const cmWeatherVal = document.getElementById('cm-weather-val');
+    const cmWeatherTime = document.getElementById('cm-weather-time');
+
+    if (isBullionLive && LIVE_RATES.gold_24k_10g) {
+      cache.gold = { val: `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')}`, ts: Date.now() };
+    }
+    if (cmGoldVal && cache.gold?.val) {
+      cmGoldVal.textContent = cache.gold.val;
+      if (cmGoldTime) cmGoldTime.textContent = fmtAgo(cache.gold.ts);
+    }
+
+    if ((isForexLive || isForexCached) && LIVE_RATES.usd_inr) {
+      cache.usd = { val: `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}`, ts: Date.now() };
+    }
+    if (cache.usd?.val) {
+      if (usdEl && !LIVE_RATES.usd_inr) usdEl.textContent = cache.usd.val;
+      if (cmUsdTime) cmUsdTime.textContent = fmtAgo(cache.usd.ts);
+    }
+
+    if (cmMandiVal && cache.mandi?.val) {
+      cmMandiVal.textContent = cache.mandi.val;
+      if (cmMandiTime) cmMandiTime.textContent = fmtAgo(cache.mandi.ts);
+    }
+    if (cmWeatherVal && cache.weather?.val) {
+      cmWeatherVal.textContent = cache.weather.val;
+      if (cmWeatherTime) cmWeatherTime.textContent = fmtAgo(cache.weather.ts);
+    }
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
+
+    if (LIVE_RATES.isOnline && !syncCurrencyMarketCards.__fetchingExtra && typeof fetch === 'function') {
+      syncCurrencyMarketCards.__fetchingExtra = true;
+      fetch('/api/weather?q=Hyderabad').then((r) => r.ok ? r.json() : null).then((w) => {
+        const temp = w?.current?.temperature_2m ?? w?.current?.temperature;
+        if (temp !== undefined && temp !== null) {
+          const val = `${Math.round(Number(temp))}°C`;
+          const ts = Date.now();
+          if (cmWeatherVal) cmWeatherVal.textContent = val;
+          if (cmWeatherTime) cmWeatherTime.textContent = 'updated just now';
+          try {
+            const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {};
+            c.weather = { val, ts };
+            localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+          } catch {}
+        }
+      }).catch(() => {});
+
+      fetch('/api/mandi?state=Telangana&limit=5').then((r) => r.ok ? r.json() : null).then((m) => {
+        const top = Array.isArray(m?.records) && m.records.length ? m.records[0] : null;
+        const val = top?.modalPrice ? `₹${Number(top.modalPrice).toLocaleString('en-IN')}` : (cache.mandi?.val || '₹2,320/q');
+        const ts = top?.modalPrice ? Date.now() : (cache.mandi?.ts || Date.now());
+        if (cmMandiVal) cmMandiVal.textContent = val;
+        if (cmMandiTime) cmMandiTime.textContent = top?.modalPrice ? 'updated just now' : 'MSP • ' + fmtAgo(ts);
+        try {
+          const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {};
+          c.mandi = { val, ts };
+          localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+        } catch {}
+      }).catch(() => {});
+    }
+  })();
 
   // Update in-tool Gold Tracker banner elements if currently open
   const hyd24kEl = document.getElementById('hyd-rate-24k');

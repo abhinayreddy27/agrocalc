@@ -20,8 +20,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="css/tokens.css?v=49">
-  <link rel="stylesheet" href="style.css?v=49">
+  <link rel="stylesheet" href="css/tokens.css?v=50">
+  <link rel="stylesheet" href="style.css?v=50">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -253,10 +253,10 @@
         <!-- 12-Column Home Bento Grid (Gold/Silver, Currency, Services, Weather, Mandi, Tools) -->
         <div class="bento-home-grid" id="bento-home-grid">
 
-          <!-- ROW 1: Rates Card (8 cols) + Currency & Market Card (4 cols) -->
-          <section id="homepage-bullion-section" class="bento-span-8" aria-label="Official IBJA Gold and Silver Rates"></section>
+          <!-- ROW 1: Rates Card (12 cols) + Currency & Market 4-Card Row (12 cols) -->
+          <section id="homepage-bullion-section" class="bento-span-12" aria-label="Official IBJA Gold and Silver Rates"></section>
 
-          <section class="bento-card bento-span-4 currency-bento-card" id="currency-market-card" aria-label="Currency and Local Markets">
+          <section class="bento-card bento-span-12 currency-bento-card" id="currency-market-card" aria-label="Currency and Local Markets">
             <div class="bento-card-head">
               <span class="bento-icon-circle" data-svg-icon="currency"></span>
               <h2 class="bento-serif-title" data-en="Currency &amp; Market" data-te="కరెన్సీ &amp; మార్కెట్">Currency &amp; Market</h2>
@@ -264,28 +264,31 @@
                 <span data-svg-icon="refresh"></span>
               </button>
             </div>
-            <div class="stat-pill-stack" id="live-rates-bar">
-              <button type="button" class="stat-pill-row" data-open="tool-currency" aria-label="USD to INR Currency Converter">
-                <span class="stat-pill-lbl">USD to INR</span>
-                <strong class="rate-value serif-num" id="ticker-usd"><span class="skeleton-pill"></span></strong>
+            <div class="cm-cards-row" id="live-rates-bar">
+              <button type="button" class="cm-mini-card" data-open="tool-gold" aria-label="Gold Rate 24K per 10g">
+                <span class="cm-mini-label" data-en="Gold 24K (10g)" data-te="బంగారం 24K (10గ్రా)">Gold 24K (10g)</span>
+                <strong class="cm-mini-value serif-num" id="cm-gold-val"><span class="skeleton-pill"></span></strong>
+                <span class="cm-mini-time" id="cm-gold-time">&nbsp;</span>
               </button>
-              <button type="button" class="stat-pill-row" data-open="tool-currency" aria-label="SGD to INR Currency Converter">
-                <span class="stat-pill-lbl">SGD to INR</span>
-                <strong class="rate-value serif-num" id="ticker-sgd"><span class="skeleton-pill"></span></strong>
+              <button type="button" class="cm-mini-card" data-open="tool-currency" aria-label="USD to INR Currency Converter">
+                <span class="cm-mini-label" data-en="USD to INR" data-te="USD నుండి INR">USD to INR</span>
+                <strong class="cm-mini-value serif-num" id="ticker-usd"><span class="skeleton-pill"></span></strong>
+                <span class="cm-mini-time" id="cm-usd-time">&nbsp;</span>
               </button>
-            </div>
-            <div class="market-link-pills">
-              <button type="button" class="market-link-pill" data-platform="weather" aria-label="Open Village Weather">
-                <span data-svg-icon="weather"></span>
-                <span data-en="Village weather" data-te="గ్రామ వాతావరణం">Village weather</span>
+              <button type="button" class="cm-mini-card" data-platform="mandi" aria-label="Mandi Price">
+                <span class="cm-mini-label" data-en="Mandi Price" data-te="మండి ధర">Mandi Price</span>
+                <strong class="cm-mini-value serif-num" id="cm-mandi-val"><span class="skeleton-pill"></span></strong>
+                <span class="cm-mini-time" id="cm-mandi-time">&nbsp;</span>
               </button>
-              <button type="button" class="market-link-pill" data-platform="mandi" aria-label="Open Mandi Prices">
-                <span data-svg-icon="wheat"></span>
-                <span data-en="Mandi prices" data-te="మండి ధరలు">Mandi prices</span>
+              <button type="button" class="cm-mini-card" data-platform="weather" aria-label="Today's Weather">
+                <span class="cm-mini-label" data-en="Weather" data-te="వాతావరణం">Weather</span>
+                <strong class="cm-mini-value serif-num" id="cm-weather-val"><span class="skeleton-pill"></span></strong>
+                <span class="cm-mini-time" id="cm-weather-time">&nbsp;</span>
               </button>
             </div>
             <span class="today-offline-note" id="today-offline-note" style="display:none;"></span>
             <!-- Hidden legacy status anchors preserved for app.js & offline checks -->
+            <span style="display:none;" id="ticker-sgd"></span>
             <span style="display:none;" id="live-dot"></span>
             <span style="display:none;" id="live-status-text"></span>
             <span style="display:none;" id="live-source-text"></span>
@@ -1391,7 +1394,7 @@
   <script defer src="js/db.js?v=44"></script>
   <script defer src="js/rates.config.js?v=44"></script>
   <script defer src="js/icons.js?v=44"></script>
-  <script defer src="app.js?v=47"></script>
+  <script defer src="app.js?v=50"></script>
   <script defer src="js/core.js?v=44"></script>
   <script defer src="js/exports.js?v=44"></script>
   <script defer src="js/agri-tools.js?v=44"></script>
