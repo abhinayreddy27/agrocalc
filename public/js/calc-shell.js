@@ -283,7 +283,7 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.quickTiles);
       const parsed = raw ? JSON.parse(raw) : null;
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed.slice(0, 8);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.slice(0, 6);
     } catch { /* ignore */ }
     const role = localStorage.getItem(STORAGE_KEYS.role) || 'farmer';
     return ROLE_QUICK_TILES[role] || ROLE_QUICK_TILES.farmer;
@@ -305,7 +305,7 @@
     const lang = getLang();
     const tools = getAllToolEntries();
     const byId = Object.fromEntries(tools.map((t) => [t.id, t]));
-    const selected = getSavedQuickTiles().map((id) => byId[id]).filter(Boolean).slice(0, 8);
+    const selected = getSavedQuickTiles().map((id) => byId[id]).filter(Boolean).slice(0, 6);
 
     const tilesHtml = selected.map((t) => {
       const iconSvg = global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 22 }) : '';

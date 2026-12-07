@@ -286,7 +286,7 @@ for (const lang of ['en', 'te']) {
 
   // Verify Unified SaaS Shell: 8 Popular Tiles, >=6 Category Cards, Category View, Themes, Font Scale, and Input Survival across Language Switch
   const qTiles = document.querySelectorAll('#quick-tiles-section .quick-tile-card');
-  assert.strictEqual(qTiles.length, 8, 'Should render 8 popular calculators');
+  assert.strictEqual(qTiles.length, 6, 'Should render 6 popular calculators');
   assert.ok(!qTiles[0].textContent.includes('tool-vaddi'), 'Quick tile should display human-readable title, not raw ID');
   assert.ok(document.querySelectorAll('#category-tiles-section .cat-nav-card').length >= 6, 'Should render at least 6 category cards');
   window.AgroShell.openCategoryView('farm');
