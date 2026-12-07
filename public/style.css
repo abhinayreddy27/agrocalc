@@ -24,7 +24,7 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   background: var(--bg);
-  background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(5, 150, 105, 0.08), transparent 70%);
+  background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(8, 124, 80, 0.07), transparent 70%);
   background-attachment: fixed;
   color: var(--ink);
   line-height: 1.5;
@@ -467,10 +467,10 @@ textarea:focus-visible {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-top: 3px solid var(--primary);
-  border-radius: var(--radius-card);
-  padding: 16px 18px 18px;
+  border-radius: 20px;
+  padding: 18px 20px 20px;
   margin: 16px 0;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
 }
 .home-calc-head {
   display: flex;
@@ -545,9 +545,14 @@ textarea:focus-visible {
 .ask-agro-card {
   background: var(--card);
   border: 1px solid var(--card-border);
-  border-radius: var(--radius-card);
-  padding: 18px;
+  border-radius: 20px;
+  padding: 18px 20px;
   box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--trans-fast), border-color var(--trans-fast);
+}
+.bento-card:hover,
+.ask-agro-card:hover {
+  box-shadow: var(--shadow-md);
 }
 
 .bento-card-head {
