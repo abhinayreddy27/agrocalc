@@ -1093,12 +1093,15 @@ function initTheme() {
   // Initial apply
   applyTheme(STATE.theme, STATE.colorTheme);
 
-  // 1. Quick Light/Dark toggle button
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      applyTheme(STATE.theme === 'light' ? 'dark' : 'light', STATE.colorTheme);
-    });
-  }
+  // 1. Quick Light/Dark toggle buttons (#theme-toggle & #header-theme-btn)
+  [toggleBtn, document.getElementById('header-theme-btn')].forEach((btn) => {
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const isDarkLike = STATE.theme === 'dark' || STATE.theme === 'amoled';
+        applyTheme(isDarkLike ? 'light' : 'dark', STATE.colorTheme);
+      });
+    }
+  });
 
   // 2. Palette popover open/toggle
   if (paletteBtn && popover) {
@@ -1334,8 +1337,19 @@ function initToolNavigation() {
       item.classList.add('active');
       const target = item.dataset.nav;
 
-      if (target === 'home') goHome();
-      else if (target === 'news') openNewsView();
+      if (target === 'home') {
+        const catView = document.getElementById('category-tools-view');
+        if (catView) catView.style.display = 'none';
+        goHome();
+      } else if (target === 'tools') {
+        if (window.AgroShell?.openCategoryView) window.AgroShell.openCategoryView('all');
+        else goHome();
+      } else if (target === 'farm-manager') {
+        if (window.openPlatformSection) window.openPlatformSection('farm-manager');
+      } else if (target === 'more') {
+        const sheet = document.getElementById('settings-sheet');
+        if (sheet) sheet.style.display = sheet.style.display === 'none' ? 'flex' : 'none';
+      } else if (target === 'news') openNewsView();
       else if (target === 'calc') openTool('tool-calc');
       else if (target === 'vaddi') openTool('tool-vaddi');
       else if (target === 'fertilizer' || target === 'paddy') openTool('tool-fertilizer');
@@ -1676,8 +1690,12 @@ function renderToolContent(toolId, container, catBadge) {
       renderAppliancesTool(container, isTe);
       break;
     case 'tool-water':
-      catBadge.textContent = isTe ? 'నీళ్ల ట్యాంక్' : 'Water Tank';
-      renderWaterTool(container, isTe);
+      catBadge.textContent = isTe ? 'నీళ్ల ట్యాంక్ & పంప్' : 'Tank Capacity & Pump';
+      renderVolumeTool(container, isTe, 'tank');
+      break;
+    case 'tool-price-compare':
+      catBadge.textContent = isTe ? 'ధరల పోలిక' : 'Price Comparison';
+      if (window.AgroPriceCompare?.render) window.AgroPriceCompare.render(container, isTe);
       break;
     case 'tool-words':
       catBadge.textContent = isTe ? 'అంకెలు' : 'Number to Words';
@@ -4772,8 +4790,8 @@ function renderTempTool(container, isTe) {
 // ===================================================================
 // 10C. LIQUID & VOLUME CONVERTER & TANK CAPACITY SUITE
 // ===================================================================
-function renderVolumeTool(container, isTe) {
-  let activeTab = 'conv'; // 'conv' or 'tank'
+function renderVolumeTool(container, isTe, defaultTab = 'conv') {
+  let activeTab = defaultTab === 'tank' ? 'tank' : 'conv'; // 'conv' or 'tank'
 
   const volumeUnits = [
     { id: 'ml', name: 'ml', label: 'Milliliters (ml)', factor: 0.001 },
@@ -4798,7 +4816,7 @@ function renderVolumeTool(container, isTe) {
         <div class="tool-detail-header">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
             <h3 style="margin:0;">${isTe ? '🔄 ద్రవ పరిమాణం & వాల్యూమ్' : '🔄 Liquid & Volume'}</h3>
-            <span class="tool-tag-pill" style="background:#e0e7ff; color:#4338ca; padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Converters</span>
+            <span class="tool-tag-pill badge-info" style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Converters</span>
           </div>
           <p>${isTe ? 'భారతీయ మరియు అంతర్జాతీయ ప్రామాణిక యూనిట్లతో ద్రవ పరిమాణాలు, CFT, మరియు వాటర్ ట్యాంక్ కెపాసిటీ లెక్కించండి.' : 'Convert between standard units with high-precision Indian and metric standards.'}</p>
         </div>

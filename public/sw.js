@@ -1,12 +1,12 @@
-const CACHE_NAME = 'agrocalc-v46';
+const CACHE_NAME = 'agrocalc-v47';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
-  './css/tokens.css?v=46',
+  './css/tokens.css?v=47',
   './style.css',
-  './style.css?v=46',
-  './app.js?v=45',
+  './style.css?v=47',
+  './app.js?v=47',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
