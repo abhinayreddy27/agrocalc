@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="agrocalc-build" content="signature-local-v82">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#087C50">
-  <meta name="description" content="AgroCalc 2.0 - India's All-in-One Kisan & Universal Calculator Platform: 101+ offline calculators, live mandi prices, village weather, farm manager, crop disease guide & government schemes in English and Telugu.">
+  <meta name="description" content="AgroCalc 2.0 - India's All-in-One Kisan & Universal Calculator Platform: 107 offline calculators, live mandi prices, village weather, farm manager, crop disease guide & government schemes in English and Telugu.">
   <meta name="keywords" content="AgroCalc, Telangana farmer calculator, Dharani land converter, vaddi calculator, mandi prices, village weather, PM-KISAN, fertilizer NPK calculator, Telugu calculator">
   <meta property="og:title" content="AgroCalc 2.0 - India's All-in-One Calculator & Farmer Platform">
   <meta property="og:description" content="Offline calculators for farmers & everyone in India, live village weather, mandi market prices, farm income tracker, crop calendar & schemes.">
@@ -23,7 +24,7 @@
   <link rel="stylesheet" href="css/tokens.css?v=51">
   <link rel="stylesheet" href="style.css?v=72">
   <link rel="stylesheet" href="css/workspace.css?v=58">
-  <link rel="stylesheet" href="css/signature.css?v=65">
+  <link rel="stylesheet" href="css/signature.css?v=70">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -44,12 +45,13 @@
   <noscript>
     <div style="padding:1.25rem;max-width:860px;margin:1rem auto;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;border-radius:12px;line-height:1.5;">
       <strong>AgroCalc - Kisan & Universal Super Calculator</strong><br>
-      AgroCalc provides 101+ offline-capable bilingual (English & Telugu) calculators for Telangana & Indian farmers and households: Village Vaddi interest, Dharani land unit conversion (Guntas, Gajam, Acres, Cents), Paddy & Mirchi Kaata, NPK fertilizer & spray dosage, KCC crop loan, EMI, SIP, FD/RD, Post Office RD, SSY, GST, electricity bill, live village weather, mandi prices, Farm Manager, and <a href="./gold-silver-rates.html">Official IBJA Gold & Silver Rates</a>. Please enable JavaScript to use interactive calculators and offline caching.
+      AgroCalc provides 107 offline-capable bilingual (English & Telugu) calculators for Telangana & Indian farmers and households: Village Vaddi interest, Dharani land unit conversion (Guntas, Gajam, Acres, Cents), Paddy & Mirchi Kaata, NPK fertilizer & spray dosage, KCC crop loan, EMI, SIP, FD/RD, Post Office RD, SSY, GST, electricity bill, live village weather, mandi prices, Farm Manager, and <a href="./gold-silver-rates.html">Official IBJA Gold & Silver Rates</a>. Please enable JavaScript to use interactive calculators and offline caching.
     </div>
   </noscript>
-  <div id="sw-update-banner" class="offline-status-banner" style="display:none;background:#15803d;color:#fff;text-align:center;padding:0.55rem 1rem;" role="status" aria-live="polite">
-    <span>🔄 A new version of AgroCalc is available!</span>
-    <button type="button" id="btn-sw-reload" style="margin-left:0.6rem;padding:0.35rem 0.85rem;border:none;border-radius:8px;background:#fff;color:#15803d;font-weight:800;cursor:pointer;">Update Now</button>
+  <div id="sw-update-banner" hidden>
+    <span id="sw-update-message" role="status"></span>
+    <button type="button" id="btn-sw-reload">Update</button>
+    <button type="button" id="btn-sw-dismiss" aria-label="Dismiss update notice"><span data-svg-icon="close"></span></button>
   </div>
   <div class="app-shell">
     <!-- Collapsible App Sidebar (Desktop >=1024px expanded, Tablet 768-1023px icon rail) -->
@@ -212,8 +214,8 @@
         </section>
 
         <div class="signature-discovery">
-          <section id="category-tiles-section" class="signature-section signature-categories" aria-label="Browse by category"></section>
           <section id="quick-tiles-section" class="signature-section signature-popular" aria-label="Quick tools"></section>
+          <section id="category-tiles-section" class="signature-section signature-categories" aria-label="Browse by category"></section>
         </div>
 
               <nav class="region-tabs" id="region-nav" aria-label="Filter tools by region">
@@ -1417,19 +1419,19 @@
   <script defer src="js/db.js?v=44"></script>
   <script defer src="js/rates.config.js?v=67"></script>
   <script defer src="js/icons.js?v=44"></script>
-  <script defer src="app.js?v=74"></script>
-  <script defer src="js/core.js?v=67"></script>
-  <script defer src="js/exports.js?v=44"></script>
+  <script defer src="app.js?v=80"></script>
+  <script defer src="js/core.js?v=77"></script>
+  <script defer src="js/exports.js?v=45"></script>
   <script defer src="js/agri-tools.js?v=44"></script>
-  <script defer src="js/extra-tools.js?v=66"></script>
+  <script defer src="js/extra-tools.js?v=78"></script>
   <script defer src="js/price-compare.js?v=44"></script>
   <script defer src="js/live-agri.js?v=74"></script>
-  <script defer src="js/farm-manager.js?v=61"></script>
+  <script defer src="js/farm-manager.js?v=77"></script>
   <script defer src="js/disease-schemes.js?v=44"></script>
-  <script defer src="js/admin-panel.js?v=56"></script>
+  <script defer src="js/admin-panel.js?v=76"></script>
   <script defer src="js/bullion.js?v=63"></script>
-  <script defer src="js/platform.js?v=63"></script>
+  <script defer src="js/platform.js?v=64"></script>
   <script defer src="js/calculator-modes.js?v=56"></script>
-  <script defer src="js/calc-shell.js?v=63"></script>
+  <script defer src="js/calc-shell.js?v=65"></script>
 </body>
 </html>

@@ -89,6 +89,7 @@ async function testEngine(engine) {
           console.log('Tiles width input tap box: ' + Math.round(size.width) + ' × ' + Math.round(size.height) + ' px');
           assert.ok(size.width >= 44 && size.height >= 44, 'Tiles width input target');
         }
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
         await page.addScriptTag({ content: axeSource });
         const violations = await page.evaluate(async () => {
           const axeReport = await window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } });

@@ -241,3 +241,77 @@ html[lang="te"] .signature-hero h1 { max-width: 30ch; font-size: clamp(1.32rem, 
   .signature-app :is(.bottom-nav .nav-item, .signature-hero-actions button) { min-height: 44px; }
   .signature-app .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+#sw-update-banner:not([hidden]) {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 3px 12px;
+  color: var(--workspace-ink);
+  background: var(--workspace-tint);
+  border-bottom: 1px solid var(--workspace-rule);
+  font-size: .9rem;
+}
+#sw-update-banner button { min-width: 44px; min-height: 44px; padding-inline: 8px; color: inherit; }
+.signature-app .worksheet-validation:not([hidden]) {
+  margin-block: .75rem;
+  padding: .65rem .8rem;
+  border-inline-start: 3px solid currentColor;
+  color: var(--text-primary);
+  background: var(--workspace-tint);
+}
+.calc-panel-right:has(.output-card[data-result-valid="false"]) .receipt-tools-bar { opacity: .7; }
+.signature-app .receipt-tools-bar button:disabled { opacity: .65; cursor: not-allowed; }
+.signature-app .receipt-tools-bar :is(button, summary) svg { vertical-align: middle; }
+.signature-app .tool-breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--text-sub); }
+.signature-app .tool-breadcrumbs .bc-link { min-height: 44px; padding: 4px; border: 0; background: transparent; color: var(--workspace-forest); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.signature-app .tool-breadcrumbs .bc-current { overflow-wrap: anywhere; font-weight: 700; }
+.signature-app .tool-detail-header p a { text-decoration: underline; text-underline-offset: 3px; }
+.farm-workspace { display: grid; gap: 14px; min-width: 0; }
+.farm-workspace .platform-hero h2 { display: flex; align-items: center; gap: 8px; }
+.farm-workspace .platform-card { padding: clamp(12px, 2vw, 20px); border: 1px solid var(--workspace-rule); margin-block-end: 14px; }
+.farm-workspace .platform-card h4 { margin: 0 0 .75rem; }
+.farm-workspace .farm-storage { margin: 0; }
+.farm-storage p { margin: 0 0 .55rem; }
+.farm-workspace :is(.platform-tabs, .btn-export-pill) { gap: 8px; }
+.farm-workspace .platform-tabs { display: flex; flex-wrap: wrap; }
+.farm-workspace .platform-tab-btn {
+  min-height: 44px;
+  background: var(--workspace-paper);
+  color: var(--workspace-ink);
+  border: 1px solid var(--workspace-rule);
+  border-radius: 9px;
+  padding: 7px 13px;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.farm-workspace .platform-tab-btn[aria-pressed="true"] { font-weight: 750; background: var(--workspace-tint); border-color: var(--workspace-forest); }
+.farm-workspace .kpi-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.farm-workspace .kpi-tile { min-width: 0; padding: clamp(10px, 2vw, 18px); border: 1px solid var(--workspace-rule); }
+.farm-workspace .kpi-tile-lbl { color: var(--text-sub); font-size: .9rem; }
+.farm-workspace .kpi-tile-val { margin-top: .45rem; font-size: clamp(1.1rem, 2.3vw, 1.75rem); font-weight: 750; overflow-wrap: anywhere; }
+.farm-workspace .form-group { min-width: 0; }
+.farm-workspace .btn-modal-primary { min-height: 44px; margin-block-start: .6rem; }
+.farm-workspace .btn-modal-primary { padding-inline: 14px; border-radius: 9px; border: 1px solid var(--workspace-forest); background: var(--workspace-forest); color: var(--workspace-paper); font: inherit; font-weight: 700; }
+.farm-workspace .chart-bars-svg { width: min(100%, 380px); color: var(--workspace-ink); }
+.farm-workspace .data-table-wrap { max-width: 100%; overflow: auto; border: 1px solid var(--workspace-rule); border-radius: 9px; }
+.farm-workspace .data-table-wrap table { min-width: 29rem; }
+.farm-workspace .data-table-wrap [data-del-tx] { min-height: 44px; min-width: 44px; color: inherit; background: var(--workspace-paper); border: 1px solid var(--workspace-rule); border-radius: 8px; }
+.farm-workspace .data-table-wrap [data-del-tx] svg { vertical-align: middle; }
+.farm-filter { display: block; max-width: 20rem; margin-block: .65rem; }
+.farm-filter select { display: block; margin-block-start: .3rem; }
+html[lang="te"] .signature-app :is(.platform-hero h2, .tool-detail-header h3, .signature-hero h1) { line-height: 1.42; letter-spacing: 0; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .farm-workspace .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signature-app .calculator-modes button { min-inline-size: 44px; min-block-size: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .signature-app #tool-view-content :is(.form-control, .select-control) { min-inline-size: 44px; min-block-size: 44px; }
+}
+@media (max-width: 480px) {
+  #signature-home-search .search-box input { font-size: .91rem; }
+  html[lang="te"] .signature-app .signature-hero h1 { font-size: clamp(1.5rem, 7vw, 2.2rem); }
+}

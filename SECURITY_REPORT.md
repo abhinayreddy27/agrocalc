@@ -14,3 +14,9 @@ RC2 keeps the weather key server-only, validates coordinate ranges, uses a bound
 
 RC3 restricts the size and shape of signed staff tokens and rejects them at expiry. Local fixtures cover valid cookies, expired sessions, malformed cookies, malformed token structure, unauthorized access and cross-origin mutations. Netlify route rate limits are configured in code, but deployed enforcement and Cloudflare staff publishing were not verified. The default Cloudflare bullion routes return a structured disabled response, and the unapproved direct market scraper is off by default.
 
+## Local staff and SQLite
+
+The owner review server binds to loopback and checks Host, same-origin writes, input limits and staff roles. It uses random session tokens with hashed in-memory storage, four-hour expiry and HttpOnly, Secure, SameSite=Strict cookies. The SQLite database remains outside the public build. Tests verified disabled authentication without credentials, sign-in throttling, cookie and expiry handling, cross-origin rejection, role and record isolation, route and input handling, noindex and database persistence. The legacy Netlify farm synchronization route remains closed until authenticated farm-profile ownership is implemented.
+
+The latest npm audit reported zero known advisories. Active credentials and private data belong in ignored files outside the static asset directory. The public CSP still permits existing inline code. Hosted enforcement, browser/OS isolation outside loopback and a production identity backend remain separate verification gates.
+

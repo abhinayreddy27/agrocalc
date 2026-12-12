@@ -174,9 +174,14 @@
     }, 500);
   }
 
-  function collectActiveToolReport() {
-    const detail = document.getElementById('tool-view-content');
+  function collectActiveToolReport(detail = document.getElementById('tool-view-content')) {
     if (!detail) return null;
+    const isVisibleResult = (node) => {
+      for (let element = node; element && element !== detail; element = element.parentElement) {
+        if (element.hidden || element.dataset.resultValid === 'false' || global.getComputedStyle(element).display === 'none') return false;
+      }
+      return true;
+    };
     const title = detail.querySelector('h3')?.textContent?.trim() || 'AgroCalc Calculation';
     const inputs = [];
     detail.querySelectorAll('.form-group').forEach((grp) => {
@@ -191,25 +196,29 @@
     });
 
     const outputs = [];
-    const heroMain = detail.querySelector('.res-hero-main, .output-hero-val')?.textContent?.trim();
-    const heroSub = detail.querySelector('.res-hero-sub, .output-hero-label')?.textContent?.trim();
-    if (heroMain) outputs.push([heroSub || 'Result', heroMain]);
+    const hero = [...detail.querySelectorAll('.res-hero-main, .output-hero-val, .res-hero-val, #calc-result')]
+      .find(isVisibleResult);
+    const heroMain = hero?.textContent?.trim();
+    const heroSub = hero?.parentElement.querySelector('.res-hero-sub, .output-hero-label')?.textContent?.trim();
+    const usable = (value) => value && !/^(?:—+|--+|NaN|Infinity|undefined)$/i.test(value);
+    if (usable(heroMain)) outputs.push([heroSub || 'Result', heroMain]);
 
     detail.querySelectorAll('.breakdown-table-row, .breakdown-item').forEach((row) => {
+      if (!isVisibleResult(row)) return;
       const k = row.querySelector('.breakdown-row-label, .breakdown-label')?.textContent?.trim();
       const v = row.querySelector('.breakdown-row-val, .breakdown-val')?.textContent?.trim();
-      if (k && v) outputs.push([k, v]);
+      if (k && usable(v)) outputs.push([k, v]);
     });
 
-    return { title, inputs, outputs };
+    return outputs.length ? { title, inputs, outputs } : null;
   }
 
   function exportActiveToolPDF() {
     const report = collectActiveToolReport();
     if (!report) return;
-    const blob = buildPdfBlob(report.title, 'AgroCalc 2.0 Calculation Report (https://agrocalcc.netlify.app)', [
+    const blob = buildPdfBlob(report.title, 'AgroCalc Calculation Report (https://agrocalcc.pages.dev)', [
       { heading: 'Inputs', rows: report.inputs },
-      { heading: 'Results', rows: report.outputs.length ? report.outputs : [['Status', 'Run calculation first to populate breakdown']] }
+      { heading: 'Results', rows: report.outputs }
     ]);
     const slug = (global.STATE?.currentTool || 'calculation').replace(/[^a-z0-9-_]/gi, '_');
     triggerDownload(blob, `${slug}_report.pdf`);
@@ -233,6 +242,7 @@
     buildPdfBlob,
     buildExcelBlob,
     triggerDownload,
+    collectActiveToolReport,
     exportActiveToolPDF,
     exportActiveToolExcel
   };

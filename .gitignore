@@ -22,3 +22,4 @@ verify_dispatcher.js
 audit_renderers.js
 make_screenshots.js
 dist/
+.agrocalc-local/

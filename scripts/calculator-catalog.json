@@ -722,11 +722,11 @@
   "tool-plot": {
     "en": {
       "title": "Plot Area & Registration Breakdown",
-      "description": "Gajalu (Sq. Yd), Gunthas (121 sq. yd), Acres with 7.5% Stamp Duty, mutation, and brokerage."
+      "description": "Convert gajalu, gunthas and acres and estimate a plot budget using entered registration costs and brokerage."
     },
     "te": {
       "title": "ప్లాట్ కొనుగోలు & రిజిస్ట్రేషన్ ఖర్చులు",
-      "description": "గజాలు, గుంటలు, ఎకరాలు మరియు 7.5% స్టాంప్ డ్యూటీ, మ్యుటేషన్, బ్రోకరేజ్."
+      "description": "గజాలు, గుంటలు, ఎకరాలు మార్చి మీరు ఇచ్చిన రిజిస్ట్రేషన్ ఖర్చు, బ్రోకరేజీతో ప్లాట్ ధర అంచనా వేయండి."
     }
   },
   "tool-post-office": {

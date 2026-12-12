@@ -1,0 +1,254 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { randomBytes } = require('node:crypto');
+const catalog = require('../scripts/calculator-catalog.json');
+const { startLocal } = require('../scripts/local-server');
+const { chromium } = require(temporaryPackage('playwright'));
+const axe = require(temporaryPackage('axe-core')).source;
+const shots = process.env.AGRO_ACCEPTANCE_SHOTS;
+const version = 'agrocalc-v82';
+const id = 'signature-local-v82';
+
+function temporaryPackage(name) {
+  return process.env.PATH.split(path.delimiter).map(directory => path.resolve(directory, '..', name))
+    .find(directory => fs.existsSync(path.join(directory, 'package.json'))) || name;
+}
+
+function calculatorFixtures() {
+  const report = fs.readFileSync(path.resolve(__dirname, '../CALCULATION_VALIDATION.md'), 'utf8');
+  const fixtures = {};
+  for (const section of report.split(/^### /m)) {
+    const key = section.split(/\r?\n/)[0];
+    if (!catalog[key]) continue;
+    for (const match of section.matchAll(/^- \x60(\{.*\})\x60 → expected (.*), observed .*$/gm)) {
+      if (!/[0-9౦-౯]/.test(match[2])) continue;
+      const data = JSON.parse(match[1]);
+      if (!data.language || data.language === 'en') {
+        fixtures[key] = data;
+        break;
+      }
+    }
+  }
+  return fixtures;
+}
+
+async function checkVisibleResults(page, origin, language = 'en') {
+  const fixtures = calculatorFixtures();
+  fixtures['tool-water'] = { inputs: { 'vl-tank-shape': 'rect', 'tank-l': 2, 'tank-w': 2, 'tank-h': 3 }, output: '#vl-tank-out .res-hero-main' };
+  fixtures['tool-currency'] = { inputs: { 'cr-v': 2, 'cr-custom': 60 }, output: 'cr-res' };
+  const failures = [];
+  const root = page.locator('#tool-view-content');
+  for (const key of Object.keys(catalog)) {
+    await page.goto(origin + '/#/' + key.slice(5));
+    await page.waitForFunction(tool => window.STATE?.currentTool === tool, key);
+    await root.waitFor({ state: 'visible' });
+    const result = await page.evaluate(({ key, fixture }) => {
+      const content = document.getElementById('tool-view-content');
+      if (key === 'tool-calc') {
+        for (const key of ['[data-val="7"]', '[data-action="multiply"]', '[data-val="8"]', '[data-action="equals"]']) content.querySelector(key).click();
+        return document.getElementById('calc-result').innerText === '56' ? '56' : '';
+      }
+      for (const [field, value] of Object.entries(fixture?.inputs || fixture || {})) {
+        const element = document.getElementById(field) || document.getElementById('ex-' + field);
+        if (!element) continue;
+        element.value = value;
+        element.dispatchEvent(new Event(element.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      }
+      const button = content.querySelector('.btn-calc-large, .btn-calc-primary');
+      if (fixture?.run) {
+        for (const step of [].concat(fixture.run)) document.getElementById(step)?.click();
+      } else button?.click();
+      const selected = '.output-hero-val, .res-hero-val, .res-hero-main, .res-main-value, .breakdown-val, .calc-result-value, .result-value, #pc-result-box, #wrd-result-area .res-hero-sub, [id$="-output"]';
+      const specified = fixture?.output ? document.getElementById(fixture.output) || content.querySelector(fixture.output.startsWith('#') ? fixture.output : '#missing-fixture-result') : null;
+      if (key === 'tool-water') return specified?.innerText.includes('340') ? specified.innerText : '';
+      if (key === 'tool-words') return content.querySelector('#wrd-result-area .res-hero-sub')?.innerText.match(/[0-9౦-౯]/)?.[0] || '';
+      return [specified, ...content.querySelectorAll(selected)].filter(Boolean).find(element =>
+        element.getClientRects().length && getComputedStyle(element).visibility === 'visible' &&
+        /[0-9౦-౯]/.test(element.innerText) && !/NaN|Infinity|undefined/.test(element.innerText))?.innerText.trim();
+    }, { key, fixture: fixtures[key] });
+    if (!result) {
+      failures.push(key);
+      console.log('No visible result for ' + key + ': ' + (await root.innerText()).slice(-360).replace(/\s+/g, ' '));
+    }
+  }
+  console.log('Visible calculator results [' + language + ']: ' + (107 - failures.length) + '/107' + (failures.length ? ' | ' + failures.join(', ') : ''));
+  return failures;
+}
+
+async function captureScreens(page, origin, password) {
+  if (!shots) return;
+  fs.mkdirSync(shots, { recursive: true });
+  const take = async (name, route, ready, action) => {
+    await page.goto(origin + route);
+    if (ready) await page.locator(ready).first().waitFor();
+    if (action) await action();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.screenshot({ path: path.join(shots, name + '.jpg'), type: 'jpeg', quality: 86, animations: 'disabled', fullPage: name === 'my-farm' });
+  };
+  for (const [name, width, height] of [['desktop',1440,900],['mobile',390,844],['tablet',768,1024]]) {
+    await page.setViewportSize({ width, height });
+    await take(name + '-homepage', '/', '#workspace-title', async () => {
+      const dimensions = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      assert.ok(dimensions[0] <= dimensions[1], name + ' homepage overflow');
+      assert.equal(await page.locator('#quick-tiles-section [data-open-tool]').count(), 6);
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await take('calculator-directory', '/calculators/', '.directory-grid a');
+  await take('scientific-calculator', '/#/calc', '#calc-result', async () => {
+    const keypad = page.locator('#tool-view-content');
+    assert.equal(await keypad.locator('.calc-mode-segmented').count(), 1);
+    await keypad.locator('[data-calc-mode="sci"]').click();
+    await page.keyboard.type('7*8');
+    await page.keyboard.press('Enter');
+    assert.equal(await keypad.locator('#calc-result').innerText(), '56');
+  });
+  await take('emi-results', '/#/loan', '#ln-emi');
+  await take('paddy-results', '/#/paddy', '#pd-net');
+  await take('my-farm', '/?view=farm-manager', '.farm-workspace', async () => {
+    assert.match(await page.locator('.kpi-tile').last().innerText(), /0 \(0\.0 ac\)/);
+    await page.locator('#tx-title').fill('Example produce sale');
+    await page.locator('#tx-amount').fill('1250.50');
+    await page.locator('#tx-kind').selectOption('income');
+    await page.locator('#btn-tx-add').click();
+    await page.getByText('Example produce sale').waitFor();
+  });
+  await take('debt-tracker', '/?view=farm-manager', '[data-fm-tab="debts"]', async () => {
+    await page.locator('[data-fm-tab="debts"]').click();
+    await page.locator('.farm-debt-form').first().waitFor();
+    await page.locator('#farm-debt-form [name="title"]').fill('Example farm loan');
+    await page.locator('#farm-debt-form [name="principal"]').fill('10000');
+    await page.locator('#farm-debt-form button').click();
+    await page.getByText('Example farm loan').waitFor();
+  });
+  await take('settings', '/', '#btn-settings-open', () => page.locator('#btn-settings-open').click());
+  await take('staff-dashboard', '/?view=admin', '#adm-pass', async () => {
+    await page.locator('#adm-pass').fill(password);
+    await page.locator('#btn-adm-login').click();
+    await page.locator('#btn-adm-logout').waitFor();
+  });
+  await take('telugu-homepage', '/', '#workspace-title', async () => {
+    await page.locator('#lang-toggle-btn').click();
+    await page.waitForFunction(() => document.documentElement.lang === 'te');
+  });
+  await take('dark-mode', '/', '#workspace-title', async () => {
+    await page.locator('#lang-toggle-btn').click();
+    await page.locator('#btn-settings-open').click();
+    await page.locator('[data-theme-choice="dark"]').click();
+    await page.keyboard.press('Escape');
+  });
+  await take('weather-unavailable', '/?view=weather', '#wx-village-input', async () => {
+    await page.locator('#wx-village-input').fill('Suryapet');
+    const response = page.waitForResponse(item => item.url().includes('/api/weather'));
+    await page.locator('#btn-wx-search').click();
+    assert.equal((await response).status(), 503);
+    await page.waitForFunction(() => /unavailable|not configured/i.test(document.getElementById('wx-results-area').textContent));
+  });
+  await take('search-results', '/', '#tool-search', async () => {
+    await page.locator('#tool-search').fill('Paddy');
+    await page.locator('#search-autocomplete').waitFor();
+  });
+}
+
+async function checkWaitingUpdate(browser) {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'agrocalc-acceptance-'));
+  const assets = path.join(temporary, 'dist');
+  fs.cpSync(path.resolve(__dirname, '../dist'), assets, { recursive: true });
+  const worker = path.join(assets, 'sw.js');
+  const current = fs.readFileSync(worker, 'utf8');
+  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v81'));
+  const app = await startLocal({ port: 0, filename: ':memory:', assets, env: {} });
+  const returning = await browser.newContext();
+  try {
+    const page = await returning.newPage();
+    await page.goto(app.origin);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    assert.equal(await page.locator('#sw-update-banner').isVisible(), false);
+    await page.evaluate(() => {
+      localStorage.setItem('omni_lang', 'te');
+      localStorage.setItem('omni_theme', 'amoled');
+      localStorage.setItem('agrocalc_theme_mode', 'amoled');
+      localStorage.setItem('agrocalc_recent_tools', '["tool-loan"]');
+    });
+    fs.writeFileSync(worker, current);
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await page.locator('#sw-update-banner').waitFor();
+    assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state), 'installed');
+    await page.locator('#btn-sw-dismiss').click();
+    assert.equal(await page.locator('#sw-update-banner').isVisible(), false);
+    await page.reload();
+    await page.locator('#sw-update-banner').waitFor();
+    await page.locator('#btn-sw-reload').click();
+    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v81'), version);
+    await page.locator('#sw-update-banner').waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => localStorage.getItem('omni_lang')), 'te');
+    assert.match(await page.evaluate(() => localStorage.getItem('agrocalc_recent_tools')), /tool-loan/);
+    await returning.setOffline(true);
+    await page.goto(app.origin + '/#/loan');
+    assert.match(await page.locator('#ln-emi').innerText(), /[0-9౦-౯]/);
+    console.log('Returning profile: genuine waiting update, dismissal, activation, old cache cleanup, language and history preservation, offline EMI passed');
+  } finally {
+    await returning.close();
+    await app.close();
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+(async () => {
+  const password = randomBytes(30).toString('hex');
+  const app = await startLocal({ port: Number(process.env.AGRO_ACCEPTANCE_PORT || 4222), filename: ':memory:',
+    env: { AGRO_LOCAL_ADMIN_PASSWORD: password } });
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(7500);
+  page.on('dialog', dialog => dialog.dismiss());
+  try {
+    await page.goto(app.origin);
+    assert.equal(await page.locator('meta[name="agrocalc-build"]').getAttribute('content'), id);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    assert.equal(await page.locator('#sw-update-banner').isVisible(), false);
+    console.log('Clean browser: ' + id + ' at ' + app.origin + ' with ' + version);
+    const results = await checkVisibleResults(page, app.origin);
+    await page.goto(app.origin + '/#/paddy');
+    await page.locator('#pd-bags').fill('-1');
+    await page.locator('#pd-output-status').waitFor();
+    assert.equal(await page.locator('#pd-output').isVisible(), false);
+    assert.equal(await page.locator('#btn-tool-receipt-png').isDisabled(), true);
+    await page.locator('#pd-bags').fill('100');
+    assert.match(await page.locator('#pd-net').innerText(), /94,513/);
+    await page.goto(app.origin + '/#/loan');
+    await page.locator('#ln-a').fill('');
+    await page.locator('#ln-output-status').waitFor();
+    assert.equal(await page.locator('#btn-tool-copy-link').isDisabled(), true);
+    await page.goto(app.origin + '/calculators/');
+    assert.equal(await page.locator('[data-directory-card]').count(), 107);
+    await page.locator('#directory-search').fill('పంట');
+    const matches = await page.locator('[data-directory-card]:visible').count();
+    assert.ok(matches > 0 && matches < 107);
+    await page.addScriptTag({ content: axe });
+    const issues = await page.evaluate(async () => (await axe.run()).violations.map(issue => issue.id));
+    console.log('Directory Telugu search passed; axe violations: ' + JSON.stringify(issues));
+    await captureScreens(page, app.origin, password);
+    const telugu = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await telugu.addInitScript(() => localStorage.setItem('omni_lang', 'te'));
+    try {
+      const teluguPage = await telugu.newPage();
+      teluguPage.on('dialog', dialog => dialog.dismiss());
+      await teluguPage.goto(app.origin);
+      assert.equal(await teluguPage.locator('html').getAttribute('lang'), 'te');
+      results.push(...await checkVisibleResults(teluguPage, app.origin, 'te'));
+    } finally {
+      await telugu.close();
+    }
+    await checkWaitingUpdate(browser);
+    assert.deepEqual(results, []);
+  } finally {
+    await browser.close();
+    await app.close();
+  }
+})().catch(error => { console.error(error.message); process.exitCode = 1; });

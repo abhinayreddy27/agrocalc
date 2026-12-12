@@ -179,6 +179,20 @@ for (const lang of ['en', 'te']) {
   window.openTool('tool-paddy');
   document.getElementById('btn-run-paddy').click();
   assert.ok(document.getElementById('pd-qnt').textContent.includes('39.42 Qnt'), 'Paddy failed');
+  assert.equal(document.getElementById('pd-gross-kg').textContent, '4000.00 kg');
+  assert.equal(document.getElementById('pd-tare-kg').textContent, '58.00 kg');
+
+  window.openTool('tool-water');
+  document.getElementById('tank-l').value = '-1';
+  document.getElementById('tank-l').dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.equal(document.getElementById('vl-tank-out').dataset.resultValid, 'false');
+
+  window.openTool('tool-words');
+  const amountInWords = document.getElementById('wrd-in');
+  amountInWords.value = '-1249.5';
+  amountInWords.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.match(document.getElementById('wrd-result-area').textContent, /Minus One Thousand Two Hundred Forty Nine Rupees and Fifty Paise Only/);
+  assert.match(document.getElementById('wrd-result-area').textContent, /-1,249\.5/);
 
   // 3. Fertilizer
   window.openTool('tool-fertilizer');
@@ -293,7 +307,8 @@ for (const lang of ['en', 'te']) {
   assert.ok(mdTxt.includes('Fetch Live Mandi Prices') && !mdTxt.includes('Quick Telangana Towns'), 'Mandi view must be unmerged from Weather');
   window.openPlatformSection('farm-manager');
   const fmTxt = document.getElementById('platform-view-content').textContent;
-  assert.ok(fmTxt.includes('My Farm Manager') && fmTxt.includes('Export JSON') && fmTxt.includes('Export CSV') && fmTxt.includes('Not backed up yet'), 'Farm Manager backup controls failed');
+  assert.ok(fmTxt.includes('My Farm') && fmTxt.includes('Export JSON') && fmTxt.includes('Export CSV') && fmTxt.includes('No file backup yet.'), 'Farm Manager backup controls failed');
+  assert.ok(fmTxt.includes('Cloud sync is unavailable.') && !document.getElementById('btn-fm-sync'), 'Hosted view must disclose that cloud sync is unavailable');
   window.openPlatformSection('crop-disease');
   assert.ok(document.getElementById('platform-view-content').textContent.includes('Paddy Leaf & Neck Blast'), 'Crop Disease failed');
   window.openPlatformSection('schemes');

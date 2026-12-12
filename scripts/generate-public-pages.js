@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const catalog = require('./calculator-catalog.json');
 const modeGroups = require('../public/js/calculator-modes.js');
+const { CATEGORIES, getToolCategory } = require('../public/js/calc-shell.js');
 
 const output = path.resolve(__dirname, '..', 'public');
 const origin = 'https://agrocalcc.pages.dev';
@@ -45,7 +46,7 @@ function page(route, title, description, content) {
   <meta property="og:image" content="${origin}/screenshots/screenshot-wide.png">
   <link rel="icon" href="/icons/favicon.png">
   <link rel="stylesheet" href="/css/workspace.css?v=58">
-</head>
+${route === '/calculators/' ? '  <link rel="stylesheet" href="/css/directory.css?v=1"><script defer src="/js/directory.js?v=1"></script>\n' : ''}</head>
 <body class="agro-workspace">
   <a class="workspace-action agro-skip-link" href="#main">Skip to content</a>
   <div class="public-page">
@@ -137,7 +138,7 @@ for (const [id, { en, te }] of Object.entries(catalog)) {
   const teluguDescription = publicTitles[slug] ? '' : te.description;
   const related = (relatedGroups.find((group) => group.includes(slug)) || [])
     .filter((item) => item !== slug && catalog['tool-' + item]).slice(0, 5);
-  directoryEntries.push({ route, title });
+  directoryEntries.push({ route, title, description, te, category: getToolCategory(id) });
   page(route, title, description || title, `<article>
     <h1>${escape(title)}</h1>
     <p>${escape(description)}</p>
@@ -150,8 +151,11 @@ for (const [id, { en, te }] of Object.entries(catalog)) {
 }
 
 directoryEntries.sort((a, b) => a.title.localeCompare(b.title, 'en'));
-page('/calculators/', 'Calculator directory', 'Browse AgroCalc’s farming, land, business, science and household calculators in English and Telugu.', `<article><h1>Calculator directory</h1><p>Choose a calculator to see what it does and open the interactive tool.</p></article>
-    <ul class="public-directory">${directoryEntries.map(({ route, title }) => `<li><a href="${route}">${escape(title)}</a></li>`).join('\n')}</ul>`);
+page('/calculators/', 'Calculator directory', 'Browse AgroCalc’s farming, land, business, science and household calculators in English and Telugu.', `<article class="directory-hero"><h1>Calculator directory</h1><p>Browse ${directoryEntries.length} calculators for farming, land, money and everyday use.</p>
+    <div id="directory-search-panel" hidden><label for="directory-search">Search calculators in English or Telugu</label><input id="directory-search" type="search" autocomplete="off"><p id="directory-status" role="status"></p></div></article>
+    <nav class="directory-categories" aria-label="Calculator categories">${CATEGORIES.map(({ id, en }) => `<a data-directory-category-link href="#directory-${id}">${escape(en)}</a>`).join('')}</nav>
+    ${CATEGORIES.map(({ id, en }) => `<section class="directory-section" id="directory-${id}" aria-labelledby="directory-heading-${id}"><h2 id="directory-heading-${id}">${escape(en)}</h2>
+      <ul class="directory-grid">${directoryEntries.filter(entry => entry.category === id).map(({ route, title, description, te }) => `<li data-directory-card data-directory-te="${escape(te.title + ' ' + te.description)}"><a href="${route}">${escape(title)}</a><p>${escape(description)}</p></li>`).join('\n')}</ul></section>`).join('\n')}`);
 
 save('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

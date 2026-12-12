@@ -52,7 +52,7 @@
       const res = await fetch('/api/admin/news', { cache: 'no-cache' });
       if (!res.ok) return [];
       const data = await res.json();
-      if (Array.isArray(data.items) && data.items.length) {
+      if (Array.isArray(data.items)) {
         const mapped = data.items.map((row) => ({
           id: row.id,
           isCustom: true,
@@ -145,7 +145,7 @@
     authBox.innerHTML = `
       <div class="source-badge-strip">
         <span>🟢 Signed in as <strong>${global.escapeHtml(sessionState.role)}</strong> • Session expires ${sessionState.expiresAt ? new Date(sessionState.expiresAt).toLocaleTimeString('en-IN') : ''}</span>
-        <button type="button" class="btn-export-pill" id="btn-adm-logout">🚪 Sign Out</button>
+        <button type="button" class="btn-export-pill" id="btn-adm-logout">🚪 ${t('Sign Out', 'నిష్క్రమించండి')}</button>
       </div>
     `;
     document.getElementById('btn-adm-logout').onclick = async () => {
@@ -155,11 +155,11 @@
 
     workBox.innerHTML = `
       <div class="platform-tabs staff-tabs" aria-label="${t('Staff tools', 'సిబ్బంది సాధనాలు')}">
-        <button type="button" class="platform-tab-btn ${activeAdminTab === 'news' ? 'active' : ''}" data-adm-tab="news">📰 News & Alerts</button>
-        <button type="button" class="platform-tab-btn ${activeAdminTab === 'bullion' ? 'active' : ''}" data-adm-tab="bullion">🪙 IBJA Bullion</button>
-        <button type="button" class="platform-tab-btn ${activeAdminTab === 'content' ? 'active' : ''}" data-adm-tab="content">🛠️ Calculators, Crops & Schemes</button>
-        <button type="button" class="platform-tab-btn ${activeAdminTab === 'health' ? 'active' : ''}" data-adm-tab="health">🩺 API Health Monitor</button>
-        <button type="button" class="platform-tab-btn ${activeAdminTab === 'feedback' ? 'active' : ''}" data-adm-tab="feedback">💬 Feedback Triage</button>
+        <button type="button" class="platform-tab-btn ${activeAdminTab === 'news' ? 'active' : ''}" data-adm-tab="news">📰 ${t('News & Alerts', 'వార్తలు, హెచ్చరికలు')}</button>
+        ${sessionState.local ? '' : `<button type="button" class="platform-tab-btn ${activeAdminTab === 'bullion' ? 'active' : ''}" data-adm-tab="bullion">🪙 IBJA Bullion</button>`}
+        <button type="button" class="platform-tab-btn ${activeAdminTab === 'content' ? 'active' : ''}" data-adm-tab="content">🛠️ ${t('Calculators, Crops & Schemes', 'కాలిక్యులేటర్లు, పంటలు, పథకాలు')}</button>
+        <button type="button" class="platform-tab-btn ${activeAdminTab === 'health' ? 'active' : ''}" data-adm-tab="health">🩺 ${t('API Health Monitor', 'సేవల స్థితి')}</button>
+        <button type="button" class="platform-tab-btn ${activeAdminTab === 'feedback' ? 'active' : ''}" data-adm-tab="feedback">💬 ${t('Feedback Triage', 'అభిప్రాయాలు')}</button>
       </div>
       <div id="adm-tab-body"></div>
     `;
@@ -174,26 +174,27 @@
 
     const tabBody = document.getElementById('adm-tab-body');
 
+    if (sessionState.local && activeAdminTab === 'bullion') activeAdminTab = 'news';
     if (activeAdminTab === 'news') {
       const existingNews = await syncPublishedNews();
       tabBody.innerHTML = `
         <div class="platform-card">
           <h4>📢 Publish News / Weather / Mandi Alert (Server-Authenticated)</h4>
           <div class="form-grid-2" style="margin-top:0.5rem;">
-            <div class="form-group"><label>Title *</label><input type="text" id="an-title" class="form-control"></div>
-            <div class="form-group"><label>Category</label><select id="an-cat" class="select-control"><option value="tg-news">Telangana News</option><option value="india-news">India News</option><option value="schemes">Govt Scheme</option><option value="weather">Weather Advisory</option><option value="mandi">Mandi Alert</option></select></div>
+            <div class="form-group"><label for="an-title">Title *</label><input type="text" id="an-title" class="form-control"></div>
+            <div class="form-group"><label for="an-cat">Category</label><select id="an-cat" class="select-control"><option value="tg-news">Telangana News</option><option value="india-news">India News</option><option value="schemes">Govt Scheme</option><option value="weather">Weather Advisory</option><option value="mandi">Mandi Alert</option></select></div>
           </div>
           <div class="form-grid-3">
-            <div class="form-group"><label>Tag</label><input type="text" id="an-tag" class="form-control" value="UPDATE"></div>
-            <div class="form-group"><label>Video URL (http/https only)</label><input type="url" id="an-vid" class="form-control" placeholder="https://youtube.com/..."></div>
-            <div class="form-group"><label>Official Portal URL (http/https only)</label><input type="url" id="an-url" class="form-control" placeholder="https://dharani.telangana.gov.in"></div>
+            <div class="form-group"><label for="an-tag">Tag</label><input type="text" id="an-tag" class="form-control" value="UPDATE"></div>
+            <div class="form-group"><label for="an-vid">Video URL (http/https only)</label><input type="url" id="an-vid" class="form-control" placeholder="https://youtube.com/..."></div>
+            <div class="form-group"><label for="an-url">Official Portal URL (http/https only)</label><input type="url" id="an-url" class="form-control" placeholder="https://dharani.telangana.gov.in"></div>
           </div>
-          <div class="form-group"><label>Content *</label><textarea id="an-body" class="form-control" rows="3"></textarea></div>
-          <div class="form-group" style="display:flex; align-items:center; gap:0.5rem; margin:0.4rem 0 0.8rem;">
+          <div class="form-group"><label for="an-body">Content *</label><textarea id="an-body" class="form-control" rows="3"></textarea></div>
+          ${sessionState.local ? `<p>${t('Local preview only. No notifications are sent.', 'స్థానిక ప్రివ్యూ. నోటిఫికేషన్లు పంపబడవు.')}</p>` : `<div class="form-group" style="display:flex; align-items:center; gap:0.5rem; margin:0.4rem 0 0.8rem;">
             <input type="checkbox" id="an-push" style="width:18px; height:18px;">
             <label for="an-push" style="margin:0; font-weight:600;">🔔 Authorize browser notification alert for this verified bulletin</label>
-          </div>
-          <button type="button" class="btn-modal-primary" id="btn-an-pub">📢 Publish to Database</button>
+          </div>`}
+          <button type="button" class="btn-modal-primary" id="btn-an-pub">📢 ${t('Publish to Database', 'డేటాబేస్‌లో ప్రచురించండి')}</button>
         </div>
 
         <div class="platform-card">
@@ -206,7 +207,7 @@
                   <tr>
                     <td>${global.escapeHtml(item.tag || '')}</td>
                     <td><strong>${global.escapeHtml(item.title || '')}</strong></td>
-                    <td>${global.escapeHtml(item.date || '')}</td>
+                    <td>${global.escapeHtml(item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : (item.date || ''))}</td>
                     <td>${sessionState.role === 'admin' ? `<button type="button" class="btn-dev-delete" data-del-news="${global.escapeHtml(item.id)}">🗑️ Delete</button>` : 'Editor (Read-only)'}</td>
                   </tr>
                 `).join('') : '<tr><td colspan="4">No server-published articles yet.</td></tr>'}
@@ -296,14 +297,14 @@
           <h4>🛠️ Auditable Rate Correction (Admin Role Only)</h4>
           <p style="font-size:0.82rem; color:var(--text-muted);">Every manual correction records the old rate, new rate, staff identity, timestamp, and mandatory reason in <code>bullion_audit_log</code>.</p>
           <div class="form-grid-3" style="margin-top:0.5rem;">
-            <div class="form-group"><label>Metal</label><select id="bc-metal" class="select-control"><option value="gold">Gold</option><option value="silver">Silver</option></select></div>
-            <div class="form-group"><label>Purity</label><select id="bc-purity" class="select-control"><option value="999">999</option><option value="995">995</option><option value="916">916</option><option value="750">750</option><option value="585">585</option></select></div>
-            <div class="form-group"><label>Session</label><select id="bc-session" class="select-control"><option value="AM">AM</option><option value="PM">PM</option></select></div>
+            <div class="form-group"><label for="bc-metal">Metal</label><select id="bc-metal" class="select-control"><option value="gold">Gold</option><option value="silver">Silver</option></select></div>
+            <div class="form-group"><label for="bc-purity">Purity</label><select id="bc-purity" class="select-control"><option value="999">999</option><option value="995">995</option><option value="916">916</option><option value="750">750</option><option value="585">585</option></select></div>
+            <div class="form-group"><label for="bc-session">Session</label><select id="bc-session" class="select-control"><option value="AM">AM</option><option value="PM">PM</option></select></div>
           </div>
           <div class="form-grid-3">
-            <div class="form-group"><label>Rate Date</label><input type="date" id="bc-date" class="form-control" value="${st.kolkataDate || new Date().toISOString().slice(0, 10)}"></div>
-            <div class="form-group"><label>Verified Rate (₹)</label><input type="number" id="bc-rate" class="form-control" step="0.01" min="1"></div>
-            <div class="form-group"><label>Audit Reason * (8+ chars)</label><input type="text" id="bc-reason" class="form-control" placeholder="e.g. Official IBJA circular correction"></div>
+            <div class="form-group"><label for="bc-date">Rate Date</label><input type="date" id="bc-date" class="form-control" value="${st.kolkataDate || new Date().toISOString().slice(0, 10)}"></div>
+            <div class="form-group"><label for="bc-rate">Verified Rate (₹)</label><input type="number" id="bc-rate" class="form-control" step="0.01" min="1"></div>
+            <div class="form-group"><label for="bc-reason">Audit Reason * (8+ chars)</label><input type="text" id="bc-reason" class="form-control" placeholder="e.g. Official IBJA circular correction"></div>
           </div>
           <button type="button" class="btn-modal-primary" id="btn-adm-ibja-correct">📝 Submit Audited Correction</button>
         </div>
@@ -377,11 +378,11 @@
         <div class="platform-card">
           <h4>🛠️ Manage Calculators, Crops, Schemes & Content Sources</h4>
           <div class="form-grid-2" style="margin-top:0.5rem;">
-            <div class="form-group"><label>Item Type</label><select id="ac-type" class="select-control"><option value="calculator">Calculator / Category</option><option value="crop">Crop Info</option><option value="scheme">Govt Scheme</option><option value="source">API / Official Source</option></select></div>
-            <div class="form-group"><label>Title / Identifier</label><input type="text" id="ac-title" class="form-control" placeholder="e.g. Paddy MSP 2026-27"></div>
+            <div class="form-group"><label for="ac-type">Item Type</label><select id="ac-type" class="select-control"><option value="calculator">Calculator / Category</option><option value="crop">Crop Info</option><option value="scheme">Govt Scheme</option><option value="source">API / Official Source</option></select></div>
+            <div class="form-group"><label for="ac-title">Title / Identifier</label><input type="text" id="ac-title" class="form-control" placeholder="e.g. Paddy MSP 2026-27"></div>
           </div>
-          <div class="form-group"><label>JSON Metadata / Notes</label><textarea id="ac-json" class="form-control" rows="3" placeholder='{"source":"agricoop.nic.in","rate":2320}'></textarea></div>
-          <button type="button" class="btn-modal-primary" id="btn-ac-save">💾 Save Content Record</button>
+          <div class="form-group"><label for="ac-json">JSON Metadata / Notes</label><textarea id="ac-json" class="form-control" rows="3" placeholder='{"source":"agricoop.nic.in","rate":2320}'></textarea></div>
+          <button type="button" class="btn-modal-primary" id="btn-ac-save" ${sessionState.local && sessionState.role !== 'admin' ? 'disabled' : ''}>💾 ${t('Save Content Record', 'సమాచార నమోదును భద్రపరచండి')}</button>
           <div id="ac-list" style="margin-top:0.75rem;"></div>
         </div>
       `;
@@ -398,7 +399,12 @@
       loadContent();
       document.getElementById('btn-ac-save').onclick = async () => {
         let payload = {};
-        try { payload = JSON.parse(document.getElementById('ac-json').value || '{}'); } catch {}
+        try {
+          payload = JSON.parse(document.getElementById('ac-json').value || '{}');
+        } catch {
+          global.AgroLegacy?.showToast(t('Enter valid JSON metadata.', 'సరైన JSON వివరాలను నమోదు చేయండి.'));
+          return;
+        }
         const res = await fetch('/api/admin/content', {
           method: 'POST',
           credentials: 'include',
@@ -522,11 +528,11 @@
       </div>
       <div class="platform-card">
         <div class="form-grid-3">
-          <div class="form-group"><label>${isTe ? 'పేరు' : 'Your Name'}</label><input type="text" id="fb-name" class="form-control" placeholder="Name"></div>
-          <div class="form-group"><label>${isTe ? 'గ్రామం / జిల్లా' : 'Village / District'}</label><input type="text" id="fb-village" class="form-control" placeholder="e.g. Suryapet"></div>
-          <div class="form-group"><label>${isTe ? 'వర్గం' : 'Category'}</label><select id="fb-cat" class="select-control"><option value="general">General</option><option value="calculator">Calculator Rate / Formula Issue</option><option value="mandi">Mandi / Weather Data</option><option value="translation">Telugu Translation</option></select></div>
+          <div class="form-group"><label for="fb-name">${isTe ? 'పేరు' : 'Your Name'}</label><input type="text" id="fb-name" class="form-control" placeholder="Name"></div>
+          <div class="form-group"><label for="fb-village">${isTe ? 'గ్రామం / జిల్లా' : 'Village / District'}</label><input type="text" id="fb-village" class="form-control" placeholder="e.g. Suryapet"></div>
+          <div class="form-group"><label for="fb-cat">${isTe ? 'వర్గం' : 'Category'}</label><select id="fb-cat" class="select-control"><option value="general">General</option><option value="calculator">Calculator Rate / Formula Issue</option><option value="mandi">Mandi / Weather Data</option><option value="translation">Telugu Translation</option></select></div>
         </div>
-        <div class="form-group"><label>${isTe ? 'వివరాలు *' : 'Details / Suggested Calculator *'}</label><textarea id="fb-msg" class="form-control" rows="3" placeholder="Share exact rate/value reference or new calculator idea..."></textarea></div>
+        <div class="form-group"><label for="fb-msg">${isTe ? 'వివరాలు *' : 'Details / Suggested Calculator *'}</label><textarea id="fb-msg" class="form-control" rows="3" placeholder="Share exact rate/value reference or new calculator idea..."></textarea></div>
         <button type="button" class="btn-modal-primary" id="btn-fb-send">📨 ${isTe ? 'ఫీడ్‌బ్యాక్ పంపండి' : 'Submit Feedback'}</button>
       </div>
     `;

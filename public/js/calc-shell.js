@@ -1233,14 +1233,14 @@
       bc.innerHTML = `
         <nav class="tool-breadcrumbs" aria-label="Breadcrumb">
           <button type="button" class="bc-link" id="bc-home-link">${getLang() === 'te' ? 'హోమ్' : 'Home'}</button>
-          <span>›</span>
+          <span aria-hidden="true">›</span>
           <button type="button" class="bc-link" id="bc-cat-link">${esc(catLabel)}</button>
-          <span>›</span>
-          <span class="bc-current">${esc(toolLabel)}</span>
+          <span aria-hidden="true">›</span>
+          <span class="bc-current" aria-current="page">${esc(toolLabel)}</span>
         </nav>
         <div style="display:flex; gap:0.4rem;">
-          <button type="button" class="btn-text-action" id="btn-tool-reset">${getLang() === 'te' ? 'రీసెట్' : 'Reset'}</button>
-          <button type="button" class="btn-text-action" id="btn-tool-print">${getLang() === 'te' ? 'ప్రింట్' : 'Print'}</button>
+          ${content.querySelector('[data-tool-reset]') ? '' : `<button type="button" class="btn-text-action" id="btn-tool-reset">${getLang() === 'te' ? 'రీసెట్' : 'Reset'}</button>`}
+          ${content.querySelector('[data-export-print]') ? '' : `<button type="button" class="btn-text-action" id="btn-tool-print">${getLang() === 'te' ? 'ప్రింట్' : 'Print'}</button>`}
         </div>
       `;
       content.prepend(bc);
@@ -1253,7 +1253,7 @@
         if (typeof global.openTool === 'function') global.openTool(toolId);
       });
       bc.querySelector('#btn-tool-print')?.addEventListener('click', () => {
-        if (typeof global.print === 'function') global.print();
+        if (global.AgroExports?.collectActiveToolReport(content)) global.print();
       });
     }
 
@@ -1282,9 +1282,6 @@
     const calcBtn = content.querySelector('.calc-panel-left .btn-calc-large, .tool-detail-card .btn-calc-large');
     if (calcBtn && !calcBtn.dataset.liveWired) {
       calcBtn.dataset.liveWired = '1';
-      if (/calculate|లెక్కించు/i.test(calcBtn.textContent || '')) {
-        calcBtn.innerHTML = `<span>💾</span> ${getLang() === 'te' ? 'రికార్డ్ సేవ్ చేయి' : 'Save Record'}`;
-      }
       const leftPanel = content.querySelector('.calc-panel-left') || content;
       leftPanel.querySelectorAll('input, select').forEach((inp) => {
         const triggerLive = () => {
@@ -1310,12 +1307,18 @@
       printMeta.style.display = 'none';
       rightPanel.prepend(printMeta);
 
+      const result = rightPanel.querySelector('.output-card, .result-box, .res-box, .calc-result-card, [id$="-output"]');
+      const hasResult = () => {
+        if (!result || result.hidden || result.dataset.resultValid === 'false' || global.getComputedStyle(result).display === 'none') return false;
+        const value = result.querySelector('.output-hero-val, .res-hero-val, .res-hero-main, .res-main-value, .result-value, .breakdown-val') || result;
+        return /[0-9౦-౯]/.test(value.textContent || '');
+      };
       const rcptBox = document.createElement('div');
       rcptBox.className = 'receipt-tools-bar';
       rcptBox.style.cssText = 'margin-top:10px; padding-top:10px; border-top:1px solid var(--card-border);';
       rcptBox.innerHTML = `
         <details class="surface-subtle" style="padding:8px 10px; margin-bottom:8px;">
-          <summary style="cursor:pointer; font-size:0.8rem; font-weight:700;">🧾 ${isTeLang ? 'రసీదు వివరాలు (ఐచ్ఛికం)' : 'Receipt Slip Details (Optional)'}</summary>
+          <summary style="cursor:pointer; font-size:0.8rem; font-weight:700;">${global.AgroIcons?.render('receipt') || ''} ${isTeLang ? 'రసీదు వివరాలు (ఐచ్ఛికం)' : 'Receipt Slip Details (Optional)'}</summary>
           <div class="form-grid-3" style="margin-top:8px; gap:6px;">
             <input type="text" id="rcpt-party" class="form-control" placeholder="${isTeLang ? 'రైతు / పేరు' : 'Farmer / Party Name'}" style="min-height:38px; font-size:0.82rem;">
             <input type="text" id="rcpt-village" class="form-control" placeholder="${isTeLang ? 'గ్రామం' : 'Village'}" style="min-height:38px; font-size:0.82rem;">
@@ -1323,11 +1326,17 @@
           </div>
         </details>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn-export-pill" id="btn-tool-receipt-png" style="flex:1;">🖼️ ${isTeLang ? 'రసీదు PNG' : 'Receipt PNG'}</button>
-          <button type="button" class="btn-export-pill" id="btn-tool-copy-link" style="flex:1;">🔗 ${isTeLang ? 'లింక్ కాపీ' : 'Copy Link'}</button>
+          <button type="button" class="btn-export-pill" id="btn-tool-receipt-png" style="flex:1;">${global.AgroIcons?.render('receipt') || ''} ${isTeLang ? 'రసీదు PNG' : 'Receipt PNG'}</button>
+          <button type="button" class="btn-export-pill" id="btn-tool-copy-link" style="flex:1;">${global.AgroIcons?.render('share') || ''} ${isTeLang ? 'లింక్ కాపీ' : 'Copy Link'}</button>
         </div>
       `;
       rightPanel.appendChild(rcptBox);
+      const syncResultActions = () => {
+        const valid = hasResult();
+        rcptBox.querySelectorAll('button').forEach(button => { button.disabled = !valid; });
+      };
+      if (result) new MutationObserver(syncResultActions).observe(result, { subtree: true, childList: true, characterData: true, attributes: true });
+      syncResultActions();
 
       const syncPrintMeta = () => {
         const p = document.getElementById('rcpt-party')?.value?.trim() || '';
@@ -1343,6 +1352,7 @@
       syncPrintMeta();
 
       document.getElementById('btn-tool-copy-link')?.addEventListener('click', () => {
+        if (!hasResult()) return;
         const slug = toolId.replace(/^tool-/, '');
         const qs = new URLSearchParams({ tool: slug });
         content.querySelectorAll('.calc-panel-left input[id], .calc-panel-left select[id]').forEach((el) => {
@@ -1354,6 +1364,7 @@
       });
 
       document.getElementById('btn-tool-receipt-png')?.addEventListener('click', async () => {
+        if (!hasResult()) return;
         try {
           const canvas = document.createElement('canvas');
           const rows = Array.from(rightPanel.querySelectorAll('.breakdown-table-row, .breakdown-item')).slice(0, 10);
@@ -1449,7 +1460,7 @@
         const strip = document.createElement('div');
         strip.className = 'related-tools-strip';
         strip.innerHTML = `
-          <div style="font-size:0.82rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;">Related Calculators</div>
+          <div style="font-size:0.82rem;font-weight:800;color:var(--text-muted);">${getLang() === 'te' ? 'ఇతర సంబంధిత లెక్కలు' : 'Related calculators'}</div>
           <div class="related-tools-row">
             ${related.map((r) => `<button type="button" class="cat-filter-chip" data-related-tool="${r.id}">${global.escapeHtml ? global.escapeHtml(r.title) : r.title}</button>`).join('')}
           </div>
@@ -1726,6 +1737,11 @@
     const totalTools = getAllToolEntries().length;
     const countChip = document.getElementById('hero-count-chip');
     if (countChip && totalTools > 0) countChip.textContent = `${totalTools} Calculators`;
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { CATEGORIES, getToolCategory };
+    return;
   }
 
   global.AgroShell = {

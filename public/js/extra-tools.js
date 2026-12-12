@@ -436,14 +436,14 @@
       icon: 'receipt',
       title: 'HRA Tax Exemption Calculator',
       titleTe: 'HRA ఇంటి అద్దె పన్ను మినహాయింపు',
-      desc: 'Calculate exempt vs taxable HRA using Metro 50% / Non-Metro 40% rules.',
-      descTe: 'మెట్రో 50% / నాన్-మెట్రో 40% నియమాల ప్రకారం HRA మినహాయింపు.',
+      desc: 'Estimate HRA under the old tax regime. The 50% salary cap applies only to Delhi, Mumbai, Kolkata and Chennai.',
+      descTe: 'పాత పన్ను విధానంలో HRA అంచనా. ఢిల్లీ, ముంబై, కోల్‌కతా, చెన్నైలో మాత్రమే జీతంపై 50% పరిమితి వర్తిస్తుంది.',
       keywords: ['hra', 'house rent', 'salary', 'exemption', 'ఇంటి అద్దె'],
       inputs: [
-        { id: 'basic', label: 'Annual Basic + DA (₹)', labelTe: 'వార్షిక బేసిక్ + DA (₹)', type: 'number', value: 600000, min: 0, presets: [400000, 600000, 900000] },
+        { id: 'basic', label: 'Annual salary eligible for HRA (₹)', labelTe: 'HRA లెక్కకు అర్హమైన వార్షిక జీతం (₹)', type: 'number', value: 600000, min: 0, presets: [400000, 600000, 900000] },
         { id: 'hraRec', label: 'Annual HRA Received (₹)', labelTe: 'వార్షిక HRA మొత్తం (₹)', type: 'number', value: 240000, min: 0 },
         { id: 'rent', label: 'Annual Rent Paid (₹)', labelTe: 'చెల్లించిన వార్షిక అద్దె (₹)', type: 'number', value: 180000, min: 0 },
-        { id: 'metro', label: 'City Tier', labelTe: 'నగర రకం', type: 'select', value: 'metro', options: [['metro', 'Metro (50% of Basic)'], ['nonmetro', 'Non-Metro (40% of Basic)']] }
+        { id: 'metro', label: 'City Tier', labelTe: 'నగర రకం', type: 'select', value: 'nonmetro', options: [['metro', 'Delhi / Mumbai / Kolkata / Chennai (50%)'], ['nonmetro', 'Other cities, including Hyderabad (40%)']] }
       ],
       calculate(v) {
         const pct = v.metro === 'metro' ? 0.5 : 0.4;
@@ -1321,6 +1321,7 @@
         : calc.calculate(state);
       document.getElementById('ex-hero-lbl').textContent = res.invalid && isTe ? 'ఇన్‌పుట్ విలువలను తనిఖీ చేయండి' : res.heroLabel;
       document.getElementById('ex-hero-val').textContent = res.heroValue;
+      document.getElementById('ex-output').dataset.resultValid = String(!res.invalid);
       document.getElementById('ex-metrics').innerHTML = (res.metrics || []).map(([k, v]) => `
         <div class="breakdown-item">
           <span class="breakdown-label">${esc(k)}</span>
@@ -1338,12 +1339,12 @@
       document.getElementById('ex-wa').onclick = () => global.shareWhatsApp?.(summary);
       document.getElementById('ex-pdf').onclick = () => {
         if (!global.AgroExports) return;
-        const blob = global.AgroExports.buildPdfBlob(calc.title, 'AgroCalc Calculation Receipt', [{ heading: res.heroLabel, rows: res.metrics || [] }]);
+        const blob = global.AgroExports.buildPdfBlob(calc.title, 'AgroCalc Calculation Receipt', [{ heading: 'Results', rows: [[res.heroLabel, res.heroValue], ...(res.metrics || [])] }]);
         global.AgroExports.triggerDownload(blob, `${calc.id}.pdf`);
       };
       document.getElementById('ex-xls').onclick = () => {
         if (!global.AgroExports) return;
-        const blob = global.AgroExports.buildExcelBlob(calc.id, ['Metric', 'Value'], res.metrics || []);
+        const blob = global.AgroExports.buildExcelBlob(calc.id, ['Metric', 'Value'], [[res.heroLabel, res.heroValue], ...(res.metrics || [])]);
         global.AgroExports.triggerDownload(blob, `${calc.id}.xls`);
       };
     };
@@ -1396,7 +1397,7 @@
 
       if (global.AgroShell?.wrapToolIntoTwoPanel) global.AgroShell.wrapToolIntoTwoPanel(toolId);
       if (global.AgroShell?.recordRecentTool) global.AgroShell.recordRecentTool(toolId);
-      if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+      if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'instant' });
     };
     wrapped.__extraWrapped = true;
     global.openTool = wrapped;

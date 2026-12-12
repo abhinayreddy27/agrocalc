@@ -40,8 +40,8 @@
       te: 'మొత్తం స్ప్రే ట్యాంకులు = మొత్తం ఎకరాలు × ఎకరానికి ట్యాంకులు. మొత్తం నీరు = ట్యాంకులు × ట్యాంక్ సైజు. మందు పరిమాణం = ట్యాంక్ మోతాదు × మొత్తం ట్యాంకులు.'
     },
     'tool-dharani': {
-      en: 'Telangana Standard Conversions: 1 Acre = 40 Guntas = 4,840 Sq. Yards (Gajam) = 43,560 Sq. Ft = 100 Cents; 1 Gunta = 121 Gajam; 1 Ankanam = 8 Gajam. Stamp Duty = 7.5% + Mutation.',
-      te: 'తెలంగాణ ధరణి కొలతలు: 1 ఎకరం = 40 గుంటలు = 4,840 గజాలు = 100 సెంట్లు; 1 గుంట = 121 గజాలు; 1 అంకణం = 8 గజాలు. స్టాంప్ డ్యూటీ = 7.5% + మ్యుటేషన్.'
+      en: 'Telangana Standard Conversions: 1 Acre = 40 Guntas = 4,840 Sq. Yards (Gajam) = 43,560 Sq. Ft = 100 Cents; 1 Gunta = 121 Gajam; 1 Ankanam = 8 Gajam. Estimated fee = land value × quoted rate ÷ 100 + quoted fixed fees.',
+      te: 'తెలంగాణ ధరణి కొలతలు: 1 ఎకరం = 40 గుంటలు = 4,840 గజాలు = 100 సెంట్లు; 1 గుంట = 121 గజాలు; 1 అంకణం = 8 గజాలు. అంచనా రుసుము = భూమి ధర × మీరు ఇచ్చిన శాతం ÷ 100 + ఇతర రుసుములు.'
     },
     'tool-gst': {
       en: 'Add GST: GST = Base × (Rate/100); CGST = SGST = GST/2. Remove GST (Inclusive): Base = Total / (1 + Rate/100); GST = Total - Base.',
@@ -374,21 +374,23 @@
     // 2. Inject Unified Action Toolbar (Reset, Copy, WhatsApp, PDF, Excel, Print, Feedback) + Formula explanation
     const card = container.querySelector('.tool-detail-card, .calc-card') || container;
     if (!card.querySelector('.result-export-bar')) {
+      const icon = name => global.AgroIcons?.render(name, { size: 16 }) || '';
       const bar = document.createElement('div');
       bar.className = 'result-export-bar';
       bar.innerHTML = `
-        <button type="button" class="btn-export-pill" data-tool-reset>↺ ${isTe ? 'రీసెట్' : 'Reset'}</button>
-        <button type="button" class="btn-export-pill" data-tool-copy>📋 ${isTe ? 'ఫలితం కాపీ' : 'Copy'}</button>
-        <button type="button" class="btn-export-pill" data-tool-wa>💬 ${isTe ? 'వాట్సాప్' : 'WhatsApp'}</button>
-        <button type="button" class="btn-export-pill" data-export-pdf>📄 ${isTe ? 'PDF' : 'PDF'}</button>
-        <button type="button" class="btn-export-pill" data-export-excel>📊 ${isTe ? 'Excel' : 'Excel'}</button>
-        <button type="button" class="btn-export-pill" data-export-print>🖨️ ${isTe ? 'ప్రింట్' : 'Print'}</button>
-        <button type="button" class="btn-export-pill" data-tool-feedback>🚩 ${isTe ? 'తప్పు నివేదించు' : 'Report Issue'}</button>
+        <button type="button" class="btn-export-pill" data-tool-reset>${icon('refresh')} ${isTe ? 'రీసెట్' : 'Reset'}</button>
+        <button type="button" class="btn-export-pill" data-tool-copy>${icon('copy')} ${isTe ? 'ఫలితం కాపీ' : 'Copy'}</button>
+        <button type="button" class="btn-export-pill" data-tool-wa>${icon('share')} ${isTe ? 'వాట్సాప్' : 'WhatsApp'}</button>
+        <button type="button" class="btn-export-pill" data-export-pdf>${icon('download')} PDF</button>
+        <button type="button" class="btn-export-pill" data-export-excel>${icon('table')} Excel</button>
+        <button type="button" class="btn-export-pill" data-export-print>${icon('file-text')} ${isTe ? 'ప్రింట్' : 'Print'}</button>
+        <button type="button" class="btn-export-pill" data-tool-feedback>${icon('info')} ${isTe ? 'తప్పు నివేదించు' : 'Report Issue'}</button>
       `;
       bar.querySelector('[data-tool-reset]').onclick = () => {
         if (typeof global.openTool === 'function') global.openTool(toolId);
       };
       bar.querySelector('[data-tool-copy]').onclick = () => {
+        if (!global.AgroExports?.collectActiveToolReport(container)) return;
         const nativeCopy = container.querySelector('.btn-copy, .btn-action-copy');
         if (nativeCopy && typeof nativeCopy.click === 'function') {
           nativeCopy.click();
@@ -397,6 +399,7 @@
         }
       };
       bar.querySelector('[data-tool-wa]').onclick = () => {
+        if (!global.AgroExports?.collectActiveToolReport(container)) return;
         const nativeShare = container.querySelector('.btn-share, .btn-action-whatsapp');
         if (nativeShare && typeof nativeShare.click === 'function') {
           nativeShare.click();
@@ -406,24 +409,37 @@
       };
       bar.querySelector('[data-export-pdf]').onclick = () => global.AgroExports?.exportActiveToolPDF();
       bar.querySelector('[data-export-excel]').onclick = () => global.AgroExports?.exportActiveToolExcel();
-      bar.querySelector('[data-export-print]').onclick = () => window.print();
+      bar.querySelector('[data-export-print]').onclick = () => {
+        if (global.AgroExports?.collectActiveToolReport(container)) window.print();
+      };
       bar.querySelector('[data-tool-feedback]').onclick = () => {
         global.__agroFeedbackContextTool = toolId;
         if (typeof global.openPlatformSection === 'function') global.openPlatformSection('feedback');
       };
       card.appendChild(bar);
+      const resultActions = bar.querySelectorAll('[data-tool-copy], [data-tool-wa], [data-export-pdf], [data-export-excel], [data-export-print]');
+      const syncActions = () => {
+        const valid = Boolean(global.AgroExports?.collectActiveToolReport(container));
+        resultActions.forEach(button => { button.disabled = !valid; });
+      };
+      if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(syncActions).observe(card, { subtree: true, childList: true, characterData: true,
+          attributes: true, attributeFilter: ['style', 'hidden', 'data-result-valid'] });
+      }
+      syncActions();
     }
 
     if (!card.querySelector('.formula-explain-box')) {
       const guide = FORMULA_GUIDES[toolId] || {
-        en: 'Standard formula applied using your inputs above. All unit conversions and rounding follow Indian metric/customary standards and work 100% offline.',
-        te: 'మీరు ఇచ్చిన విలువల ఆధారంగా ప్రామాణిక గణిత సూత్రం వర్తింపజేయబడింది. అన్ని లెక్కలు ఆఫ్‌లైన్‌లో 100% ఖచ్చితంగా పనిచేస్తాయి.'
+        en: 'See the worked example and units in the calculator guide.',
+        te: 'ఉదాహరణ, యూనిట్ల కోసం కాలిక్యులేటర్ గైడ్ చూడండి.'
       };
       const details = document.createElement('details');
       details.className = 'formula-explain-box';
       details.innerHTML = `
-        <summary>📘 ${isTe ? 'సూత్రం & లెక్కింపు వివరణ (Formula Explanation)' : 'Formula & Calculation Explanation'}</summary>
+        <summary>${isTe ? 'సూత్రం, లెక్కింపు విధానం' : 'Formula and worked example'}</summary>
         <p style="margin-top:0.5rem;">${isTe ? guide.te : guide.en}</p>
+        <a href="/calculators/${toolId.slice(5)}/">${isTe ? 'కాలిక్యులేటర్ గైడ్' : 'Calculator guide'}</a>
       `;
       card.appendChild(details);
     }

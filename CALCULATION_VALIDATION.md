@@ -31,6 +31,11 @@ RC2 exercises the actual Temperature and Percentage & Discount worksheets. Input
 - The MUDRA calculator validates the supported Shishu, Kishore and Tarun illustration. Tarun Plus is a separate category with prior repayment eligibility and remains outside the estimator. The gold-loan fixture uses a user-entered LTV, not a regulatory determination. [Department of Financial Services](https://www.financialservices.gov.in/node/3467) · [RBI gold and silver collateral directions](https://rbi.org.in/scripts/FS_Notification.aspx?Id=12859&Mode=0&fn=14)
 - Post Office RD uses 60 monthly installments. Sukanya Samriddhi’s fixture checks 15 deposit years. The interest rates and account history need confirmation before financial use. Power and water tariff calculations remain estimates. [India Post savings schemes](https://www.indiapost.gov.in/banking-services/savings) · [TGERC tariff schedules](https://www.tgerc.telangana.gov.in/tariffschdule.php)
 
+### Local acceptance updates
+
+- Plot keeps the Telangana example of 40 guntas per acre. The bigha conversion states its illustrative 2,500 yd² basis. Registration estimates use a deed-specific rate and fixed charges supplied by the user. A ₹100,000 value at an entered 6.25% plus ₹250 gives ₹6,500. Tests check blank rates and a rate above 100%. The official portal remains the source for applicable deed charges and exemptions. [Bhu Bharati portal](https://www.bhubharati.telangana.gov.in/Citizen) · [Telangana rules](https://bhubharati.telangana.gov.in/assets/images/userManuals/G_O_Ms_no_39_Dated_14_04_2025.pdf#page=16)
+- HRA describes the old tax regime and places Hyderabad in the 40% category. Delhi, Mumbai, Kolkata and Chennai are in the 50% category. Eligibility, salary components and supporting documentation still depend on the circumstances and relevant year. [Income Tax Department HRA guidance](https://www.incometaxindia.gov.in/w/what-is-the-taxability-of-house-rent-allowance-hra-)
+
 ## 107-calculator validation matrix
 
 An independent pass here means one or more expected-value cases ran. It does not establish complete input or policy coverage. Existing tests are linked above. Cases are displayed in each calculator’s output units.
@@ -61,7 +66,7 @@ An independent pass here means one or more expected-value cases ran. It does not
 | `tool-currency` | 4 RC5 cases | — / $ 2.50 / ₹ 200.00 / ₹ 0.00 | — / $ 2.50 / ₹ 200.00 / ₹ 0.00 |
 | `tool-dairy` | 3 RC4 cases | ₹2,734 / 67.5 Liters (27 days) / ₹0 | ₹2,734 / 67.5 Liters (27 days) / ₹0 |
 | `tool-date-calc` | 2 RC5 cases | 3 Days / 0 Days | 3 Days / 0 Days |
-| `tool-dharani` | Existing independent case | 1 acre → 40 guntas and 4,840 sq yd | Verified by existing assertions |
+| `tool-dharani` | 4 Local cases | 40.000 Guntas / ₹6,500 / — / Hidden | 40.000 Guntas / ₹6,500 / — / Hidden |
 | `tool-discount` | 6 RC3 cases | ₹787.11 / ₹25 / ₹0 / — / — / — | ₹787.11 / ₹25 / ₹0 / — / — / — |
 | `tool-drip` | 2 RC5 cases | ₹30,000 / 65% (₹45,500) | ₹30,000 / 65% (₹45,500) |
 | `tool-epf` | 1 RC4 cases | ₹18,804 | ₹18,804 |
@@ -674,4 +679,11 @@ An independent pass here means one or more expected-value cases ran. It does not
 - `500 g at ₹50 vs 1 kg at ₹90` → expected 90, observed 90
 - `₹100/kg compared with ₹90/kg` → expected 10, observed 10
 - `second package has zero weight` → expected false, observed false
+
+### tool-dharani
+
+- `{"inputs":{"dh-val":"1","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"6.25","dh-extra-fee":"250"},"run":"btn-run-dh","output":"dh-res-guntas","language":"en"}` → expected 40.000 Guntas, observed 40.000 Guntas
+- `{"inputs":{"dh-val":"1","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"6.25","dh-extra-fee":"250"},"run":"btn-run-dh","output":"dh-res-stamp","language":"en"}` → expected ₹6,500, observed ₹6,500
+- `{"inputs":{"dh-val":"1","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"","dh-extra-fee":""},"run":"btn-run-dh","output":"dh-res-stamp","language":"en"}` → expected —, observed —
+- `{"inputs":{"dh-val":"1","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"101","dh-extra-fee":"250"},"run":"btn-run-dh","output":"dh-output","language":"en"}` → expected Hidden, observed Hidden
 

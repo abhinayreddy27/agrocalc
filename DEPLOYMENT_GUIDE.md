@@ -79,3 +79,20 @@ With the authorized preview ready, test one district name, one village with its 
 Staff sign-in and cloud synchronization stay disabled on Pages. The public calculator launch can use the existing device-local farm records and backup/restore. The legacy Netlify handlers and PostgreSQL migrations are separate implementations and do not run on Cloudflare Pages.
 
 Pages Functions can bind to D1 on Workers Free. Official limits currently include 5 million rows read and 100,000 rows written per day with 5 GB total storage. A separate project phase should implement and test an identity-backed staff route with server-side roles, and separately authorize each farm record against its owner. Use distinct preview and production bindings, indexed queries, bounded writes, audit and restore tests, and explicit handling when free-tier limits are reached. No database or staff access resource was created for this preview. [Pages bindings](https://developers.cloudflare.com/pages/functions/bindings/) · [D1 Free limits](https://developers.cloudflare.com/d1/platform/pricing/)
+
+### Owner review on localhost
+
+From the source directory, run the following with Node 22.18 or later and open [AgroCalc on localhost](http://127.0.0.1:4211/).
+
+```powershell
+npm ci
+npm run build:vite
+$env:AGRO_LOCAL_PORT = '4211'
+npm run dev:local
+```
+
+- Create an ignored `.env.local` in the source directory and privately set `WEATHERAPI_KEY` for live weather. Leave it unset until the account and plan authorize the intended use. Restart the local server after editing the file. WeatherAPI lists 100,000 calls per month, 10 requests per second and a three-day forecast on Free. Free terms require source credit, limit a key to one application and prohibit selling the underlying data. AgroCalc includes provider credit. [Pricing](https://www.weatherapi.com/pricing) · [Terms](https://www.weatherapi.com/terms)
+- To test the [staff dashboard](http://127.0.0.1:4211/?view=admin), set `AGRO_LOCAL_ADMIN_PASSWORD` and optionally `AGRO_LOCAL_EDITOR_PASSWORD`. Use separate, strong passwords of at least 16 characters. The usernames are `admin` and `editor`. Staff sessions expire and sign-in stays disabled without a valid configuration.
+- The app saves staff articles, feedback, inactive content records and authenticated farm snapshots in `.agrocalc-local/agrocalc.sqlite`. Save a farm snapshot, download it from Farm Manager, then use normal **Import Backup** in a separate browser profile to test recovery. Browser data is scoped to the exact origin. Use the app export and restore controls to transfer existing records from another port.
+- To roll back locally, stop the server, retain `.env.local`, and back up the closed SQLite database and app data. Rebuild and restart the previous known-good source in its own checkout. Keep the current SQLite backup available for this local version. The localhost server is for owner review and is bound to loopback.
+- Hosted deployment is paused. The earlier preview and production procedures apply only after fresh owner authorization. Keep hosted staff and farm synchronization disabled until a separate identity and ownership backend passes staging tests. Record the currently active production deployment before any future release so it can be restored independently of the local SQLite database.

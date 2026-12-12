@@ -120,6 +120,12 @@ try {
   for (const [id, cases] of evidence) {
     if (!existingIds.has(id)) for (const entry of cases) entry.release = rc4Ids.has(id) ? 'RC4' : 'RC5';
   }
+  const land = { 'dh-val': '1', 'dh-unit': 'acre', 'dh-rate': '100000', 'dh-fee-rate': '6.25', 'dh-extra-fee': '250' };
+  interact('dharani', window.renderDharaniTool, land, 'btn-run-dh', 'dh-res-guntas', '40.000 Guntas');
+  interact('dharani', window.renderDharaniTool, land, 'btn-run-dh', 'dh-res-stamp', '₹6,500');
+  interact('dharani', window.renderDharaniTool, { ...land, 'dh-fee-rate': '', 'dh-extra-fee': '' }, 'btn-run-dh', 'dh-res-stamp', '—');
+  interact('dharani', window.renderDharaniTool, { ...land, 'dh-fee-rate': '101' }, 'btn-run-dh', 'dh-output', 'Hidden');
+  for (const entry of evidence.get('tool-dharani')) entry.release = 'Local';
   console.log(`✓ ${[...evidence.values()].flat().length} independent checks across ${evidence.size} calculator implementations`);
 } finally {
   dom.window.close();
