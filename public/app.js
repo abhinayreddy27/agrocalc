@@ -987,6 +987,8 @@ async function fetchLiveRates(manual = false) {
     if (ratesOutcome.status === 'fulfilled' && ratesOutcome.value.ok) {
       const payload = await ratesOutcome.value.json();
       if (payload && payload.forex && payload.forex.rates && payload.forex.rates.INR) {
+        LIVE_RATES.forexRates = { ...payload.forex.rates };
+        LIVE_RATES.forexUpdatedAt = Number.isFinite(Date.parse(payload.forex.sourceUpdatedAt)) ? payload.forex.sourceUpdatedAt : null;
         LIVE_RATES.rates = Object.assign({}, LIVE_RATES.rates, payload.forex.rates);
         LIVE_RATES.usd_inr = payload.forex.rates.INR;
         if (payload.forex.rates.SGD) LIVE_RATES.sgd_inr = payload.forex.rates.INR / payload.forex.rates.SGD;
@@ -1039,6 +1041,9 @@ async function fetchLiveRates(manual = false) {
         if (data && data.rates && data.rates.INR) {
           if (!LIVE_RATES.rates) LIVE_RATES.rates = {};
           Object.assign(LIVE_RATES.rates, data.rates);
+          LIVE_RATES.forexRates = { ...data.rates };
+          const published = new Date(Number(data.time_last_update_unix) * 1000);
+          LIVE_RATES.forexUpdatedAt = Number.isFinite(published.getTime()) ? published.toISOString() : null;
           LIVE_RATES.usd_inr = data.rates.INR;
           if (data.rates.SGD) LIVE_RATES.sgd_inr = data.rates.INR / data.rates.SGD;
           if (data.rates.EUR) LIVE_RATES.eur_inr = data.rates.INR / data.rates.EUR;
@@ -1076,6 +1081,8 @@ async function fetchLiveRates(manual = false) {
         myr_inr: LIVE_RATES.myr_inr,
         jpy_inr: LIVE_RATES.jpy_inr,
         rates: LIVE_RATES.rates,
+        forexRates: LIVE_RATES.forexRates,
+        forexUpdatedAt: LIVE_RATES.forexUpdatedAt,
         forexSource: LIVE_RATES.forexSource,
         forexStatus: LIVE_RATES.forexStatus,
         bullionSource: LIVE_RATES.bullionSource,
@@ -3335,8 +3342,8 @@ function renderGoldChitTool(container, isTe) {
           <label>${isTe ? 'బంగారం ధర (₹ / 10 గ్రాములు):' : 'Gold Rate (₹ per 10g):'}</label>
           <input type="number" id="gc-gold-rate" class="form-control" value="${curGoldRate}">
           <div class="preset-row">
-            <button type="button" class="preset-pill active" onclick="setPreset('gc-gold-rate', '${curGoldRate}', this)">Live 22K (₹${curGoldRate.toLocaleString('en-IN')})</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gc-gold-rate', '${curGold24k}', this)">Live 24K (₹${curGold24k.toLocaleString('en-IN')})</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('gc-gold-rate', '${curGoldRate}', this)">${isTe ? '22K అంచనా ధర' : '22K estimate'} (₹${curGoldRate.toLocaleString('en-IN')})</button>
+            <button type="button" class="preset-pill" onclick="setPreset('gc-gold-rate', '${curGold24k}', this)">${isTe ? '24K అంచనా ధర' : '24K estimate'} (₹${curGold24k.toLocaleString('en-IN')})</button>
           </div>
         </div>
       </div>
@@ -11363,72 +11370,14 @@ const WORLD_CURRENCIES = [
 
 // 1. DEDICATED GLOBAL CURRENCY CONVERTER & TWO-WAY FOREX ENGINE (160+ WORLD CURRENCIES)
 function renderCurrencyTool(container, isTe) {
-  const getInrRate = (c) => {
-    if (c === 'INR') return 1.0;
-    const key = `${c.toLowerCase()}_inr`;
-    if (LIVE_RATES[key]) return LIVE_RATES[key];
-    if (LIVE_RATES.rates && LIVE_RATES.rates.INR && LIVE_RATES.rates[c]) {
-      return LIVE_RATES.rates.INR / LIVE_RATES.rates[c];
-    }
-    const fallbacks = {
-      USD: 84.65,
-      SGD: 73.1951,
-      EUR: 91.20,
-      GBP: 109.80,
-      AED: 23.05,
-      SAR: 22.56,
-      KWD: 275.50,
-      QAR: 23.25,
-      CAD: 60.50,
-      AUD: 55.20,
-      MYR: 19.20,
-      JPY: 0.55,
-      OMR: 220.10,
-      BHD: 224.50,
-      THB: 2.45,
-      CNY: 11.65,
-      NZD: 51.40,
-      CHF: 96.80,
-      HKD: 10.88,
-      ZAR: 4.70,
-      KRW: 0.061,
-      SEK: 7.95,
-      NOK: 7.75,
-      DKK: 12.22,
-      PLN: 21.05,
-      TRY: 2.45,
-      RUB: 0.85,
-      BRL: 14.50,
-      MXN: 4.15,
-      IDR: 0.0053,
-      VND: 0.0033,
-      PHP: 1.44,
-      PKR: 0.30,
-      BDT: 0.71,
-      LKR: 0.29,
-      NPR: 0.625,
-      EGP: 1.72,
-      ILS: 23.10
-    };
-    return fallbacks[c] || 1.0;
-  };
-
-  const getPairRate = (fromC, toC) => {
-    if (fromC === toC) return 1.0;
-    if (toC === 'INR') {
-      const directKey = `${fromC.toLowerCase()}_inr`;
-      if (LIVE_RATES[directKey]) return LIVE_RATES[directKey];
-    }
-    if (fromC === 'INR') {
-      const directKey = `${toC.toLowerCase()}_inr`;
-      if (LIVE_RATES[directKey]) return 1.0 / LIVE_RATES[directKey];
-    }
-    if (LIVE_RATES.rates && LIVE_RATES.rates[fromC] && LIVE_RATES.rates[toC]) {
-      return LIVE_RATES.rates[toC] / LIVE_RATES.rates[fromC];
-    }
-    const fInr = getInrRate(fromC);
-    const tInr = getInrRate(toC);
-    return fInr / tInr;
+  const getPairRate = (fromCode, toCode) => {
+    if (fromCode === toCode) return 1;
+    const rates = LIVE_RATES.forexRates;
+    const fromRate = rates?.[fromCode];
+    const toRate = rates?.[toCode];
+    return Number.isFinite(fromRate) && Number.isFinite(toRate) && fromRate > 0 && toRate > 0
+      ? toRate / fromRate
+      : null;
   };
 
   const renderOptions = (selectedCode, filterKeyword = '') => {
@@ -11537,7 +11486,7 @@ function renderCurrencyTool(container, isTe) {
               ${isTe ? 'లైవ్ రీసెట్' : 'Reset to Live'}
             </button>
           </div>
-          <input type="number" step="0.0001" id="cr-custom" class="form-control" placeholder="Live Mid-Market Rate">
+          <input type="number" step="0.0001" id="cr-custom" class="form-control" placeholder="${isTe ? 'మీ మార్పిడి రేటు' : 'Enter a quoted rate'}">
           <small style="color:var(--text-muted); font-size:0.75rem; display:block; margin-top:0.35rem;">
             ${isTe ? 'మీ బ్యాంక్, రెమిటెన్స్ (ఉదా. 63.80) లేదా మనీ ఛేంజర్ కౌంటర్ రేటును నేరుగా మార్చవచ్చు.' : 'Optional: Specify custom remittance rate (e.g. 63.80) or bank counter rate.'}
           </small>
@@ -11571,17 +11520,17 @@ function renderCurrencyTool(container, isTe) {
           </div>
           <div class="breakdown-item">
             <span class="breakdown-label">${isTe ? 'చివరి అప్‌డేట్' : 'Last Updated'}</span>
-            <span class="breakdown-val" id="cr-upd">${LIVE_RATES.lastUpdated || '10:36 AM'}</span>
+            <span class="breakdown-val" id="cr-upd">—</span>
           </div>
         </div>
 
         <!-- Mid-Market Tag -->
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; padding:0.5rem 0.75rem; background:rgba(34, 197, 94, 0.08); border:1px solid rgba(34, 197, 94, 0.2); border-radius:8px;">
           <span class="curr-midmarket-badge">
-            <span class="pulse-dot">🟢</span> <strong id="cr-midmarket-txt">${isTe ? 'లైవ్ మిడ్-మార్కెట్ రేటు (Interbank Benchmark)' : 'Live Mid-Market Rate (Interbank Benchmark)'}</strong>
+            <strong id="cr-midmarket-txt">${isTe ? 'మార్పిడి రేటు మూలం' : 'Exchange rate source'}</strong>
           </span>
           <span style="font-size:0.75rem; color:var(--text-muted);" id="cr-midmarket-sub">
-            ${isTe ? 'మిడ్-మార్కెట్ రేటు 05:09 UTC వద్ద | దాచిన ఛార్జీలు లేని రేటు' : 'Mid-market rate at 05:09 UTC | Real-time forex feed'}
+            ${isTe ? 'బ్యాంకు రేట్లు, రుసుములు మారవచ్చు.' : 'Your bank’s rate and fees may differ.'}
           </span>
         </div>
 
@@ -11643,16 +11592,30 @@ function renderCurrencyTool(container, isTe) {
   const recalculate = () => {
     const fromC = fromSelect.value || 'SGD';
     const toC = toSelect.value || 'INR';
-    const amount = parseFloat(amountInput.value) || 0;
-    const customRate = parseFloat(customInput.value) || 0;
+    const amount = amountInput.valueAsNumber;
+    const customRate = customInput.valueAsNumber;
+    const usesCustom = customInput.value !== '';
 
     const fromObj = WORLD_CURRENCIES.find(c => c.code === fromC) || { code: fromC, symbol: fromC, flag: '🌐', name: fromC };
     const toObj = WORLD_CURRENCIES.find(c => c.code === toC) || { code: toC, symbol: toC, flag: '🌐', name: toC };
 
-    const liveRate = getPairRate(fromC, toC);
-    const effectiveRate = customRate > 0 ? customRate : liveRate;
+    const effectiveRate = usesCustom ? customRate : getPairRate(fromC, toC);
     const converted = amount * effectiveRate;
-    const inverseRate = effectiveRate > 0 ? (1 / effectiveRate) : 0;
+    const valid = Number.isFinite(effectiveRate) && effectiveRate > 0 && Number.isFinite(converted);
+    const inverseRate = valid ? 1 / effectiveRate : 0;
+    const timestamp = valid && !usesCustom && fromC !== toC && Number.isFinite(Date.parse(LIVE_RATES.forexUpdatedAt))
+      ? new Date(LIVE_RATES.forexUpdatedAt).toLocaleString(isTe ? 'te-IN' : 'en-IN', { timeZone: 'Asia/Kolkata', timeZoneName: 'short' })
+      : '—';
+    const status = !valid ? (isTe ? 'రేటు లేదా మొత్తం తనిఖీ చేయండి' : 'Check the rate and amount')
+      : usesCustom ? (isTe ? 'మీరు ఇచ్చిన రేటు' : 'Entered rate')
+      : fromC === toC ? (isTe ? 'ఒకే కరెన్సీ' : 'Same currency')
+      : LIVE_RATES.forexStatus === 'live' && LIVE_RATES.isOnline ? (isTe ? 'ప్రదాత రేటు' : 'Provider quote')
+      : (isTe ? 'భద్రపరచిన ప్రదాత రేటు' : 'Cached provider quote');
+
+    const copyBtn = document.getElementById('cr-copy');
+    const shareBtn = document.getElementById('cr-share');
+    if (copyBtn) copyBtn.disabled = !valid;
+    if (shareBtn) shareBtn.disabled = !valid;
 
     // Formatting
     const formatCurr = (val, sym) => {
@@ -11664,24 +11627,20 @@ function renderCurrencyTool(container, isTe) {
       return `${sym} ${formattedNum}`;
     };
 
-    document.getElementById('cr-res').textContent = formatCurr(converted, toObj.symbol);
+    document.getElementById('cr-res').textContent = valid ? formatCurr(converted, toObj.symbol) : '—';
     document.getElementById('cr-hero-label').textContent = `${isTe ? 'మార్పిడి ఫలితం' : 'Converted Result'} (${fromObj.flag} ${fromC} ➔ ${toObj.flag} ${toC})`;
-    document.getElementById('cr-hero-sub').textContent = `${amount.toFixed(2)} ${fromC} = ${converted.toLocaleString('en-IN', { maximumFractionDigits: 6 })} ${toC}`;
+    document.getElementById('cr-hero-sub').textContent = valid
+      ? `${amount.toFixed(2)} ${fromC} = ${converted.toLocaleString('en-IN', { maximumFractionDigits: 6 })} ${toC}`
+      : (isTe ? 'ప్రదాత రేటు లేనప్పుడు మీకు ఇచ్చిన రేటును నమోదు చేయండి.' : 'Enter a quoted rate if the provider has no rate.');
 
-    document.getElementById('cr-rate-info').textContent = `1 ${fromC} = ${effectiveRate.toFixed(4)} ${toC}`;
-    document.getElementById('cr-inv').textContent = `1 ${toC} = ${inverseRate.toFixed(6)} ${fromC}`;
-
-    const statEl = document.getElementById('cr-stat');
-    if (customRate > 0) {
-      statEl.innerHTML = `<span style="color:#d97706;">✏️ Custom Overridden</span>`;
-    } else if (LIVE_RATES.isOnline) {
-      statEl.innerHTML = `🟢 Live Online`;
-    } else {
-      statEl.innerHTML = `🟡 Offline Cached`;
+    document.getElementById('cr-rate-info').textContent = valid ? `1 ${fromC} = ${effectiveRate.toFixed(4)} ${toC}` : '—';
+    document.getElementById('cr-inv').textContent = valid ? `1 ${toC} = ${inverseRate.toFixed(6)} ${fromC}` : '—';
+    document.getElementById('cr-stat').textContent = status;
+    document.getElementById('cr-upd').textContent = timestamp;
+    if (!valid) {
+      document.getElementById('cr-denom-grid').replaceChildren();
+      return;
     }
-
-    const updEl = document.getElementById('cr-upd');
-    if (updEl) updEl.textContent = LIVE_RATES.lastUpdated || '10:36 AM';
 
     // Denominations table
     const denoms = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000];
@@ -11706,13 +11665,11 @@ function renderCurrencyTool(container, isTe) {
       `${amount.toFixed(2)} ${fromC} (${fromObj.name}) = ${converted.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${toC} (${toObj.name})\n` +
       `👉 Rate: 1 ${fromC} = ${effectiveRate.toFixed(4)} ${toC}\n` +
       `Inverse: 1 ${toC} = ${inverseRate.toFixed(6)} ${fromC}\n` +
-      `Rate Status: ${customRate > 0 ? 'Custom Overridden' : (LIVE_RATES.isOnline ? '🟢 Live Online' : 'Cached Benchmark')}\n` +
-      `Last Updated: ${LIVE_RATES.lastUpdated || '10:36 AM'}\n` +
+      `Rate Status: ${status}\n` +
+      `Source publication: ${timestamp}\n` +
       `-----------------------------------\n` +
       `📲 Calculated on AgroCalc`;
 
-    const copyBtn = document.getElementById('cr-copy');
-    const shareBtn = document.getElementById('cr-share');
     if (copyBtn) copyBtn.onclick = () => copyText(summary);
     if (shareBtn) shareBtn.onclick = () => shareWhatsApp(summary);
   };

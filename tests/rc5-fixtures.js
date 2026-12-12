@@ -113,6 +113,10 @@ module.exports = function verifyRemaining(window, use, check) {
     'btn-run-cf', '#cf-output .output-hero-val', '₹80,000');
 
   run('converter', 'Converter', { 'uc-f': 'Acres', 'uc-t': 'Gunthas', 'uc-v': 1.5 }, null, 'uc-res', '60 Gunthas');
+  run('currency', 'Currency', { 'cr-from': 'USD', 'cr-to': 'INR', 'cr-v': 2.5 },
+    'btn-run-cr', 'cr-res', '—');
+  run('currency', 'Currency', { 'cr-from': 'USD', 'cr-to': 'USD', 'cr-v': 2.5 },
+    'btn-run-cr', 'cr-res', '$ 2.50');
   run('currency', 'Currency', { 'cr-from': 'USD', 'cr-to': 'INR', 'cr-v': 2.5, 'cr-custom': 80 },
     'btn-run-cr', 'cr-res', '₹ 200.00');
 

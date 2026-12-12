@@ -58,7 +58,7 @@ An independent pass here means one or more expected-value cases ran. It does not
 | `tool-cotton` | 2 RC5 cases | ₹10,000 / ₹0 | ₹10,000 / ₹0 |
 | `tool-crop-calendar` | 5 RC4 cases | 08 Jul 2024 / 19 Apr 2024 / — / — / — | 08 Jul 2024 / 19 Apr 2024 / — / — / — |
 | `tool-crop-profit` | Existing independent case | 75 quintals × ₹2,320 less ₹78,000 costs → ₹96,000 | Verified by existing assertions |
-| `tool-currency` | 2 RC5 cases | ₹ 200.00 / ₹ 0.00 | ₹ 200.00 / ₹ 0.00 |
+| `tool-currency` | 4 RC5 cases | — / $ 2.50 / ₹ 200.00 / ₹ 0.00 | — / $ 2.50 / ₹ 200.00 / ₹ 0.00 |
 | `tool-dairy` | 3 RC4 cases | ₹2,734 / 67.5 Liters (27 days) / ₹0 | ₹2,734 / 67.5 Liters (27 days) / ₹0 |
 | `tool-date-calc` | 2 RC5 cases | 3 Days / 0 Days | 3 Days / 0 Days |
 | `tool-dharani` | Existing independent case | 1 acre → 40 guntas and 4,840 sq yd | Verified by existing assertions |
@@ -601,6 +601,8 @@ An independent pass here means one or more expected-value cases ran. It does not
 
 ### tool-currency
 
+- `{"inputs":{"cr-from":"USD","cr-to":"INR","cr-v":2.5},"run":"btn-run-cr","output":"cr-res","language":"en"}` → expected —, observed —
+- `{"inputs":{"cr-from":"USD","cr-to":"USD","cr-v":2.5},"run":"btn-run-cr","output":"cr-res","language":"en"}` → expected $ 2.50, observed $ 2.50
 - `{"inputs":{"cr-from":"USD","cr-to":"INR","cr-v":2.5,"cr-custom":80},"run":"btn-run-cr","output":"cr-res","language":"en"}` → expected ₹ 200.00, observed ₹ 200.00
 - `{"inputs":{"cr-from":"USD","cr-to":"INR","cr-v":0,"cr-custom":80},"run":"btn-run-cr","output":"cr-res","language":"en"}` → expected ₹ 0.00, observed ₹ 0.00
 

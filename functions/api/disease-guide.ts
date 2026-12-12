@@ -4,6 +4,7 @@ function jsonRes(body: unknown, status = 200) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
@@ -19,7 +20,9 @@ function sanitizeText(val: unknown, maxLen = 200): string {
 export const onRequestPost = async (context: { request: Request; env?: { GEMINI_API_KEY?: string } }) => {
   let body: { crop?: string; symptoms?: string; imageBase64?: string; mimeType?: string; lang?: string };
   try {
-    body = (await context.request.json()) as typeof body;
+    const payload = await context.request.json();
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid JSON object');
+    body = payload as typeof body;
   } catch {
     return jsonRes({ ok: false, error: "Invalid JSON payload" }, 400);
   }
@@ -43,8 +46,7 @@ export const onRequestPost = async (context: { request: Request; env?: { GEMINI_
     return jsonRes({
       ok: false,
       status: "unconfigured",
-      source: "ICAR / PJTSAU Knowledge Base (AI Vision API key pending)",
-      requiresEnv: ["GEMINI_API_KEY"],
+      source: "Local symptom guide",
       message:
         "Online image guidance is unavailable. Use the local symptom guide.",
     });
@@ -69,14 +71,13 @@ export const onRequestPost = async (context: { request: Request; env?: { GEMINI_
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
       {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ parts }] }),
       }
     );
     if (!res.ok) {
-      const errBody = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      const upstreamMsg = errBody?.error?.message ? String(errBody.error.message).slice(0, 160) : `Gemini API HTTP ${res.status}`;
-      throw new Error(upstreamMsg);
+      throw new Error('Provider request failed');
     }
     const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
     const advice = data?.candidates?.[0]?.content?.parts?.[0]?.text || "No diagnosis returned.";
@@ -88,8 +89,7 @@ export const onRequestPost = async (context: { request: Request; env?: { GEMINI_
       lastUpdated: new Date().toISOString(),
       advice,
     });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Vision request failed";
-    return jsonRes({ ok: false, status: "unavailable", error: msg }, 502);
+  } catch {
+    return jsonRes({ ok: false, status: "unavailable", error: "Online image guidance is temporarily unavailable." }, 502);
   }
 };

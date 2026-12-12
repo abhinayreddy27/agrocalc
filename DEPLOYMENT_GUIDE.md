@@ -22,3 +22,48 @@ The weather route stays unavailable unless `WEATHERAPI_KEY` is set as a server s
 - Analytics stays inactive by default. Keep the privacy description aligned with any provider and consent settings approved later. Cloudflare Web Analytics can be configured separately if the owner approves it, with a preview check for the current CSP before production.
 - After AdSense approval, supply the owner's actual `ADSENSE_PUBLISHER_ID` and run `node scripts/prepare-ads-txt.js`. The script refuses blank or placeholder values and will not overwrite an existing file. Generating the file does not enable scripts or reveal the hidden ad placements. [Google ads.txt guidance](https://support.google.com/adsense/answer/12171244)
 
+
+## Cloudflare Pages launch runbook
+
+The accepted RC5 commit is `85f9096`, tagged `agrocalc-3-rc5`. The original backup remains at `backup/agrocalc-pre-3` (`de4315b`). The owner chose local preview only. There is no hosted staging deployment. The current production homepage returns its own canonical URL, and the live sitemap has two URLs and no calculator entries.
+
+### Preview setup after separate authorization
+
+1. In Cloudflare **Workers & Pages**, open the existing AgroCalc Pages project. Confirm the linked repository, production branch, preview branch controls, and Free plan. The intended repository is `abhinayreddy27/agrocalc`, with the repo root as build root, `npm run build` for static verification, `public` as output, and root-level `functions` compiled by Pages. Keep the existing production branch and domain settings. Enable preview builds for `development/agrocalc-3` only if approved. [Branch deployment controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)
+2. Enter authorized test secrets under **Settings → Variables and Secrets → Preview**. Enter them in the dashboard or approved secret manager. Use test accounts and test data. Keep scraper flags off and optional services unconfigured until their use is approved. If the project uses Git integration, push the development branch only after preview authorization and after checking that branch is excluded from production. Use the immutable deployment URL from the dashboard to record the result. [Pages bindings](https://developers.cloudflare.com/pages/functions/bindings/)
+3. Keep production canonical URLs in the generated HTML and sitemap. Verify `X-Robots-Tag: noindex` on preview HTML, including the deployment URL and branch alias. Never add a global noindex rule to the shared production assets. Preview URLs can be public, so use access controls before attaching any private data. [Pages preview behavior](https://developers.cloudflare.com/pages/configuration/preview-deployments/)
+4. Test all 107 public pages and corresponding interactive links, plus all 14 mode groups and representative independent examples. Check both languages, three engines and mobile/desktop views. Use a fresh profile and a profile from the previous deployment to check worker update and offline navigation. With synthetic records only, test favorites, history, farm data, backup/restore, PDF, CSV, search and navigation. Check six Pages Functions for JSON, source dates and clear failures. Test headers on HTML, API responses and the service worker separately. Check account quotas and low-volume throttling in staging within an owner-approved request budget. Cloudflare Free documents 500 builds/month and 100,000 shared Workers/Functions requests/day. _headers rules apply to static assets, so confirm Function response headers separately. [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/) · [Function limits](https://developers.cloudflare.com/pages/functions/pricing/) · [Header scope](https://developers.cloudflare.com/pages/configuration/headers/)
+
+### Search ownership
+
+- Google Search Console. Add the production URL-prefix property `https://agrocalcc.pages.dev/`. Use the owner’s HTML tag if verification is needed. After the calculator URLs are live, submit `/sitemap.xml` and inspect the homepage and representative calculator URLs. [Google ownership verification](https://support.google.com/webmasters/answer/9008080)
+- Bing Webmaster Tools. Import the verified Google property or add the production URL and complete Bing’s verification. Submit the production sitemap if it was not imported. [Bing verification](https://www.bing.com/webmasters/help/add-and-verify-site-12184f8b) · [Bing sitemaps](https://www.bing.com/webmasters/help/Sitemaps-3b5cf6ed)
+- Keep analytics and ads disabled. Verify actual property and publisher eligibility with the owner’s account before considering any placement. No approval or eligibility is asserted for the Pages subdomain.
+
+### Android checklist
+
+- [ ] In Chrome, open the preview and choose **Install app** or **Add to Home screen**. Launch it from the home screen.
+- [ ] Visit several calculators online. Turn on airplane mode, reopen the installed app and repeat a calculation. Check that unavailable quotes are labeled.
+- [ ] Switch to Telugu. Try voice search and read-result aloud. Deny the microphone once to confirm typed search still works. Try one agriculture and one finance calculation.
+- [ ] Share a synthetic result through WhatsApp without sending it to someone else. Download PDF and CSV and open both files.
+- [ ] Try Light, Dark, AMOLED and Sunlight. Increase Android font size and check search, labels, settings and bottom navigation.
+- [ ] Export a backup of synthetic entries. Restore it in a separate test browser/profile and check history, favorites and farm records. Keep the original backup safely stored.
+
+### Release decision and rollback
+
+| Priority | Gate |
+| --- | --- |
+| Critical | Owner-approved hosted preview, confirmed preview isolation and noindex, hosted route/API/offline smoke, Android smoke, live header and quota behavior, and a recorded last-good deployment. Keep financial and regional estimates properly scoped. |
+| Owner-dependent | Cloudflare project access and branch settings, production authorization, provider license and account confirmation, consent for optional integrations, and webmaster verification. Staff and DB sync require a supported backend and separate launch decision. |
+| Non-critical | Expand native-language and assistive technology review, check remaining formula branches and regional exceptions, and document live performance after the core launch gates pass. |
+| Post-launch | Review optional analytics, publisher eligibility and any credential-backed data feeds if the owner approves them. |
+
+After explicit production approval and passing the hosted gates, merge only the approved commit into the confirmed production branch. Record the active production deployment ID beforehand. Verify the canonical host, sitemap and indexability after deployment. To revert, use the Pages deployment list to roll back to the last successful **production** deployment. Also revert the production branch with an ordinary Git revert so an automated build cannot reintroduce the problem. Verify routing, API state, worker/cache behavior and local data using a previously installed test profile. Preview deployments are not production rollback targets. [Pages rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/)
+
+### Verified on the local Pages preview
+
+Wrangler compiled the root Functions and served `public` on `http://127.0.0.1:4210`. All 107 public routes returned HTTP 200 with their expected production canonical and interactive links, and all 107 interactive routes rendered in Chromium. The Telugu home fit a 390 px viewport without horizontal overflow. The service worker controlled the app and a visited calculator reopened after disconnecting the browser. Static CSP, nosniff, and service-worker cache policy were observed.
+
+No test credentials were configured. Weather returned 503 unconfigured and 400 for invalid coordinates. Mandi returned structured unconfigured JSON. Both bullion endpoints returned 503 disabled. Image guidance returned structured unconfigured JSON and rejected a null request with 400. FX returned live provider JSON in the local sample and reported bullion disabled. Hosted noindex, host rate limits, live credentialed flows and physical-device installation remain unverified.
+
+The launch preparation restricts the currency converter to a provider quote, a saved provider quote, a user-entered rate, or same-currency arithmetic. It removes the fictional timestamp and stops offering a conversion when its quote is missing. Gold savings presets are explicitly estimates. This preserves manual calculation and avoids implying an unavailable feed is live.

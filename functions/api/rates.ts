@@ -3,12 +3,13 @@ function jsonRes(body: unknown, status = 200) {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
       "Cache-Control": status === 200 ? "public, s-maxage=300, stale-while-revalidate=3600" : "no-store",
     },
   });
 }
 
-export const onRequestGet = async () => {
+export const onRequestGet = async (context?: { env?: { ENABLE_IBJA_PUBLIC_FEED?: string } }) => {
   let forex: Record<string, unknown> = { status: "unavailable", source: "open.er-api.com", rates: null };
   try {
     const res = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(5000) });
@@ -37,7 +38,7 @@ export const onRequestGet = async () => {
     lastUpdated: new Date().toISOString(),
     forex,
     bullion: {
-      status: "ibja_direct",
+      status: context?.env?.ENABLE_IBJA_PUBLIC_FEED === "true" ? "see_bullion_endpoint" : "disabled",
       source: "IBJA (India Bullion and Jewellers Association)",
     },
   });
