@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
 
-  const WEATHER_CACHE_KEY = 'agrocalc_weather_cache_v3';
+  const WEATHER_CACHE_KEY = 'agrocalc_weather_cache_v4';
   const MANDI_CACHE_KEY = 'agrocalc_mandi_cache_v1';
   const QUICK_VILLAGES = ['Suryapet', 'Warangal', 'Khammam', 'Nalgonda', 'Nizamabad', 'Karimnagar', 'Siddipet', 'Miryalaguda'];
   const STATES = ['Telangana', 'Andhra Pradesh', 'Maharashtra', 'Karnataka', 'Madhya Pradesh', 'Punjab', 'Tamil Nadu', 'ALL'];
@@ -15,6 +15,8 @@
   let currentWeather = null;
   let currentMandi = null;
   let lastWeatherQuery = 'Suryapet';
+  let weatherRetryAt = 0;
+  let weatherSearchId = 0;
   let lastMandiFilters = { state: 'Telangana', district: '', commodity: '' };
 
   function isLocalPreviewEnv() {
@@ -39,7 +41,7 @@
   }
 
   function decodeWeatherCode(code, isTe) {
-    const c = Number(code);
+    const c = code == null || code === '' ? NaN : Number(code);
     if (c === 0) return { icon: '☀️', label: isTe ? 'నిర్మల ఆకాశం' : 'Clear Sky' };
     if (c === 1 || c === 2) return { icon: '🌤️', label: isTe ? 'పాక్షిక మేఘావృతం' : 'Partly Cloudy' };
     if (c === 3) return { icon: '☁️', label: isTe ? 'మేఘావృతం' : 'Overcast' };
@@ -47,49 +49,50 @@
     if (c >= 51 && c <= 57) return { icon: '🌦️', label: isTe ? 'చిరు జల్లులు' : 'Drizzle' };
     if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return { icon: '🌧️', label: isTe ? 'వర్షం' : 'Rain / Showers' };
     if (c >= 95) return { icon: '⛈️', label: isTe ? 'ఉరుములతో వర్షం' : 'Thunderstorm' };
-    return { icon: '🌡️', label: isTe ? 'సాధారణ వాతావరణం' : 'Normal Weather' };
+    return { icon: '🌡️', label: isTe ? 'వాతావరణ స్థితి అందుబాటులో లేదు' : 'Condition unavailable' };
   }
 
 
   async function fetchVillageWeather(queryOrCoords) {
     const isTe = global.STATE?.lang === 'te';
-    const qs = typeof queryOrCoords === 'string'
-      ? `q=${encodeURIComponent(queryOrCoords)}`
-      : `lat=${encodeURIComponent(queryOrCoords.lat)}&lon=${encodeURIComponent(queryOrCoords.lon)}&q=${encodeURIComponent(queryOrCoords.label || 'My Village')}`;
-
-    // The provider key lives in the server runtime, never in the browser.
-    if (global.location?.protocol !== 'file:') {
+    const namedLookup = typeof queryOrCoords === 'string';
+    const params = new URLSearchParams(namedLookup
+      ? { q: queryOrCoords.trim().replace(/\s+/g, ' '), lang: isTe ? 'te' : 'en' }
+      : { lat: String(queryOrCoords.lat), lon: String(queryOrCoords.lon), lang: isTe ? 'te' : 'en' });
+    const qs = params.toString();
+    const canStore = namedLookup && /^[\p{L}\p{M}][\p{L}\p{M} ,.-]*$/u.test(params.get('q'));
+    let failure;
+    if (Date.now() < weatherRetryAt) {
+      failure = { ok: false, status: 'rate_limited' };
+    } else if (global.location?.protocol !== 'file:') {
       try {
-        const res = await fetch(`/api/weather?${qs}`, { cache: 'no-cache' });
-        const ct = res.headers?.get?.('content-type') || '';
-        if (ct.includes('application/json')) {
+        const res = await fetch(`/api/weather?${qs}`, { signal: AbortSignal.timeout(8000) });
+        if ((res.headers?.get?.('content-type') || '').includes('application/json')) {
           const data = await res.json();
           if (res.ok && data.ok) {
-            currentWeather = data;
-            safeLSSet(WEATHER_CACHE_KEY, { ...data, requestKey: qs, storedAt: Date.now() });
+            if (canStore) safeLSSet(WEATHER_CACHE_KEY, { ...data, requestKey: qs, storedAt: Date.now() });
             return data;
           }
-          if (data && data.error && res.status === 404) {
-            currentWeather = { ok: false, status: data.status || 'not_found', error: data.error, source: data.source || 'Weather API' };
-            return currentWeather;
+          failure = data;
+          if (data.status === 'invalid' || data.status === 'not_found' || data.status === 'unconfigured') return data;
+          if (res.status === 429) {
+            if (data.status === 'quota_exceeded') {
+              const now = new Date();
+              weatherRetryAt = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+            } else {
+              const seconds = Number(res.headers.get('Retry-After')) || 60;
+              weatherRetryAt = Date.now() + Math.min(86400, Math.max(1, seconds)) * 1000;
+            }
           }
         }
       } catch {}
     }
 
-    const cached = safeLSGet(WEATHER_CACHE_KEY);
+    const cached = canStore && safeLSGet(WEATHER_CACHE_KEY);
     if (cached?.ok && cached.requestKey === qs && Date.now() - cached.storedAt < 45 * 60 * 1000) {
-      currentWeather = Object.assign({}, cached, { status: 'cached', cachedOffline: true });
-      return currentWeather;
+      return { ...cached, status: 'cached', cachedOffline: true };
     }
-
-    currentWeather = {
-      ok: false,
-      status: 'unavailable',
-      source: 'Weather service',
-      error: isTe ? 'వాతావరణ API అందుబాటులో లేదు లేదా ఆఫ్‌లైన్‌లో ఉన్నారు.' : 'Weather API unreachable or offline.'
-    };
-    return currentWeather;
+    return failure || { ok: false, status: 'unavailable' };
   }
 
   async function fetchMandiPrices(filters) {
@@ -210,7 +213,11 @@
     if (!container) return;
     const isTe = global.STATE?.lang === 'te';
     const previous = safeLSGet(WEATHER_CACHE_KEY);
-    const wx = currentWeather || (previous?.ok && Date.now() - previous.storedAt < 45 * 60 * 1000 ? { ...previous, status: 'cached', cachedOffline: true } : null);
+    const lang = isTe ? 'te' : 'en';
+    const previousKey = new URLSearchParams({ q: lastWeatherQuery, lang }).toString();
+    const wx = currentWeather?.lang === lang ? currentWeather
+      : previous?.ok && previous.requestKey === previousKey && Date.now() - previous.storedAt < 45 * 60 * 1000
+        ? { ...previous, status: 'cached', cachedOffline: true } : null;
 
     container.innerHTML = `
       <div class="platform-hero">
@@ -221,9 +228,9 @@
       <div class="platform-card">
         <div class="form-grid-2">
           <div class="form-group">
-            <label>${isTe ? 'గ్రామం / మండలం / పట్టణం పేరు:' : 'Search Village, Mandal or Town (India):'}</label>
+            <label for="wx-village-input">${isTe ? 'గ్రామం / మండలం / జిల్లా పేరు:' : 'Village, mandal or district (India)'}</label>
             <div style="display:flex; gap:0.5rem;">
-              <input type="text" id="wx-village-input" class="form-control" value="${global.escapeHtml(lastWeatherQuery || wx?.location?.name || 'Suryapet')}" placeholder="e.g. Miryalaguda, Siddipet, Suryapet, Kodad">
+              <input type="text" id="wx-village-input" class="form-control" maxlength="80" style="min-width:0; min-height:44px;" value="${global.escapeHtml(lastWeatherQuery || wx?.location?.name || 'Suryapet')}" placeholder="e.g. Miryalaguda, Siddipet, Suryapet, Kodad">
               <button type="button" class="btn-modal-primary" id="btn-wx-search">${isTe ? 'వెతుకు' : 'Check'}</button>
             </div>
           </div>
@@ -235,7 +242,7 @@
             </div>
           </div>
         </div>
-        <div id="wx-results-area" style="margin-top:0.85rem;"></div>
+        <div id="wx-results-area" aria-live="polite" style="margin-top:0.85rem;"></div>
       </div>
     `;
 
@@ -248,15 +255,16 @@
         return;
       }
       if (!data.ok) {
-        area.innerHTML = `
-          <div class="source-badge-strip">
-            <span><strong>Source:</strong> ${global.escapeHtml(data.source || 'Weather API')}</span>
-            <span class="status-pill unavailable">${global.escapeHtml(data.status || 'unavailable')}</span>
-          </div>
-          <div class="weather-advisory-box" style="border-color:#dc2626; background:#fef2f2; color:#991b1b;">
-            ⚠️ ${global.escapeHtml(data.error || 'Weather service unavailable.')}
-          </div>
-        `;
+        const messages = {
+          invalid: ['Enter a valid place name or coordinates.', 'సరైన ప్రదేశం పేరు లేదా అక్షాంశ రేఖాంశాలను నమోదు చేయండి.'],
+          not_found: ['No weather location matched. Try a nearby town or include the district.', 'ఈ ప్రదేశం దొరకలేదు. సమీప పట్టణం పేరు లేదా జిల్లా పేరుతో ప్రయత్నించండి.'],
+          unconfigured: ['Weather is unavailable on this preview.', 'ఈ ప్రివ్యూలో వాతావరణ సమాచారం అందుబాటులో లేదు.'],
+          rate_limited: ['Too many weather requests. Try again shortly.', 'వాతావరణ అభ్యర్థనలు ఎక్కువయ్యాయి. కాసేపటి తర్వాత ప్రయత్నించండి.'],
+          quota_exceeded: ['The monthly weather quota has been reached.', 'ఈ నెల వాతావరణ అభ్యర్థనల పరిమితి పూర్తయింది.'],
+          unavailable: ['Weather is temporarily unavailable or you are offline.', 'వాతావరణ సమాచారం ప్రస్తుతం అందుబాటులో లేదు లేదా మీరు ఆఫ్‌లైన్‌లో ఉన్నారు.']
+        };
+        const message = (Object.hasOwn(messages, data.status) ? messages[data.status] : messages.unavailable)[isTe ? 1 : 0];
+        area.innerHTML = `<p class="weather-advisory-box">${global.escapeHtml(message)}</p>`;
         return;
       }
 
@@ -270,7 +278,7 @@
       area.innerHTML = `
         <div class="source-badge-strip">
           <span><strong>${isTe ? 'మూలం:' : 'Source:'}</strong> ${data.source === 'WeatherAPI.com' ? '<a href="https://www.weatherapi.com/">Weather data by WeatherAPI.com</a>' : global.escapeHtml(data.source)} • <strong>${isTe ? 'నవీకరణ:' : 'Observed:'}</strong> ${global.escapeHtml(updated)}</span>
-          <span class="status-pill ${data.status === 'live' ? 'live' : 'cached'}">${data.status === 'live' ? '🟢 Live' : '🟠 Cached'}</span>
+          <span class="status-pill ${data.status === 'live' ? 'live' : 'cached'}">${data.status === 'live' ? (isTe ? 'ప్రదాత సమాచారం' : 'Provider data') : (isTe ? 'భద్రపరచిన సమాచారం' : 'Cached')}</span>
         </div>
 
         <h4 style="margin:0 0 0.65rem; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
@@ -360,8 +368,13 @@
       if (typeof document === 'undefined' || !document) return;
       const area = document.getElementById('wx-results-area');
       if (area) area.innerHTML = `<p>⏳ ${isTe ? 'లైవ్ వాతావరణం లోడ్ అవుతోంది...' : 'Fetching live village weather...'}</p>`;
+      const searchId = ++weatherSearchId;
+      if (typeof q === 'string') lastWeatherQuery = q.trim().replace(/\s+/g, ' ');
       const data = await fetchVillageWeather(q);
-      paintWeather(data);
+      if (searchId === weatherSearchId && area?.isConnected) {
+        currentWeather = data.ok && data.lang === lang ? data : null;
+        paintWeather(data);
+      }
     };
 
     const wxInput = document.getElementById('wx-village-input');
@@ -389,19 +402,19 @@
     });
     document.getElementById('btn-wx-gps').onclick = () => {
       if (!navigator.geolocation) {
-        global.AgroLegacy?.showToast('Geolocation not supported.');
+        global.AgroLegacy?.showToast(isTe ? 'ఈ బ్రౌజర్‌లో స్థాన సమాచారం అందుబాటులో లేదు.' : 'Geolocation is unavailable in this browser.');
         return;
       }
       navigator.geolocation.getCurrentPosition(
         (pos) => runSearch({ lat: pos.coords.latitude, lon: pos.coords.longitude, label: 'My Village (GPS)' }),
-        () => global.AgroLegacy?.showToast('Location permission denied.')
+        () => global.AgroLegacy?.showToast(isTe ? 'మీ స్థానాన్ని పొందలేకపోయాము. ప్రదేశం పేరుతో వెతకండి.' : 'Unable to get your location. Search by place name instead.')
       );
     };
 
     if (wx) {
       paintWeather(wx);
       if (wx.status === 'cached' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-        runSearch(wx.location?.name || 'Suryapet');
+        runSearch(lastWeatherQuery);
       }
     } else {
       runSearch(lastWeatherQuery || 'Suryapet');
@@ -675,7 +688,10 @@
     renderMandiView,
     renderLiveAgriView: renderWeatherView,
     refreshAll: async () => {
-      await fetchVillageWeather(lastWeatherQuery || currentWeather?.location?.name || 'Suryapet');
+      const pendingSearch = weatherSearchId;
+      const data = await fetchVillageWeather(lastWeatherQuery);
+      if (pendingSearch === weatherSearchId) currentWeather = data.ok ? data : null;
+      return data;
     }
   };
 })(window);

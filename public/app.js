@@ -779,7 +779,7 @@ function updateLiveRatesUI() {
       let savedWeatherTemp = null;
       let savedWeatherTs = null;
       try {
-        const wCache = JSON.parse(localStorage.getItem('agrocalc_weather_cache_v3') || 'null');
+        const wCache = JSON.parse(localStorage.getItem('agrocalc_weather_cache_v4') || 'null');
         if (wCache?.location?.name && Date.now() - wCache.storedAt < 45 * 60 * 1000) weatherCity = wCache.location.name;
         if (Number.isFinite(wCache?.current?.tempC) && Date.now() - wCache.storedAt < 45 * 60 * 1000) {
           savedWeatherTemp = `${Math.round(Number(wCache.current.tempC))}°C`;

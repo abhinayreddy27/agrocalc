@@ -96,6 +96,65 @@ async function run() {
       assert.strictEqual(report.current.rainMm, null);
       assert.strictEqual(report.lastUpdated, '2023-11-14T22:13:20.000Z');
       assert.strictEqual(reply.status, 200);
+      const forecasts = Array.from({ length: 4 }, (_, index) => ({
+        date: `2026-12-1${index}`,
+        day: { mintemp_c: 19, maxtemp_c: 29, totalprecip_mm: 5.4, daily_chance_of_rain: 80, maxwind_kph: 27, condition: { text: 'వర్షం' } }
+      }));
+      const named = new Request('https://agrocalcc.pages.dev/api/weather?q=Kodad%2C%20Suryapet&lang=te');
+      const coords = new Request('https://agrocalcc.pages.dev/api/weather?lat=17.0&lon=79.7&lang=te');
+      const stored = new Map();
+      const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+      const queued = [];
+      let providerCalls = 0;
+      Object.defineProperty(globalThis, 'caches', { configurable: true, value: { default: {
+        match: async (request) => stored.get(request.url)?.clone(),
+        put: async (request, response) => { assert.ok(!request.url.includes('fixture')); stored.set(request.url, response); }
+      } } });
+      try {
+        global.fetch = async (url) => {
+          providerCalls++;
+          assert.strictEqual(url.searchParams.get('lang'), 'te');
+          assert.strictEqual(url.searchParams.get('q'), providerCalls === 1 ? 'Kodad, Suryapet' : '17,79.7');
+          return Response.json({ location: { name: 'Kodad', region: 'Telangana' },
+            current: { temp_c: 27, humidity: 84, precip_mm: 1.2, wind_kph: 12, condition: { text: 'తేలికపాటి వర్షం' } },
+            forecast: { forecastday: forecasts } });
+        };
+        const ctx = { env: { WEATHERAPI_KEY: 'fixture' }, waitUntil: (promise) => queued.push(promise) };
+        const forecast = await weather({ ...ctx, request: named });
+        assert.match(forecast.headers.get('cache-control'), /s-maxage=300/);
+        const data = await forecast.json();
+        assert.strictEqual(data.lang, 'te');
+        assert.strictEqual(data.sourceUrl, 'https://www.weatherapi.com/');
+        assert.strictEqual(data.location.name, 'Kodad');
+        assert.deepStrictEqual([data.current.tempC, data.current.humidityPct, data.current.rainMm, data.current.windKmh, data.current.conditionText],
+          [27, 84, 1.2, 12, 'తేలికపాటి వర్షం']);
+        assert.strictEqual(data.daily.length, 3);
+        assert.deepStrictEqual([data.daily[0].rainMm, data.daily[0].rainProbPct, data.daily[0].windMaxKmh, data.daily[0].conditionText], [5.4, 80, 27, 'వర్షం']);
+        await Promise.all(queued);
+        const cacheHit = await weather({ ...ctx, request: named });
+        assert.strictEqual((await cacheHit.json()).location.name, 'Kodad');
+        assert.strictEqual(providerCalls, 1);
+        const personal = await weather({ ...ctx, request: coords });
+        assert.strictEqual(personal.headers.get('cache-control'), 'no-store');
+        assert.strictEqual(providerCalls, 2);
+        assert.strictEqual(stored.size, 1);
+      } finally {
+        if (descriptor) Object.defineProperty(globalThis, 'caches', descriptor);
+        else delete globalThis.caches;
+      }
+      const statusCases = [
+        [400, { error: { code: 1006 } }, 404, 'not_found'],
+        [403, { error: { code: 2007 } }, 429, 'quota_exceeded'],
+        [429, {}, 429, 'rate_limited']
+      ];
+      for (const [upstreamStatus, payload, status, label] of statusCases) {
+        global.fetch = async () => Response.json(payload, { status: upstreamStatus, headers: { 'Retry-After': '120' } });
+        const response = await weather({ request: weatherRequest, env: { WEATHERAPI_KEY: 'fixture' } });
+        assert.strictEqual(response.status, status);
+        assert.strictEqual((await response.json()).status, label);
+        assert.strictEqual(response.headers.get('Cache-Control'), 'no-store');
+        if (label === 'rate_limited') assert.strictEqual(response.headers.get('Retry-After'), '120');
+      }
       global.fetch = async () => { throw Error('fixture-secret'); };
       const failure = await weather({ request: weatherRequest, env: { WEATHERAPI_KEY: 'fixture-secret' } });
       assert.strictEqual(failure.status, 502);
@@ -103,7 +162,7 @@ async function run() {
     } finally {
       global.fetch = weatherFetch;
     }
-    console.log('✓ Weather key gating, bounded coordinates, source timestamps, zero temperature and sanitized failures');
+    console.log('✓ Weather secret gating, measurements, village/district and GPS, Telugu forecast, caching and provider failure handling');
     const adminFn = await loadFn('admin.mts');
     const mandiFn = await loadFn('mandi.mts');
     const ratesFn = await loadFn('rates.mts');
