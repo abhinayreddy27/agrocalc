@@ -10,8 +10,8 @@ const { startLocal } = require('../scripts/local-server');
 const { chromium } = require(temporaryPackage('playwright'));
 const axe = require(temporaryPackage('axe-core')).source;
 const shots = process.env.AGRO_ACCEPTANCE_SHOTS;
-const version = 'agrocalc-v82';
-const id = 'signature-local-v82';
+const version = 'agrocalc-v84';
+const id = 'signature-local-v84';
 
 function temporaryPackage(name) {
   return process.env.PATH.split(path.delimiter).map(directory => path.resolve(directory, '..', name))
@@ -160,7 +160,7 @@ async function checkWaitingUpdate(browser) {
   fs.cpSync(path.resolve(__dirname, '../dist'), assets, { recursive: true });
   const worker = path.join(assets, 'sw.js');
   const current = fs.readFileSync(worker, 'utf8');
-  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v81'));
+  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v83'));
   const app = await startLocal({ port: 0, filename: ':memory:', assets, env: {} });
   const returning = await browser.newContext();
   try {
@@ -183,7 +183,7 @@ async function checkWaitingUpdate(browser) {
     await page.reload();
     await page.locator('#sw-update-banner').waitFor();
     await page.locator('#btn-sw-reload').click();
-    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v81'), version);
+    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v83'), version);
     await page.locator('#sw-update-banner').waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => localStorage.getItem('omni_lang')), 'te');
     assert.match(await page.evaluate(() => localStorage.getItem('agrocalc_recent_tools')), /tool-loan/);
@@ -204,6 +204,13 @@ async function checkWaitingUpdate(browser) {
     env: { AGRO_LOCAL_ADMIN_PASSWORD: password } });
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  let fxCalls = 0;
+  await context.route('https://open.er-api.com/v6/latest/USD', async route => {
+    fxCalls++;
+    const now = Math.floor(Date.now() / 1000);
+    await route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { rates: { USD: 1, INR: 84, SGD: 1.4 }, time_last_update_unix: now - 600,
+      time_next_update_unix: now + 3600 } });
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(7500);
   page.on('dialog', dialog => dialog.dismiss());
@@ -213,6 +220,21 @@ async function checkWaitingUpdate(browser) {
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     assert.equal(await page.locator('#sw-update-banner').isVisible(), false);
     console.log('Clean browser: ' + id + ' at ' + app.origin + ' with ' + version);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('omni_live_rates') || '{}').forexRates?.INR === 84);
+    await page.goto(app.origin + '/#/currency');
+    await page.locator('#cr-v').fill('2');
+    await page.locator('#btn-run-cr').click();
+    assert.match(await page.locator('#cr-res').innerText(), /120\.00/);
+    await page.reload();
+    await page.locator('#cr-res').waitFor();
+    assert.equal(fxCalls, 1, 'FX cache should avoid refetching the dataset before the provider update');
+    await page.goto(app.origin + '/?view=mandi');
+    await page.locator('#btn-md-fetch').click();
+    await page.getByText('Kharif MSP reference table').waitFor();
+    assert.match(await page.locator('#md-results-area').innerText(), /8,667/);
+    assert.match(await page.locator('#md-results-area').innerText(), /2,461/);
+    assert.doesNotMatch(await page.locator('#md-results-area').innerText(), /2,820/);
+    console.log('Direct FX fixture, reuse before next provider update, unavailable Mandi and dated MSP fallback passed');
     const results = await checkVisibleResults(page, app.origin);
     await page.goto(app.origin + '/#/paddy');
     await page.locator('#pd-bags').fill('-1');

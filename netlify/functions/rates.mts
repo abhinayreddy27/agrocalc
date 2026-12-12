@@ -8,42 +8,17 @@ export default async (req: Request) => {
   }
 
   const start = Date.now();
-  let forex: Record<string, unknown> = {
-    status: "unavailable",
-    source: "open.er-api.com",
-    rates: null,
-  };
-
-  try {
-    const fxResult = await getCachedOrFetch("fx:USD", 900, "open.er-api.com", async () => {
-      const res = await fetch("https://open.er-api.com/v6/latest/USD");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      if (!data?.rates?.INR) throw new Error("Missing INR rate");
-      return data;
-    });
-    forex = {
-      status: fxResult.cached ? "cached" : "live",
-      source: "open.er-api.com (ExchangeRate-API)",
-      rates: fxResult.data.rates,
-      fetchedAt: fxResult.fetchedAt,
-    };
-    await logApiHealth("/api/rates", "open.er-api.com", 200, true, Date.now() - start, "OK");
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Forex fetch error";
-    forex = { status: "error", source: "open.er-api.com", error: msg, rates: null };
-    await logApiHealth("/api/rates", "open.er-api.com", 502, false, Date.now() - start, msg);
-  }
+  const forex = { status: "direct", source: "ExchangeRate-API", rates: null };
 
   // Bullion: only return live rates if GOLDAPI_KEY or METALS_API_KEY is configured on server
   const goldApiKey = readEnv("GOLDAPI_KEY");
   let bullion: Record<string, unknown> = {
     status: "unconfigured",
     source: "GoldAPI / Metals API",
-    note: "Set GOLDAPI_KEY in Netlify environment variables for live Hyderabad bullion rates. Enter local rate manually in Gold calculator.",
+    note: "Use a manual quote until an approved GoldAPI account is enabled on the server.",
   };
 
-  if (goldApiKey) {
+  if (goldApiKey && readEnv("ENABLE_GOLDAPI_FEED") === "true") {
     try {
       const bStart = Date.now();
       const bRes = await getCachedOrFetch("bullion:INR", 900, "goldapi.io", async () => {

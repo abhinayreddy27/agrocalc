@@ -470,22 +470,15 @@
     `;
 
     const buildMspReferenceRows = (commodityQuery) => {
-      const msp = (global.AGRO_RATES_CONFIG && global.AGRO_RATES_CONFIG.msp) || {
-        paddyCommon: 2300,
-        paddyGradeA: 2320,
-        tgPaddyFineBonus: 500,
-        cottonLongStaple: 7521,
-        turRedGram: 7550,
-        maize: 2225,
-        soybean: 4892
-      };
+      const msp = global.AGRO_RATES_CONFIG?.msp;
+      if (!msp) return [];
       const all = [
-        { commodity: 'Cotton (Kapas)', variety: 'Long Staple (CCI MSP)', minPrice: msp.cottonLongStaple, modalPrice: msp.cottonLongStaple, maxPrice: msp.cottonLongStaple + 250, market: 'Telangana CCI Centres (Official MSP)', tool: 'tool-cotton' },
-        { commodity: 'Paddy (Common)', variety: 'FAQ Grade (MSP)', minPrice: msp.paddyCommon, modalPrice: msp.paddyCommon, maxPrice: msp.paddyCommon, market: 'IKP / PACS Centres (Official MSP)', tool: 'tool-paddy' },
-        { commodity: 'Paddy (Grade-A / Fine)', variety: `MSP + ₹${msp.tgPaddyFineBonus} TG Bonus`, minPrice: msp.paddyGradeA, modalPrice: msp.paddyGradeA + msp.tgPaddyFineBonus, maxPrice: msp.paddyGradeA + msp.tgPaddyFineBonus, market: 'Telangana Civil Supplies (Official MSP)', tool: 'tool-paddy' },
-        { commodity: 'Maize', variety: 'FAQ Grade (MSP)', minPrice: msp.maize, modalPrice: msp.maize, maxPrice: msp.maize + 120, market: 'Nizamabad / Karimnagar (Official MSP)', tool: 'tool-kata' },
-        { commodity: 'Red Gram (Tur)', variety: 'FAQ Grade (MSP)', minPrice: msp.turRedGram, modalPrice: msp.turRedGram, maxPrice: msp.turRedGram + 300, market: 'Tandur / Zaheerabad (Official MSP)', tool: 'tool-kata' },
-        { commodity: 'Soybean', variety: 'Yellow (MSP)', minPrice: msp.soybean, modalPrice: msp.soybean, maxPrice: msp.soybean + 150, market: 'Adilabad / Nizamabad (Official MSP)', tool: 'tool-kata' }
+        { commodity: 'Cotton', variety: 'Long staple', price: msp.cottonLongStaple, tool: 'tool-cotton' },
+        { commodity: 'Paddy', variety: 'Common', price: msp.paddyCommon, tool: 'tool-paddy' },
+        { commodity: 'Paddy', variety: 'Grade A', price: msp.paddyGradeA, tool: 'tool-paddy' },
+        { commodity: 'Maize', variety: '', price: msp.maize, tool: 'tool-kata' },
+        { commodity: 'Red gram (Tur)', variety: '', price: msp.turRedGram, tool: 'tool-kata' },
+        { commodity: 'Soybean', variety: 'Yellow', price: msp.soybean, tool: 'tool-kata' }
       ];
       const q = (commodityQuery || '').toLowerCase().trim();
       return q ? all.filter((r) => `${r.commodity} ${r.variety}`.toLowerCase().includes(q)) : all;
@@ -522,22 +515,20 @@
             </div>
           </div>
           <details open style="margin-top:0.5rem;">
-            <summary style="font-weight:700; cursor:pointer; margin-bottom:0.5rem;">${isTe ? 'పాత MSP సూచన ధరలు' : 'Historical MSP reference values'}</summary>
-            <p>${isTe ? 'అమ్మకానికి ముందు ప్రస్తుత సీజన్ ధరను అధికారికంగా నిర్ధారించండి.' : 'Verify the applicable season and current procurement rules before using these figures.'}</p>
+            <summary style="font-weight:700; cursor:pointer; margin-bottom:0.5rem;">${isTe ? 'ఖరీఫ్ మద్దతు ధరలు (సూచన)' : 'Kharif MSP reference table'}</summary>
+            <p><a href="https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618&amp;lang=2&amp;reg=3" style="text-decoration:underline;">2026–27</a>. ${isTe ? 'సీజన్, పంట గ్రేడ్, స్థానిక కొనుగోలు నిబంధనలను నిర్ధారించండి.' : 'Confirm the season, grade, and local procurement rules. The table excludes state bonuses.'}</p>
             <div class="data-table-wrap">
               <table class="agro-table">
                 <thead>
                   <tr>
-                    <th>Commodity</th><th>Reference Agency</th><th>MSP (₹/Qtl)</th><th>With Bonus / Range (₹/Qtl)</th><th>Calculator</th>
+                    <th>${isTe ? 'పంట' : 'Commodity'}</th><th>MSP (₹/qtl)</th><th>${isTe ? 'కాలిక్యులేటర్' : 'Calculator'}</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${(mspRows.length ? mspRows : buildMspReferenceRows('')).map((r) => `
                     <tr>
                       <td><strong>${global.escapeHtml(r.commodity)}</strong><br><small>${global.escapeHtml(r.variety)}</small></td>
-                      <td>${global.escapeHtml(r.market)}</td>
-                      <td>₹${Number(r.minPrice).toLocaleString('en-IN')}</td>
-                      <td><strong style="color:#059669;">₹${Number(r.modalPrice).toLocaleString('en-IN')}</strong></td>
+                      <td>₹${r.price.toLocaleString('en-IN')}</td>
                       <td><button type="button" class="btn-export-pill" data-md-open-tool="${r.tool}">Calculate Sale</button></td>
                     </tr>
                   `).join('')}

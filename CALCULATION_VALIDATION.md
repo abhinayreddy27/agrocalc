@@ -66,7 +66,7 @@ An independent pass here means one or more expected-value cases ran. It does not
 | `tool-currency` | 4 RC5 cases | — / $ 2.50 / ₹ 200.00 / ₹ 0.00 | — / $ 2.50 / ₹ 200.00 / ₹ 0.00 |
 | `tool-dairy` | 3 RC4 cases | ₹2,734 / 67.5 Liters (27 days) / ₹0 | ₹2,734 / 67.5 Liters (27 days) / ₹0 |
 | `tool-date-calc` | 2 RC5 cases | 3 Days / 0 Days | 3 Days / 0 Days |
-| `tool-dharani` | 4 Local cases | 40.000 Guntas / ₹6,500 / — / Hidden | 40.000 Guntas / ₹6,500 / — / Hidden |
+| `tool-dharani` | 7 Local cases | 40.000 Guntas / ₹6,500 / — / Hidden / 302.5 Gajalu / Hidden / Hidden | 40.000 Guntas / ₹6,500 / — / Hidden / 302.5 Gajalu / Hidden / Hidden |
 | `tool-discount` | 6 RC3 cases | ₹787.11 / ₹25 / ₹0 / — / — / — | ₹787.11 / ₹25 / ₹0 / — / — / — |
 | `tool-drip` | 2 RC5 cases | ₹30,000 / 65% (₹45,500) | ₹30,000 / 65% (₹45,500) |
 | `tool-epf` | 1 RC4 cases | ₹18,804 | ₹18,804 |
@@ -94,8 +94,8 @@ An independent pass here means one or more expected-value cases ran. It does not
 | `tool-irrigation` | 2 RC5 cases | 18,211 L/day / 9,105 L/day | 18,211 L/day / 9,105 L/day |
 | `tool-kata` | Existing independent case | 4,000 kg gross with moisture/tare deductions → 37.50 quintals | Verified by existing assertions |
 | `tool-kusum-pump` | 6 RC4 cases | ₹1,18,000 / ₹2,95,000 / ₹14,750 / — / — / — | ₹1,18,000 / ₹2,95,000 / ₹14,750 / — / — / — |
-| `tool-land-partition` | 2 RC5 cases | 2,420 Gajalu (21,780 sq ft) / 61 Gajalu (544.5 sq ft) | 2,420 Gajalu (21,780 sq ft) / 61 Gajalu (544.5 sq ft) |
-| `tool-layout` | 3 RC5 cases | 18 Plots (200 Sq. Yds each) / 0 Plots (200 Sq. Yds each) / Hidden | 18 Plots (200 Sq. Yds each) / 0 Plots (200 Sq. Yds each) / Hidden |
+| `tool-land-partition` | 6 RC5 cases | 2,420 Gajalu (21,780 sq ft) / 61 Gajalu (544.5 sq ft) / 1,513 Gajalu (13,612.5 sq ft) / Hidden / Hidden / Hidden | 2,420 Gajalu (21,780 sq ft) / 61 Gajalu (544.5 sq ft) / 1,513 Gajalu (13,612.5 sq ft) / Hidden / Hidden / Hidden |
+| `tool-layout` | 4 RC5 cases | 18 Plots (200 Sq. Yds each) / 0 Plots (200 Sq. Yds each) / Hidden / Hidden | 18 Plots (200 Sq. Yds each) / 0 Plots (200 Sq. Yds each) / Hidden / Hidden |
 | `tool-leveling` | 2 RC5 cases | ₹1,500 / ₹500 | ₹1,500 / ₹500 |
 | `tool-livestock` | 2 RC5 cases | +₹2,500 / −₹1,500 | +₹2,500 / −₹1,500 |
 | `tool-loan` | Existing independent case | ₹1,000,000 at 12% for 12 months → ₹88,849 within ±₹2 | Verified by existing assertions |
@@ -522,12 +522,17 @@ An independent pass here means one or more expected-value cases ran. It does not
 
 - `{"inputs":{"lp-acres":1,"lp-guntas":0,"lp-shares":2},"run":"btn-run-lp","output":"lp-share-gajam","language":"en"}` → expected 2,420 Gajalu (21,780 sq ft), observed 2,420 Gajalu (21,780 sq ft)
 - `{"inputs":{"lp-acres":0,"lp-guntas":1,"lp-shares":2},"run":"btn-run-lp","output":"lp-share-gajam","language":"en"}` → expected 61 Gajalu (544.5 sq ft), observed 61 Gajalu (544.5 sq ft)
+- `{"inputs":{"lp-acres":"1","lp-guntas":"10","lp-shares":"4","lp-road":"0","lp-fr-rate":"0","lp-bk-rate":"0"},"run":"btn-run-lp","output":"lp-share-gajam","language":"en"}` → expected 1,513 Gajalu (13,612.5 sq ft), observed 1,513 Gajalu (13,612.5 sq ft)
+- `{"inputs":{"lp-acres":"1","lp-guntas":"10","lp-shares":"0","lp-road":"0","lp-fr-rate":"0","lp-bk-rate":"0"},"run":"btn-run-lp","output":"lp-output","language":"en"}` → expected Hidden, observed Hidden
+- `{"inputs":{"lp-acres":"1","lp-guntas":"10","lp-shares":"2.5","lp-road":"0","lp-fr-rate":"0","lp-bk-rate":"0"},"run":"btn-run-lp","output":"lp-output","language":"en"}` → expected Hidden, observed Hidden
+- `{"inputs":{"lp-acres":"1e308","lp-guntas":"10","lp-shares":"4","lp-road":"0","lp-fr-rate":"0","lp-bk-rate":"0"},"run":"btn-run-lp","output":"lp-output","language":"en"}` → expected Hidden, observed Hidden
 
 ### tool-layout
 
 - `{"inputs":{"ly-acres":1,"ly-guntas":0,"ly-plotsize":200,"ly-roads":20,"ly-parks":5,"ly-util":0},"run":"btn-run-ly","output":"ly-plot-count","language":"en"}` → expected 18 Plots (200 Sq. Yds each), observed 18 Plots (200 Sq. Yds each)
 - `{"inputs":{"ly-acres":1,"ly-guntas":0,"ly-plotsize":200,"ly-roads":95,"ly-parks":5,"ly-util":0},"run":"btn-run-ly","output":"ly-plot-count","language":"en"}` → expected 0 Plots (200 Sq. Yds each), observed 0 Plots (200 Sq. Yds each)
 - `{"inputs":{"ly-acres":1,"ly-guntas":0,"ly-plotsize":200,"ly-roads":96,"ly-parks":5,"ly-util":0},"run":"btn-run-ly","output":"ly-output","language":"en"}` → expected Hidden, observed Hidden
+- `{"inputs":{"ly-acres":"1e308","ly-guntas":"0"},"run":"btn-run-ly","output":"ly-output","language":"en"}` → expected Hidden, observed Hidden
 
 ### tool-leveling
 
@@ -686,4 +691,7 @@ An independent pass here means one or more expected-value cases ran. It does not
 - `{"inputs":{"dh-val":"1","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"6.25","dh-extra-fee":"250"},"run":"btn-run-dh","output":"dh-res-stamp","language":"en"}` → expected ₹6,500, observed ₹6,500
 - `{"inputs":{"dh-val":"1","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"","dh-extra-fee":""},"run":"btn-run-dh","output":"dh-res-stamp","language":"en"}` → expected —, observed —
 - `{"inputs":{"dh-val":"1","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"101","dh-extra-fee":"250"},"run":"btn-run-dh","output":"dh-output","language":"en"}` → expected Hidden, observed Hidden
+- `{"inputs":{"dh-val":"2.5","dh-unit":"gunta","dh-rate":"100000","dh-fee-rate":"6.25","dh-extra-fee":"250"},"run":"btn-run-dh","output":"dh-res-gajam","language":"en"}` → expected 302.5 Gajalu, observed 302.5 Gajalu
+- `{"inputs":{"dh-val":"0","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"6.25","dh-extra-fee":"250"},"run":"btn-run-dh","output":"dh-output","language":"en"}` → expected Hidden, observed Hidden
+- `{"inputs":{"dh-val":"-1","dh-unit":"acre","dh-rate":"100000","dh-fee-rate":"6.25","dh-extra-fee":"250"},"run":"btn-run-dh","output":"dh-output","language":"en"}` → expected Hidden, observed Hidden
 

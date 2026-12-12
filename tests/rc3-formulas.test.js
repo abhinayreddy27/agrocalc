@@ -126,6 +126,15 @@ try {
   interact('dharani', window.renderDharaniTool, { ...land, 'dh-fee-rate': '', 'dh-extra-fee': '' }, 'btn-run-dh', 'dh-res-stamp', '—');
   interact('dharani', window.renderDharaniTool, { ...land, 'dh-fee-rate': '101' }, 'btn-run-dh', 'dh-output', 'Hidden');
   for (const entry of evidence.get('tool-dharani')) entry.release = 'Local';
+  interact('dharani', window.renderDharaniTool, { ...land, 'dh-val': '2.5', 'dh-unit': 'gunta' }, 'btn-run-dh', 'dh-res-gajam', '302.5 Gajalu');
+  interact('dharani', window.renderDharaniTool, { ...land, 'dh-val': '0' }, 'btn-run-dh', 'dh-output', 'Hidden');
+  interact('dharani', window.renderDharaniTool, { ...land, 'dh-val': '-1' }, 'btn-run-dh', 'dh-output', 'Hidden');
+  const partition = { 'lp-acres': '1', 'lp-guntas': '10', 'lp-shares': '4', 'lp-road': '0', 'lp-fr-rate': '0', 'lp-bk-rate': '0' };
+  interact('land-partition', window.renderLandPartitionTool, partition, 'btn-run-lp', 'lp-share-gajam', '1,513 Gajalu (13,612.5 sq ft)');
+  interact('land-partition', window.renderLandPartitionTool, { ...partition, 'lp-shares': '0' }, 'btn-run-lp', 'lp-output', 'Hidden');
+  interact('land-partition', window.renderLandPartitionTool, { ...partition, 'lp-shares': '2.5' }, 'btn-run-lp', 'lp-output', 'Hidden');
+  interact('land-partition', window.renderLandPartitionTool, { ...partition, 'lp-acres': '1e308' }, 'btn-run-lp', 'lp-output', 'Hidden');
+  interact('layout', window.renderLayoutTool, { 'ly-acres': '1e308', 'ly-guntas': '0' }, 'btn-run-ly', 'ly-output', 'Hidden');
   console.log(`✓ ${[...evidence.values()].flat().length} independent checks across ${evidence.size} calculator implementations`);
 } finally {
   dom.window.close();

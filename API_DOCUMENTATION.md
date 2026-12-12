@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | /api/weather | q or validated lat/lon | WeatherAPI.com observations and up to three forecast days. Returns 503 without the server-only WEATHERAPI_KEY. |
 | /api/mandi | state, district, market, commodity, limit | Telangana yard or Agmarknet quotes |
-| /api/rates | — | FX and bullion status |
+| /api/rates | — | Provider status and optionally approved legacy spot bullion. FX responses are fetched directly from the currency provider by the browser. |
 | /api/bullion/latest | — | Latest available IBJA rates |
 | /api/bullion/history | See handler for history filters | Published history |
 | POST /api/disease-guide | JSON crop, symptoms, optional imageBase64 and mimeType, lang | Crop disease guidance |
@@ -56,3 +56,9 @@ Cloudflare Web Analytics is an optional free service and remains inactive. Revie
 ### Weather response and caching details
 
 The weather route accepts `q` (village, mandal or district name), or `lat` and `lon`, and supports `lang=te` for provider-localized condition descriptions. A district search returns the provider's matched place, with forecast coverage depending on WeatherAPI's location database. Returns HTTP 404 for unmatched locations, 429 for upstream throttling or the monthly quota, 503 when the Preview secret is absent, and 502 for upstream failures. Five-minute success caching applies to named places by query and language. GPS lookups are served with `no-store`. The browser can reuse a matching named-place observation for 45 minutes after a transient outage. [WeatherAPI languages](https://www.weatherapi.com/docs/multilingual/) · [Error codes](https://www.weatherapi.com/docs/error-codes/)
+
+### RC4 package provider follow-up
+
+- ExchangeRate-API permits commercial conversion with attribution and prohibits redistribution of the dataset. Both AgroCalc server routes now return FX provider status without the data. The browser uses the attributed open endpoint directly, saves its update and next-refresh times, and retains the manual-rate path. Local browser fixtures covered a successful conversion and cache reuse without a second upstream request. [ExchangeRate-API open endpoint terms](https://www.exchangerate-api.com/docs/free)
+- The Mandi outage view shows the national Kharif 2026–27 MSP schedule as reference data. Local bonuses, market price ranges and real-time quotes are excluded from that table. The Agmarknet entitlement and Telangana scraper permissions still need confirmation before activation. [Cabinet MSP table](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618&lang=2&reg=3)
+- The legacy Netlify spot bullion path now needs both `GOLDAPI_KEY` and explicit `ENABLE_GOLDAPI_FEED=true`. Leave it off until the account permits commercial display. IBJA and credential-dependent services continue to fail closed under the default configuration. This package used fixture credentials and did not exercise live account quotas.

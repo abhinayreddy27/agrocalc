@@ -20,3 +20,5 @@ The owner review server binds to loopback and checks Host, same-origin writes, i
 
 The latest npm audit reported zero known advisories. Active credentials and private data belong in ignored files outside the static asset directory. The public CSP still permits existing inline code. Hosted enforcement, browser/OS isolation outside loopback and a production identity backend remain separate verification gates.
 
+The RC4 package was tested on localhost with a disposable staff account. Chromium verified CSP, nosniff and noindex headers, a 403 response for anonymous staff-content access, and literal rendering of markup-like characters in a staff news title. The serverless and SQLite suites also passed role enforcement, cross-origin write rejection, session expiry, throttling and account-scoped farm backups. These checks do not extend to hosted infrastructure or establish complete XSS coverage.
+

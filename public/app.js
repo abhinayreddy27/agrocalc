@@ -628,13 +628,6 @@ function initPWAAndNetwork() {
 // ===================================================================
 // REAL-TIME LIVE MARKET RATES ENGINE (HYDERABAD GOLD, SILVER, FOREX)
 // ===================================================================
-function getDynamicDailyTimestamp() {
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return `${dateStr}, ${timeStr}`;
-}
-
 function initLiveRatesEngine() {
   const refreshBtn = document.getElementById('btn-refresh-rates');
 
@@ -746,12 +739,11 @@ function updateLiveRatesUI() {
     const cmWeatherVal = document.getElementById('cm-weather-val');
     const cmWeatherTime = document.getElementById('cm-weather-time');
 
-    if (isBullionLive && LIVE_RATES.gold_24k_10g) {
-      cache.gold = { val: `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')}`, ts: Date.now() };
-    }
-    if (cmGoldVal && cache.gold?.val) {
-      cmGoldVal.textContent = cache.gold.val;
-      if (cmGoldTime) cmGoldTime.textContent = fmtAgo(cache.gold.ts);
+    if (cmGoldVal) {
+      cmGoldVal.textContent = isBullionLive && LIVE_RATES.gold_24k_10g
+        ? `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')}` : '—';
+      if (cmGoldTime) cmGoldTime.textContent = isBullionLive
+        ? (LIVE_RATES.bullionSource || 'Provider quote') : 'Bullion quote unavailable';
     }
 
     if (cmUsdTime) {
@@ -871,7 +863,7 @@ function updateLiveRatesUI() {
   if (hyd18kSub) hyd18kSub.textContent = `₹${Math.round(LIVE_RATES.gold_18k_10g).toLocaleString('en-IN')} / 10gm (${isBullionVerified ? 'IBJA' : isBullionCached ? 'Cached' : 'Manual'})`;
   if (hydSilverSub) hydSilverSub.textContent = `₹${Math.round(LIVE_RATES.silver_1kg).toLocaleString('en-IN')} / 1 KG (${isBullionVerified ? 'IBJA' : isBullionCached ? 'Cached' : 'Manual'})`;
 
-  if (hydUpdEl) hydUpdEl.textContent = LIVE_RATES.lastUpdated || (isBullionLive ? getDynamicDailyTimestamp() : 'IBJA Verified / Local Quote');
+  if (hydUpdEl) hydUpdEl.textContent = isBullionLive ? (LIVE_RATES.bullionSource || 'Provider quote') : 'Manual / reference quote';
 
   const gdPurEl = document.getElementById('gd-pur');
   const gdRateEl = document.getElementById('gd-r');
@@ -978,7 +970,7 @@ async function fetchLiveRates(manual = false) {
   let updated = false;
 
   try {
-    // 1. Query server-side Forex/Rates + official IBJA Bullion API concurrently with timeout & retry
+    // Query bullion status and IBJA independently of the browser-owned FX feed.
     const [ratesOutcome, ibjaOutcome] = await Promise.allSettled([
       fetchWithTimeoutAndRetry('/api/rates', 6000, 1),
       fetchWithTimeoutAndRetry('/api/bullion/latest', 6000, 1)
@@ -986,21 +978,6 @@ async function fetchLiveRates(manual = false) {
 
     if (ratesOutcome.status === 'fulfilled' && ratesOutcome.value.ok) {
       const payload = await ratesOutcome.value.json();
-      if (payload && payload.forex && payload.forex.rates && payload.forex.rates.INR) {
-        LIVE_RATES.forexRates = { ...payload.forex.rates };
-        LIVE_RATES.forexUpdatedAt = Number.isFinite(Date.parse(payload.forex.sourceUpdatedAt)) ? payload.forex.sourceUpdatedAt : null;
-        LIVE_RATES.rates = Object.assign({}, LIVE_RATES.rates, payload.forex.rates);
-        LIVE_RATES.usd_inr = payload.forex.rates.INR;
-        if (payload.forex.rates.SGD) LIVE_RATES.sgd_inr = payload.forex.rates.INR / payload.forex.rates.SGD;
-        if (payload.forex.rates.EUR) LIVE_RATES.eur_inr = payload.forex.rates.INR / payload.forex.rates.EUR;
-        if (payload.forex.rates.GBP) LIVE_RATES.gbp_inr = payload.forex.rates.INR / payload.forex.rates.GBP;
-        if (payload.forex.rates.AED) LIVE_RATES.aed_inr = payload.forex.rates.INR / payload.forex.rates.AED;
-        if (payload.forex.rates.SAR) LIVE_RATES.sar_inr = payload.forex.rates.INR / payload.forex.rates.SAR;
-        LIVE_RATES.forexSource = payload.forex.source || 'open.er-api.com via AgroCalc';
-        LIVE_RATES.forexStatus = payload.forex.status || 'live';
-        LIVE_RATES.lastUpdated = payload.lastUpdatedFormatted || getDynamicDailyTimestamp();
-        updated = true;
-      }
       if (payload && payload.bullion && payload.bullion.status === 'live') {
         LIVE_RATES.gold_24k_10g = payload.bullion.gold_24k_10g;
         LIVE_RATES.gold_22k_10g = payload.bullion.gold_22k_10g;
@@ -1033,12 +1010,12 @@ async function fetchLiveRates(manual = false) {
       }
     }
 
-    // 2. Direct fallback for public Forex feed if /api/rates unavailable
-    if (!updated) {
-      const res = await fetchWithTimeoutAndRetry('https://open.er-api.com/v6/latest/USD', 6000, 1);
+    // Fetch the FX dataset directly, without redistributing it from an AgroCalc endpoint.
+    if (Date.now() >= (LIVE_RATES.forexRefreshAt || 0)) {
+      const res = await fetchWithTimeoutAndRetry('https://open.er-api.com/v6/latest/USD', 6000, 0);
       if (res.ok) {
         const data = await res.json();
-        if (data && data.rates && data.rates.INR) {
+        if (Number.isFinite(data?.rates?.INR) && data.rates.INR > 0) {
           if (!LIVE_RATES.rates) LIVE_RATES.rates = {};
           Object.assign(LIVE_RATES.rates, data.rates);
           LIVE_RATES.forexRates = { ...data.rates };
@@ -1056,12 +1033,21 @@ async function fetchLiveRates(manual = false) {
           if (data.rates.AUD) LIVE_RATES.aud_inr = data.rates.INR / data.rates.AUD;
           if (data.rates.MYR) LIVE_RATES.myr_inr = data.rates.INR / data.rates.MYR;
           if (data.rates.JPY) LIVE_RATES.jpy_inr = data.rates.INR / data.rates.JPY;
+          const nextRefresh = Number(data.time_next_update_unix) * 1000;
+          LIVE_RATES.forexRefreshAt = Number.isFinite(nextRefresh) && nextRefresh > Date.now()
+            ? nextRefresh : Date.now() + 60 * 60 * 1000;
           LIVE_RATES.forexSource = 'open.er-api.com';
           LIVE_RATES.forexStatus = 'live';
-          LIVE_RATES.lastUpdated = getDynamicDailyTimestamp();
+          LIVE_RATES.lastUpdated = LIVE_RATES.forexUpdatedAt
+            ? published.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', timeZoneName: 'short' }) : null;
           updated = true;
         }
+      } else if (res.status === 429) {
+        LIVE_RATES.forexRefreshAt = Date.now() + 20 * 60 * 1000;
       }
+    } else if (LIVE_RATES.forexRates && LIVE_RATES.forexUpdatedAt) {
+      LIVE_RATES.forexStatus = 'cached';
+      updated = true;
     }
 
     LIVE_RATES.isLive = LIVE_RATES.forexStatus === 'live';
@@ -1083,6 +1069,7 @@ async function fetchLiveRates(manual = false) {
         rates: LIVE_RATES.rates,
         forexRates: LIVE_RATES.forexRates,
         forexUpdatedAt: LIVE_RATES.forexUpdatedAt,
+        forexRefreshAt: LIVE_RATES.forexRefreshAt,
         forexSource: LIVE_RATES.forexSource,
         forexStatus: LIVE_RATES.forexStatus,
         bullionSource: LIVE_RATES.bullionSource,
@@ -2318,6 +2305,9 @@ function bindWorksheetCalculation(container, buttonId, outputId, calculate) {
 }
 
 function renderPaddyTool(container, isTe) {
+  const msp = window.AGRO_RATES_CONFIG?.msp;
+  const gradeA = msp?.paddyGradeA ?? 2461;
+  const common = msp?.paddyCommon ?? 2441;
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
@@ -2349,10 +2339,10 @@ function renderPaddyTool(container, isTe) {
         </div>
         <div class="form-group">
           <label for="pd-rate">${isTe ? 'మద్దతు ధర (MSP ₹ / క్వింటాల్):' : 'MSP Rate (₹ per Quintal):'}</label>
-          <input type="number" id="pd-rate" class="form-control" value="2461">
+          <input type="number" id="pd-rate" class="form-control" value="${gradeA}">
           <div class="preset-row">
-            <button type="button" class="preset-pill active" onclick="setPreset('pd-rate', '2461', this)">₹2,461 (${isTe ? '2026–27 గ్రేడ్ A' : '2026–27 Grade A'})</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2441', this)">₹2,441 (${isTe ? '2026–27 సాధారణం' : '2026–27 Common'})</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('pd-rate', '${gradeA}', this)">${formatCurrency(gradeA)} (${msp?.season || '2026–27'} ${isTe ? 'గ్రేడ్ A' : 'Grade A'})</button>
+            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '${common}', this)">${formatCurrency(common)} (${msp?.season || '2026–27'} ${isTe ? 'సాధారణం' : 'Common'})</button>
             <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2600', this)">₹2,600 (${isTe ? 'సన్న వడ్ల ఉదాహరణ' : 'Fine paddy example'})</button>
             <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2100', this)">₹2,100 (${isTe ? 'మిల్లు ధర ఉదాహరణ' : 'Mill quote example'})</button>
           </div>
@@ -6282,7 +6272,7 @@ function renderGoldTool(container, isTe) {
         <div class="hyd-table-wrapper">
           <div class="hyd-table-title-bar">
             <span>📊 ${isTe ? 'గ్రాముల వారీగా అంచనా పట్టిక' : 'Gold Price Per Gram Breakdown'}</span>
-            <span class="groww-tag">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Verified') : 'Editable Reference'}</span>
+            <span class="groww-tag">${isBullionVerified ? (LIVE_RATES.bullionSource || 'Provider quote') : 'Editable Reference'}</span>
           </div>
           <div style="overflow-x:auto;">
             <table class="hyd-rate-table">
@@ -6332,7 +6322,7 @@ function renderGoldTool(container, isTe) {
 
         <div class="hyd-tracker-footer">
           <span class="hyd-updated-text">
-            🕒 ${isTe ? 'చివరి అప్‌డేట్:' : 'Status:'} <strong id="hyd-rate-updated">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Verified') : isBullionCached ? (LIVE_RATES.bullionSource || 'Last Verified IBJA') : 'Manual / Reference (See /gold-silver-rates for IBJA)'}</strong>
+            🕒 ${isTe ? 'ధర మూలం:' : 'Source:'} <strong id="hyd-rate-updated">${isBullionVerified || isBullionCached ? (LIVE_RATES.bullionSource || 'Provider quote') : 'Manual / Reference (See /gold-silver-rates for IBJA)'}</strong>
           </span>
           <span class="hyd-status-tag" id="hyd-status-tag">
             ${isBullionVerified ? '🟢 Verified API Rate' : isBullionCached ? '🟢 Last Verified IBJA' : '🟡 Reference Rate — Edit Below'}
@@ -6567,7 +6557,7 @@ function renderGoldTool(container, isTe) {
             : (isTe ? 'లైవ్ బులియన్ API కీ సెట్ చేయబడలేదు — క్రింది ఇన్‌పుట్‌లో మీ స్థానిక రేటును నమోదు చేయండి లేదా IBJA పేజీ చూడండి.' : 'Live IBJA/Bullion verification pending — values below are editable reference figures, not live quotes.');
       }
       if (tag) tag.textContent = verified ? '🟢 Verified API Rate' : cached ? '🟢 Last Verified IBJA' : '🟡 Reference Rate — Edit Below';
-      if (upd) upd.textContent = verified ? (LIVE_RATES.lastUpdated || 'Verified') : cached ? (LIVE_RATES.bullionSource || 'Last Verified IBJA') : 'Manual / Reference (See /gold-silver-rates for IBJA)';
+      if (upd) upd.textContent = verified || cached ? (LIVE_RATES.bullionSource || 'Provider quote') : 'Manual / Reference (See /gold-silver-rates for IBJA)';
       document.querySelectorAll('.hyd-card-badge').forEach((el) => {
         el.style.color = hasRates ? 'var(--status-gain)' : 'var(--status-warn)';
         el.textContent = verified ? 'Verified Rate' : cached ? 'Last Verified IBJA' : 'Reference (Editable)';
@@ -12493,6 +12483,14 @@ function renderMirchiTool(container, isTe) {
 // ===================================================================
 // 4. TELANGANA DHARANI LAND UNIT CONVERTER
 // ===================================================================
+function telanganaLandArea(acres, guntas) {
+  const units = window.AGRO_RATES_CONFIG?.unitConstants;
+  const acreGuntas = units?.acreGuntas ?? 40;
+  const guntaSqYd = units?.gunthaSqYd ?? 121;
+  const totalGuntas = acres * acreGuntas + guntas;
+  return { acres: totalGuntas / acreGuntas, guntas: totalGuntas, sqYd: totalGuntas * guntaSqYd, acreGuntas };
+}
+
 function renderDharaniTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
@@ -12599,6 +12597,7 @@ function renderDharaniTool(container, isTe) {
     const rawVal = document.getElementById('dh-val').value.trim();
     const val = parseFloat(rawVal);
     if (!rawVal || !Number.isFinite(val) || val <= 0) {
+      document.getElementById('dh-output').style.display = 'none';
       showToast(isTe ? 'దయచేసి 0 కంటే ఎక్కువ భూమి కొలతను నమోదు చేయండి.' : 'Please enter a positive land area.');
       return;
     }
@@ -12921,10 +12920,9 @@ function renderLayoutTool(container, isTe) {
     const devCostPerSqYd = parseFloat(document.getElementById('ly-devcost').value) || 0;
     const saleRatePerSqYd = parseFloat(document.getElementById('ly-salerate').value) || 0;
 
-    const totalAcres = acres + (guntas / 40);
-    const grossGajam = (acres * 4840) + (guntas * 121);
+    const { acres: totalAcres, sqYd: grossGajam } = telanganaLandArea(acres, guntas);
     const totalDedPct = roadsPct + parksPct + utilPct;
-    if (acres < 0 || guntas < 0 || plotSize <= 0 ||
+    if (!Number.isFinite(grossGajam) || acres < 0 || guntas < 0 || plotSize <= 0 ||
         [roadsPct, parksPct, utilPct].some((rate) => rate < 0) || totalDedPct > 100) {
       document.getElementById('ly-output').style.display = 'none';
       showToast(isTe ? 'విస్తీర్ణం, ప్లాట్ పరిమాణం, తగ్గింపులను తనిఖీ చేయండి.' : 'Check the area, plot size and deductions (0% to 100% in total).');
@@ -13443,13 +13441,18 @@ function renderLandPartitionTool(container, isTe) {
   document.getElementById('btn-run-lp').addEventListener('click', () => {
     const acres = parseFloat(document.getElementById('lp-acres').value) || 0;
     const guntas = parseFloat(document.getElementById('lp-guntas').value) || 0;
-    const shares = parseInt(document.getElementById('lp-shares').value, 10) || 1;
+    const shares = document.getElementById('lp-shares').valueAsNumber;
     const roadFront = parseFloat(document.getElementById('lp-road').value) || 0;
     const frRate = parseFloat(document.getElementById('lp-fr-rate').value) || 0;
     const bkRate = parseFloat(document.getElementById('lp-bk-rate').value) || 0;
 
-    const totalGuntas = (acres * 40) + guntas;
-    const totalGajam = totalGuntas * 121;
+    const { guntas: totalGuntas, sqYd: totalGajam, acreGuntas } = telanganaLandArea(acres, guntas);
+    if (!Number.isSafeInteger(shares) || shares < 1 || acres < 0 || guntas < 0 || roadFront < 0 ||
+        frRate < 0 || bkRate < 0 || !Number.isFinite(totalGajam * Math.max(9, frRate, bkRate))) {
+      document.getElementById('lp-output').style.display = 'none';
+      showToast(isTe ? 'భూమి కొలతలు, ధరలు, వాటాల సంఖ్యను తనిఖీ చేయండి.' : 'Check land measurements, rates, and the whole number of shares.');
+      return;
+    }
     const shareGuntas = totalGuntas / shares;
     const shareGajam = totalGajam / shares;
     const shareFrontage = roadFront > 0 ? (roadFront / shares) : 0;
@@ -13460,8 +13463,8 @@ function renderLandPartitionTool(container, isTe) {
     const compensation = diff / 2;
     const extraGajam = bkRate > 0 ? (compensation / bkRate) : 0;
 
-    const shareAcresPart = Math.floor(shareGuntas / 40);
-    const shareGuntasPart = (shareGuntas % 40).toFixed(1);
+    const shareAcresPart = Math.floor(shareGuntas / acreGuntas);
+    const shareGuntasPart = (shareGuntas % acreGuntas).toFixed(1);
 
     document.getElementById('lp-share-hero').textContent = `${shareAcresPart} Ac ${shareGuntasPart} Gts (${Math.round(shareGajam)} Gajalu)`;
     document.getElementById('lp-tot-land').textContent = `${acres} Ac ${guntas} Gts (${Math.round(totalGajam).toLocaleString()} Gajalu)`;

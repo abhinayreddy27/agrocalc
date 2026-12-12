@@ -264,15 +264,30 @@ async function run() {
     assert.strictEqual(tgJson.records[1].modalPrice, 3039);
     console.log('✓ Mandi endpoint returns explicit unconfigured state for non-TG states & parses Telangana tgmarketing with rowspan');
 
-    // 3. Rates unconfigured bullion state (mock global.fetch offline/error)
+    // 3. FX data stays at the provider and the legacy bullion adapter requires opt-in.
     const origFetch = global.fetch;
-    global.fetch = () => Promise.reject(new Error('network disabled in test'));
-    const ratesRes = await ratesFn(new Request('https://agrocalcc.netlify.app/api/rates'));
-    const ratesJson = await ratesRes.json();
-    assert.strictEqual(ratesJson.forex.status, 'error');
-    assert.strictEqual(ratesJson.bullion.status, 'unconfigured');
-    global.fetch = origFetch;
-    console.log('✓ Rates endpoint reports forex failure & bullion unconfigured honestly');
+    let upstreamCalls = 0;
+    global.fetch = () => { upstreamCalls++; return Promise.reject(new Error('network disabled in test')); };
+    process.env.GOLDAPI_KEY = 'test-only';
+    delete process.env.ENABLE_GOLDAPI_FEED;
+    try {
+      const ratesRes = await ratesFn(new Request('https://agrocalcc.netlify.app/api/rates'));
+      const ratesJson = await ratesRes.json();
+      assert.strictEqual(ratesJson.forex.status, 'direct');
+      assert.strictEqual(ratesJson.forex.rates, null);
+      assert.strictEqual(ratesJson.bullion.status, 'unconfigured');
+      const pagesRates = require('../functions/api/rates.ts');
+      const response = await pagesRates.onRequestGet({ env: {} });
+      assert.strictEqual(response.headers.get('X-Content-Type-Options'), 'nosniff');
+      const pagesJson = await response.json();
+      assert.strictEqual(pagesJson.forex.rates, null);
+      assert.strictEqual(pagesJson.bullion.status, 'disabled');
+      assert.strictEqual(upstreamCalls, 0);
+    } finally {
+      delete process.env.GOLDAPI_KEY;
+      global.fetch = origFetch;
+    }
+    console.log('✓ Both rates endpoints keep FX data at the provider and default bullion to off');
 
     // 4. Disease Guide unconfigured & size check
     const disRes = await diseaseFn(new Request('https://agrocalcc.netlify.app/api/disease-guide', {

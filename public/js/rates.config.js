@@ -34,16 +34,17 @@
       asOf: '2026-11-01'
     },
     msp: {
-      paddyCommon: 2300,
-      paddyGradeA: 2320,
-      tgPaddyFineBonus: 500,
-      cottonLongStaple: 7521,
-      turRedGram: 7550,
-      maize: 2225,
-      soybean: 4892,
+      paddyCommon: 2441,
+      paddyGradeA: 2461,
+      cottonLongStaple: 8667,
+      turRedGram: 8450,
+      maize: 2410,
+      soybean: 5328,
       unit: 'INR/Quintal',
-      source: 'CACP / Ministry of Agriculture & Telangana Civil Supplies Reference',
-      asOf: '2026-10-01'
+      season: '2026–27',
+      source: 'Cabinet-approved Kharif MSP schedule',
+      sourceUrl: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618&lang=2&reg=3',
+      asOf: '2026-05-13'
     },
     pmSuryaGhar: {
       kw1Subsidy: 30000,
