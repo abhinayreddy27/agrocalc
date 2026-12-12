@@ -36,7 +36,7 @@ export default async (req: Request) => {
       source: "ICAR / PJTSAU Knowledge Base (AI Vision API key pending)",
       requiresEnv: ["GEMINI_API_KEY"],
       message:
-        "AI leaf-image diagnosis requires GEMINI_API_KEY configured on Netlify. Use the symptom matcher & ICAR/PJTSAU disease guide below.",
+        "Online image guidance is unavailable. Use the local symptom guide.",
     });
   }
 

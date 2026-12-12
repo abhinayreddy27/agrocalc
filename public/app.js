@@ -100,7 +100,7 @@ function csvCell(val) {
 
 function safeEvaluateMath(expr) {
   const s = String(expr || '').replace(/\s+/g, '');
-  if (!s || s.length > 200 || !/^[0-9+\-*/().%]+$/.test(s)) {
+  if (!s || s.length > 200 || !/^[0-9eE+\-*/().%]+$/.test(s)) {
     throw new Error('Invalid expression');
   }
   const tokens = [];
@@ -108,13 +108,9 @@ function safeEvaluateMath(expr) {
   while (i < s.length) {
     const ch = s[i];
     if (/[0-9.]/.test(ch)) {
-      let numStr = '';
-      let dotCount = 0;
-      while (i < s.length && /[0-9.]/.test(s[i])) {
-        if (s[i] === '.') dotCount++;
-        if (dotCount > 1) throw new Error('Invalid number');
-        numStr += s[i++];
-      }
+      const numStr = /^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i.exec(s.slice(i))?.[0];
+      if (!numStr) throw new Error('Invalid number');
+      i += numStr.length;
       const n = Number(numStr);
       if (!Number.isFinite(n)) throw new Error('Invalid number');
       tokens.push({ type: 'num', value: n });
@@ -712,8 +708,9 @@ function updateLiveRatesUI() {
   const isBullionLive = isBullionVerified || isBullionCached;
 
   if (usdEl) {
-    if (LIVE_RATES.usd_inr) usdEl.textContent = `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}`;
-    else if (LIVE_RATES.forexStatus === 'error' || !LIVE_RATES.isOnline) usdEl.textContent = 'N/A';
+    usdEl.textContent = (isForexLive || isForexCached) && LIVE_RATES.usd_inr
+      ? `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}`
+      : '—';
   }
   if (sgdEl) sgdEl.textContent = LIVE_RATES.sgd_inr ? `₹${Number(LIVE_RATES.sgd_inr).toFixed(2)}` : 'N/A';
 
@@ -757,21 +754,22 @@ function updateLiveRatesUI() {
       if (cmGoldTime) cmGoldTime.textContent = fmtAgo(cache.gold.ts);
     }
 
-    if ((isForexLive || isForexCached) && LIVE_RATES.usd_inr) {
-      cache.usd = { val: `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}`, ts: Date.now() };
-    }
-    if (cache.usd?.val) {
-      if (usdEl && !LIVE_RATES.usd_inr) usdEl.textContent = cache.usd.val;
-      if (cmUsdTime) cmUsdTime.textContent = fmtAgo(cache.usd.ts);
+    if (cmUsdTime) {
+      cmUsdTime.textContent = isForexCached ? 'Cached exchange rate'
+        : isForexLive ? LIVE_RATES.forexSource : 'Exchange rate unavailable';
     }
 
-    if (cmMandiVal && cache.mandi?.val) {
-      cmMandiVal.textContent = cache.mandi.val;
-      if (cmMandiTime) cmMandiTime.textContent = fmtAgo(cache.mandi.ts);
-    }
-    if (cmWeatherVal && cache.weather?.val) {
-      cmWeatherVal.textContent = cache.weather.val;
-      if (cmWeatherTime) cmWeatherTime.textContent = fmtAgo(cache.weather.ts);
+    const showMandi = (quote, cached = false) => {
+      if (cmMandiVal) cmMandiVal.textContent = quote ? quote.value : '—';
+      if (cmMandiTime) cmMandiTime.textContent = quote
+        ? [cached ? 'Cached' : '', quote.market, quote.date].filter(Boolean).join(' • ')
+        : 'Market quote unavailable';
+    };
+    const cachedMandi = cache.mandiQuote?.date && cache.mandiQuote?.value ? cache.mandiQuote : null;
+    showMandi(cachedMandi, true);
+    if (cmWeatherVal) {
+      cmWeatherVal.textContent = '—';
+      if (cmWeatherTime) cmWeatherTime.textContent = 'Weather unavailable';
     }
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
 
@@ -781,9 +779,9 @@ function updateLiveRatesUI() {
       let savedWeatherTemp = null;
       let savedWeatherTs = null;
       try {
-        const wCache = JSON.parse(localStorage.getItem('agrocalc_weather_cache_v2') || 'null');
-        if (wCache?.location?.name) weatherCity = wCache.location.name;
-        if (wCache?.current?.tempC !== undefined && wCache?.current?.tempC !== null) {
+        const wCache = JSON.parse(localStorage.getItem('agrocalc_weather_cache_v3') || 'null');
+        if (wCache?.location?.name && Date.now() - wCache.storedAt < 45 * 60 * 1000) weatherCity = wCache.location.name;
+        if (Number.isFinite(wCache?.current?.tempC) && Date.now() - wCache.storedAt < 45 * 60 * 1000) {
           savedWeatherTemp = `${Math.round(Number(wCache.current.tempC))}°C`;
           savedWeatherTs = wCache.lastUpdated ? new Date(wCache.lastUpdated).getTime() : null;
         }
@@ -791,12 +789,9 @@ function updateLiveRatesUI() {
 
       const showWeatherFallback = () => {
         if (!cmWeatherVal) return;
-        if (cache.weather?.val) {
-          cmWeatherVal.textContent = cache.weather.val;
-          if (cmWeatherTime) cmWeatherTime.textContent = fmtAgo(cache.weather.ts);
-        } else if (savedWeatherTemp) {
+        if (savedWeatherTemp) {
           cmWeatherVal.textContent = savedWeatherTemp;
-          if (cmWeatherTime) cmWeatherTime.textContent = `${weatherCity} • ${fmtAgo(savedWeatherTs)}`;
+          if (cmWeatherTime) cmWeatherTime.textContent = `${weatherCity} • Cached • ${fmtAgo(savedWeatherTs)}`;
         } else {
           cmWeatherVal.textContent = 'Weather unavailable, tap to retry';
           cmWeatherVal.style.fontSize = '0.88rem';
@@ -817,22 +812,16 @@ function updateLiveRatesUI() {
         }
       };
 
-      fetch(`/api/weather?q=${encodeURIComponent(weatherCity)}`).then((r) => r.ok ? r.json() : null).then((w) => {
+      fetch(`/api/weather?q=${encodeURIComponent(weatherCity)}`, { signal: AbortSignal.timeout(6500) }).then((r) => r.ok ? r.json() : null).then((w) => {
         const temp = w?.current?.tempC ?? w?.current?.temperature_2m ?? w?.current?.temperature;
         if (w?.ok && temp !== undefined && temp !== null) {
           const val = `${Math.round(Number(temp))}°C`;
           const locName = w?.location?.name || weatherCity;
-          const ts = Date.now();
           if (cmWeatherVal) {
             cmWeatherVal.style.fontSize = '';
             cmWeatherVal.textContent = val;
           }
-          if (cmWeatherTime) cmWeatherTime.textContent = `${locName} • updated just now`;
-          try {
-            const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {};
-            c.weather = { val, ts, city: locName };
-            localStorage.setItem(CACHE_KEY, JSON.stringify(c));
-          } catch {}
+          if (cmWeatherTime) cmWeatherTime.textContent = [locName, w.source].filter(Boolean).join(' • ');
         } else {
           showWeatherFallback();
         }
@@ -840,15 +829,20 @@ function updateLiveRatesUI() {
         showWeatherFallback();
       });
 
-      fetch('/api/mandi?state=Telangana&limit=5').then((r) => r.ok ? r.json() : null).then((m) => {
-        const top = Array.isArray(m?.records) && m.records.length ? m.records[0] : null;
-        const val = top?.modalPrice ? `₹${Number(top.modalPrice).toLocaleString('en-IN')}` : (cache.mandi?.val || '₹2,320/q');
-        const ts = top?.modalPrice ? Date.now() : (cache.mandi?.ts || Date.now());
-        if (cmMandiVal) cmMandiVal.textContent = val;
-        if (cmMandiTime) cmMandiTime.textContent = top?.modalPrice ? 'updated just now' : 'MSP • ' + fmtAgo(ts);
+      fetch('/api/mandi?state=Telangana&limit=5', { signal: AbortSignal.timeout(6000) }).then((r) => r.ok ? r.json() : null).then((m) => {
+        if (!m?.ok || m.status !== 'live' || !Array.isArray(m.records)) return;
+        const top = m.records.find((record) => Number.isFinite(Number(record.modalPrice))
+          && Number(record.modalPrice) > 0 && record.market && record.arrivalDate && record.commodity);
+        if (!top) return;
+        const quote = {
+          value: `₹${Number(top.modalPrice).toLocaleString('en-IN')}/q`,
+          market: `${top.commodity}, ${top.market}`,
+          date: top.arrivalDate
+        };
+        showMandi(quote);
         try {
           const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {};
-          c.mandi = { val, ts };
+          c.mandiQuote = quote;
           localStorage.setItem(CACHE_KEY, JSON.stringify(c));
         } catch {}
       }).catch(() => {});
@@ -1181,9 +1175,8 @@ function initTheme() {
     const headerThemeBtn = document.getElementById('header-theme-btn');
     const isDarkLike = STATE.theme === 'dark' || STATE.theme === 'amoled';
     if (icon) {
-      icon.textContent = isDarkLike ? '☀️' : '🌙';
-    } else if (toggleBtn) {
-      toggleBtn.innerHTML = `<span data-svg-icon="${isDarkLike ? 'sun' : 'moon'}" aria-hidden="true">${isDarkLike ? '☀️' : '🌙'}</span>`;
+      icon.dataset.svgIcon = isDarkLike ? 'sun' : 'moon';
+      icon.innerHTML = window.AgroIcons?.render(icon.dataset.svgIcon, { size: 18 }) || (isDarkLike ? '☀️' : '🌙');
     }
     if (headerThemeBtn) {
       const sunSvg = window.AgroIcons?.getSvg ? window.AgroIcons.getSvg(isDarkLike ? 'sun' : 'moon') : '';
@@ -1299,7 +1292,7 @@ function initLanguage() {
     if (searchEl) {
       searchEl.placeholder = lang === 'te'
         ? '101+ కాలిక్యులేటర్లలో వెతకండి (వడ్డీ, ధరణి, EMI...)'
-        : 'Search calculators (Vaddi, EMI, Gold...)';
+        : 'Search calculators';
     }
     document.getElementById('txt-app-sub').textContent = t.appSub;
     document.getElementById('txt-banner-title').textContent = t.bannerTitle;
@@ -1431,6 +1424,7 @@ function initToolNavigation() {
     document.querySelectorAll('.bottom-nav .nav-item').forEach(i => i.classList.remove('active'));
     const homeNav = document.querySelector('.bottom-nav [data-nav="home"]');
     if (homeNav) homeNav.classList.add('active');
+    window.AgroShell?.setActiveNav('home');
 
     // Restore region pill
     document.querySelectorAll('#region-nav .region-pill').forEach(p => {
@@ -1464,8 +1458,6 @@ function initToolNavigation() {
   // Mobile Bottom Navigation
   document.querySelectorAll('.bottom-nav .nav-item').forEach(item => {
     item.addEventListener('click', () => {
-      document.querySelectorAll('.bottom-nav .nav-item').forEach(i => i.classList.remove('active'));
-      item.classList.add('active');
       const target = item.dataset.nav;
 
       if (target === 'home') {
@@ -1473,13 +1465,12 @@ function initToolNavigation() {
         if (catView) catView.style.display = 'none';
         goHome();
       } else if (target === 'tools') {
+        goHome();
         if (window.AgroShell?.openCategoryView) window.AgroShell.openCategoryView('all');
-        else goHome();
       } else if (target === 'farm-manager') {
         if (window.openPlatformSection) window.openPlatformSection('farm-manager');
       } else if (target === 'more') {
-        const sheet = document.getElementById('settings-sheet');
-        if (sheet) sheet.style.display = sheet.style.display === 'none' ? 'flex' : 'none';
+        window.AgroShell?.toggleSettings(item);
       } else if (target === 'news') openNewsView();
       else if (target === 'calc') openTool('tool-calc');
       else if (target === 'vaddi') openTool('tool-vaddi');
@@ -1511,12 +1502,16 @@ function openNewsView() {
   document.querySelectorAll('.bottom-nav .nav-item').forEach(i => i.classList.remove('active'));
   const bottomNews = document.querySelector('.bottom-nav [data-nav="news"]');
   if (bottomNews) bottomNews.classList.add('active');
+  window.AgroShell?.setActiveNav('news');
 
   renderFarmersNewsHub();
 }
 
 function openTool(toolId) {
   STATE.currentTool = toolId;
+  window.AgroShell?.setActiveNav(toolId === 'tool-calc' ? 'calc' : 'all-tools');
+  const platform = document.getElementById('view-platform');
+  if (platform) { platform.classList.remove('view-active'); platform.classList.add('view-hidden'); }
   const homeView = document.getElementById('view-dashboard');
   const toolView = document.getElementById('view-tool-detail');
   const newsView = document.getElementById('view-farmers-news');
@@ -1580,7 +1575,7 @@ function initSearch() {
       const text = window.AgroCore?.getCardSearchBlob
         ? window.AgroCore.getCardSearchBlob(card)
         : (card.innerText || card.textContent || '').toLowerCase();
-      if (!q || text.includes(q)) {
+      if (!q || (window.AgroCore?.matchesSearch ? window.AgroCore.matchesSearch(text, q) : text.includes(q))) {
         card.style.display = 'flex';
         if (q) card.classList.remove('is-cat-collapsed');
         matchCount++;
@@ -2327,12 +2322,12 @@ function renderPaddyTool(container, isTe) {
         </div>
         <div class="form-group">
           <label>${isTe ? 'మద్దతు ధర (MSP ₹ / క్వింటాల్):' : 'MSP Rate (₹ per Quintal):'}</label>
-          <input type="number" id="pd-rate" class="form-control" placeholder="2320" value="2320">
+          <input type="number" id="pd-rate" class="form-control" value="2461">
           <div class="preset-row">
-            <button type="button" class="preset-pill active" onclick="setPreset('pd-rate', '2320', this)">₹2,320 (Grade-A)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2300', this)">₹2,300 (Common)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2600', this)">₹2,600 (BPT Fine)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2100', this)">₹2,100 (Mill)</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('pd-rate', '2461', this)">₹2,461 (${isTe ? '2026–27 గ్రేడ్ A' : '2026–27 Grade A'})</button>
+            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2441', this)">₹2,441 (${isTe ? '2026–27 సాధారణం' : '2026–27 Common'})</button>
+            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2600', this)">₹2,600 (${isTe ? 'సన్న వడ్ల ఉదాహరణ' : 'Fine paddy example'})</button>
+            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2100', this)">₹2,100 (${isTe ? 'మిల్లు ధర ఉదాహరణ' : 'Mill quote example'})</button>
           </div>
         </div>
       </div>
@@ -2399,12 +2394,19 @@ function renderPaddyTool(container, isTe) {
   `;
 
   document.getElementById('btn-run-paddy').addEventListener('click', () => {
-    const bags = parseFloat(document.getElementById('pd-bags').value) || 0;
-    const bagKg = parseFloat(document.getElementById('pd-weight').value) || 40;
-    const rate = parseFloat(document.getElementById('pd-rate').value) || 2320;
-    const tareG = parseFloat(document.getElementById('pd-tare').value) || 0;
-    const moist = parseFloat(document.getElementById('pd-moisture').value) || 0;
-    const expenses = parseFloat(document.getElementById('pd-expenses').value) || 0;
+    const bags = document.getElementById('pd-bags').valueAsNumber;
+    const bagKg = document.getElementById('pd-weight').valueAsNumber;
+    const rate = document.getElementById('pd-rate').valueAsNumber;
+    const tareG = document.getElementById('pd-tare').valueAsNumber;
+    const moist = document.getElementById('pd-moisture').valueAsNumber;
+    const expenses = document.getElementById('pd-expenses').valueAsNumber;
+    if (![bags, bagKg, rate, tareG, moist, expenses].every((value) => Number.isFinite(value) && value >= 0) ||
+        !Number.isSafeInteger(bags) || moist > 100 || tareG / 1000 > bagKg ||
+        !Number.isSafeInteger(Math.round(bags * bagKg / 100 * rate))) {
+      document.getElementById('pd-output').style.display = 'none';
+      showToast(isTe ? 'బస్తాల సంఖ్య, బరువు, తేమ, ధరను తనిఖీ చేయండి.' : 'Check the bag count, weight, moisture and price.');
+      return;
+    }
 
     const grossKg = bags * bagKg;
     const tareKg = (bags * tareG) / 1000;
@@ -3732,7 +3734,12 @@ function renderMarginTool(container, isTe) {
       const targetMargin = parseFloat(document.getElementById('pm-target-margin')?.value) || 0;
 
       const targetRatio = targetMargin / 100;
-      const reqSellPrice = targetRatio < 1 ? cost / (1 - targetRatio) : cost * 2;
+      if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(targetRatio) || targetRatio >= 1 ||
+          !Number.isFinite(cost / (1 - targetRatio))) {
+        outCard.textContent = isTe ? 'ధనాత్మక ఖర్చు, 100% కంటే తక్కువ మార్జిన్ నమోదు చేయండి.' : 'Enter a positive cost and a target margin below 100%.';
+        return;
+      }
+      const reqSellPrice = cost / (1 - targetRatio);
       const profit = reqSellPrice - cost;
       const markup = cost > 0 ? (profit / cost) * 100 : 0;
 
@@ -3790,8 +3797,12 @@ function renderMarginTool(container, isTe) {
       const mrp = parseFloat(document.getElementById('pm-mrp')?.value) || 0;
       const discPct = parseFloat(document.getElementById('pm-disc-pct')?.value) || 0;
 
-      const discountAmt = mrp * (discPct / 100);
-      const finalPrice = Math.max(0, mrp - discountAmt);
+      const discount = calculateDiscountPrice(mrp, discPct);
+      if (!discount) {
+        outCard.textContent = isTe ? 'ధర, 0% నుండి 100% వరకు తగ్గింపు నమోదు చేయండి.' : 'Enter a non-negative price and a discount from 0% to 100%.';
+        return;
+      }
+      const { payable: finalPrice, saved: discountAmt } = discount;
 
       const summary = `🏷️ AgroCalc - Shopping Discount Breakdown:\n` +
         `-----------------------------------\n` +
@@ -5824,18 +5835,13 @@ function renderDateCalcTool(container, isTe) {
     const weeks = Math.floor(totalDays / 7);
     const remDays = totalDays % 7;
 
-    let workDays = 0;
-    let weekendDays = 0;
-    let cur = new Date(d1);
-    const endCount = new Date(d2);
-    if (!inclusive) endCount.setDate(endCount.getDate() - 1);
-
-    while (cur <= endCount) {
-      const day = cur.getDay();
+    let weekendDays = weeks * 2;
+    const firstDay = d1.getDay();
+    for (let offset = 0; offset < remDays; offset++) {
+      const day = (firstDay + offset) % 7;
       if (day === 0 || day === 6) weekendDays++;
-      else workDays++;
-      cur.setDate(cur.getDate() + 1);
     }
+    const workDays = totalDays - weekendDays;
 
     const today = new Date();
     today.setHours(0,0,0,0);
@@ -6935,6 +6941,12 @@ function renderChitTool(container, isTe) {
   renderUI();
 }
 
+function calculateMonthlyPayment(principal, monthlyRate, months) {
+  if (![principal, monthlyRate, months].every(Number.isFinite) || principal < 0 || monthlyRate < 0 || months <= 0) return NaN;
+  if (monthlyRate === 0 || principal === 0) return principal / months;
+  return principal * (monthlyRate / -Math.expm1(-months * Math.log1p(monthlyRate)));
+}
+
 function renderLoanTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
@@ -7031,6 +7043,12 @@ function renderLoanTool(container, isTe) {
     const loanType = document.getElementById('ln-type').value;
 
     const n = yrs * 12;
+    if (![P, annualR, n, extraMo].every(Number.isFinite) || P <= 0 || annualR < 0 || n <= 0 || n > 1200 || extraMo < 0
+      || !Number.isFinite(P * (1 + annualR / 100 * yrs))) {
+      document.getElementById('ln-output').style.display = 'none';
+      alert(isTe ? 'సరైన రుణ మొత్తం, వడ్డీ, కాలపరిమితి నమోదు చేయండి (గరిష్ఠంగా 100 సంవత్సరాలు).' : 'Enter a positive principal, non-negative rate and prepayment, and a term of up to 100 years.');
+      return;
+    }
 
     if (loanType === 'flat') {
       const flatInterestTotal = P * (annualR / 100) * yrs;
@@ -7051,7 +7069,7 @@ function renderLoanTool(container, isTe) {
     }
 
     const r = (annualR / 12) / 100;
-    const emi = n <= 0 || P <= 0 ? 0 : (r === 0 ? P / n : (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1));
+    const emi = calculateMonthlyPayment(P, r, n);
     const standardTotal = emi * n;
     const standardInterest = standardTotal - P;
 
@@ -7174,7 +7192,12 @@ function renderHouseTool(container, isTe) {
   `;
   document.getElementById('btn-run-hs').addEventListener('click', () => {
     const area = parseFloat(document.getElementById('hs-a').value) || 0;
-    const rate = parseFloat(document.getElementById('hs-r').value) || 1900;
+    const rate = document.getElementById('hs-r').valueAsNumber;
+    if (!Number.isFinite(rate) || rate < 0 || area < 0 || !Number.isSafeInteger(Math.round(area * rate))) {
+      document.getElementById('hs-output').style.display = 'none';
+      showToast(isTe ? 'విస్తీర్ణం, ధరను తనిఖీ చేయండి.' : 'Check the area and price.');
+      return;
+    }
     const total = area * rate;
     const cement = Math.round(area * 0.45);
     const steel = (area * 3.5) / 1000;
@@ -7479,10 +7502,7 @@ function renderPowerTool(container, isTe) {
       const annualSavings = monthlySavings * 12;
 
       // PM Surya Ghar Central Subsidy
-      let subsidy = 0;
-      if (solKw === 1) subsidy = 30000;
-      else if (solKw === 2) subsidy = 60000;
-      else if (solKw >= 3) subsidy = 78000;
+      const subsidy = calculateResidentialSolarSubsidy(solKw);
 
       const estCost = solKw * 60000;
       const netCustomerCost = Math.max(0, estCost - subsidy);
@@ -7846,14 +7866,20 @@ function renderTilesTool(container, isTe) {
     } else {
       tileSize = parseFloat(selS) || 4;
     }
-    const boxSqft = parseFloat(document.getElementById('tl-box-sqft').value) || 16;
-    const wastePct = parseFloat(document.getElementById('tl-waste').value) || 10;
-    const rate = parseFloat(document.getElementById('tl-rate').value) || 48;
+    const boxSqft = readNumberOrDefault('tl-box-sqft', 16);
+    const wastePct = readNumberOrDefault('tl-waste', 10);
+    const rate = readNumberOrDefault('tl-rate', 48);
 
     const floorArea = l * w;
+    if (l < 0 || w < 0 || boxSqft <= 0 || wastePct < 0 || rate < 0 ||
+        !Number.isSafeInteger(Math.round(floorArea * (1 + wastePct / 100)))) {
+      document.getElementById('tl-output').style.display = 'none';
+      showToast(isTe ? 'కొలతలు, అదనపు శాతం, ధరను తనిఖీ చేయండి.' : 'Check the dimensions, waste allowance and price.');
+      return;
+    }
     const totalAreaWithWaste = floorArea * (1 + (wastePct / 100));
-    const totalPieces = Math.ceil(totalAreaWithWaste / tileSize);
-    const totalBoxes = Math.ceil(totalAreaWithWaste / boxSqft);
+    const totalPieces = roundUpQuantity(totalAreaWithWaste / tileSize);
+    const totalBoxes = roundUpQuantity(totalAreaWithWaste / boxSqft);
     const totalCost = totalBoxes * boxSqft * rate;
     const adhesiveBags = Math.ceil(floorArea / 50); // 1 bag of 20kg covers ~50 sq.ft
     const groutKg = Math.ceil(floorArea / 80); // ~1kg per 80 sq.ft
@@ -8041,15 +8067,21 @@ function mountCalculatorWidget(container, opts = {}) {
   const isHome = Boolean(opts.isHome);
   let sciMode = opts.initialSci !== undefined ? Boolean(opts.initialSci) : !isHome;
   let sciDegMode = true;
-  let lastCalcSummary = '';
+  const gstOptions = [0, 3, 5, 12, 18, 28];
+  const icon = (name) => window.AgroIcons?.render?.(name, { size: 16 }) || '';
+  const startingGstRate = gstOptions.includes(STATE.calcGstRate) ? STATE.calcGstRate : 18;
+  const conversions = `
+    <div class="calc-agro-bar signature-conversions">
+      <button class="key-agro" type="button" data-agro="acre" title="1 Acre = 4840 Sq.Yds / 40 Guntas">${icon('wheat')} ${isTe ? 'ఎకరం' : 'Acre → sq yd'}</button>
+      <button class="key-agro" type="button" data-agro="gunta" title="1 Gunta = 121 Sq.Yards">${icon('map')} ${isTe ? 'గుంట' : 'Gunta → sq yd'}</button>
+      <button class="key-agro" type="button" data-agro="qnt" title="1 Quintal = 100 KG">${icon('scale')} ${isTe ? 'క్వింటాల్' : 'Quintal → kg'}</button>
+    </div>`;
 
-  const headerHtml = isHome ? `
+  const headerHtml = `
     <div class="home-calc-head">
       <div class="home-calc-title-group">
-        <span class="bento-icon-circle" data-svg-icon="calc">🧮</span>
         <div>
-          <h2 class="bento-serif-title">${isTe ? 'కాలిక్యులేటర్ (సాధారణ &amp; సైంటిఫిక్)' : 'Calculator'}</h2>
-          <p class="home-calc-sub">${isTe ? 'సాధారణ &amp; సైంటిఫిక్ లెక్కలు — మిగిలిన అన్ని టూల్స్ క్రింద ఉన్నాయి' : 'Normal &amp; Scientific modes • All Agro, Gold, Weather &amp; Finance tools below'}</p>
+          <h2 class="bento-serif-title">${isTe ? 'కాలిక్యులేటర్' : 'Calculator workspace'}</h2>
         </div>
       </div>
       <div class="home-calc-head-actions">
@@ -8057,33 +8089,28 @@ function mountCalculatorWidget(container, opts = {}) {
           <button type="button" class="calc-mode-pill ${!sciMode ? 'active' : ''}" data-calc-mode="normal" role="tab" aria-selected="${!sciMode}">${isTe ? 'సాధారణ (Normal)' : 'Normal'}</button>
           <button type="button" class="calc-mode-pill ${sciMode ? 'active' : ''}" data-calc-mode="sci" role="tab" aria-selected="${sciMode}">${isTe ? 'సైంటిఫిక్ (Sci)' : 'Scientific'}</button>
         </div>
-        <button type="button" class="btn-explore-below" data-scroll-below="1">${isTe ? 'అన్ని టూల్స్ ↓' : 'All Tools ↓'}</button>
       </div>
     </div>
-  ` : '';
+  `;
 
   container.innerHTML = `
     ${headerHtml}
-    <div class="calc-widget ${isHome ? 'home-calc-widget' : ''}">
+    <div class="signature-calculator-layout">
+    <div class="calc-widget signature-keypad ${isHome ? 'home-calc-widget' : ''}">
       <div class="calc-screen">
         <div class="calc-screen-top">
-          <div class="calc-status-dots">
-            <span class="calc-dot dot-gold" title="Agro Mode"></span>
-            <span class="calc-dot dot-green" title="Ready"></span>
-          </div>
           <div class="calc-brand-tag">AGROCALC${sciMode ? ' • SCI' : ''}</div>
         </div>
-        <div class="expression-line" ${isHome ? '' : 'id="calc-expression"'} data-calc-expr="1"></div>
-        <div class="result-line" ${isHome ? '' : 'id="calc-result"'} data-calc-res="1">0</div>
+        <div class="expression-line" ${isHome ? '' : 'id="calc-expression"'} data-calc-expr="1" role="group" aria-label="${isTe ? 'గణిత వ్యక్తీకరణ' : 'Mathematical expression'}"></div>
+        <div class="result-line" ${isHome ? '' : 'id="calc-result"'} data-calc-res="1" aria-live="polite">0</div>
       </div>
 
-      <!-- Quick Agro Multipliers -->
-      <div class="calc-agro-bar">
-        <button class="key-agro" type="button" data-agro="acre" title="1 Acre = 4840 Sq.Yds / 40 Guntas">🌾 ACRE</button>
-        <button class="key-agro" type="button" data-agro="gunta" title="1 Gunta = 121 Sq.Yards">📐 GUNTA</button>
-        <button class="key-agro" type="button" data-agro="qnt" title="1 Quintal = 100 KG">⚖️ QNT</button>
-        <button class="key-agro" type="button" data-agro="gst" title="+18% GST">+18% GST</button>
-        <button class="key-agro ${sciMode ? 'active' : ''}" ${isHome ? '' : 'id="btn-sci-toggle"'} data-sci-toggle="1" type="button" title="Toggle Scientific Functions">🔬 Sci</button>
+      ${isHome ? conversions : ''}
+      <div class="signature-gst">
+        <label>${isTe ? 'జీఎస్టీ రేటు' : 'GST rate'}
+          <select data-gst-rate>${gstOptions.map((rate) => `<option value="${rate}" ${rate === startingGstRate ? 'selected' : ''}>${rate}%</option>`).join('')}</select>
+        </label>
+        <button class="key-agro" type="button" data-agro="gst">${icon('receipt')} ${isTe ? 'జీఎస్టీ కలపండి' : 'Add GST'}</button>
       </div>
 
       <!-- Scientific Functions Bar -->
@@ -8131,32 +8158,56 @@ function mountCalculatorWidget(container, opts = {}) {
       </div>
 
       <div class="calc-action-bar">
-        <button class="btn-copy" type="button" ${isHome ? '' : 'id="btn-calc-copy"'} data-calc-copy="1" style="flex:1;">📋 ${isTe ? 'ఫలితం కాపీ' : 'Copy Result'}</button>
-        <button class="btn-share" type="button" ${isHome ? '' : 'id="btn-calc-share"'} data-calc-share="1" style="flex:1;">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
+        <button class="btn-copy" type="button" ${isHome ? '' : 'id="btn-calc-copy"'} data-calc-copy="1" style="flex:1;">${icon('copy')} ${isTe ? 'ఫలితం కాపీ' : 'Copy Result'}</button>
+        <button class="btn-share" type="button" ${isHome ? '' : 'id="btn-calc-share"'} data-calc-share="1" style="flex:1;">${icon('share')} ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
       </div>
+    </div>
+    ${isHome ? '' : `<aside class="signature-calculator-side" aria-label="${isTe ? 'త్వరిత సాధనాలు' : 'Keypad tools'}">
+      <h3>${isTe ? 'యూనిట్ మార్పులు' : 'Quick conversions'}</h3>
+      ${conversions}
+      <h3>${isTe ? 'ఇటీవలి లెక్కలు' : 'Recent calculations'}</h3>
+      <ul class="signature-calc-recent" data-calc-recent></ul>
+      <button type="button" class="workspace-action" data-calc-history>${icon('history')} ${isTe ? 'చరిత్ర చూడండి' : 'View history'}</button>
+    </aside>`}
     </div>
   `;
 
-  const exprEl = container.querySelector('[data-calc-expr="1"]');
-  const resEl = container.querySelector('[data-calc-res="1"]');
   const sciBar = container.querySelector('[data-calc-sci-bar="1"]');
-  const sciToggleBtn = container.querySelector('[data-sci-toggle="1"]');
   const brandTag = container.querySelector('.calc-brand-tag');
+  const recent = container.querySelector('[data-calc-recent]');
+  const gstRate = container.querySelector('[data-gst-rate]');
+  gstRate?.addEventListener('change', () => {
+    STATE.calcGstRate = Number(gstRate.value);
+    document.querySelectorAll('[data-gst-rate]').forEach((picker) => { picker.value = gstRate.value; });
+  });
+  container.querySelector('[data-calc-history]')?.addEventListener('click', () => document.getElementById('history-toggle-btn')?.click());
 
   function update() {
     document.querySelectorAll('[data-calc-expr="1"]').forEach((el) => {
-      el.textContent = STATE.calcExpr || '';
+      el.textContent = STATE.calcExpr || STATE.calcLastExpr || '';
     });
     document.querySelectorAll('[data-calc-res="1"]').forEach((el) => {
       el.textContent = STATE.calcResult || '0';
     });
+    if (recent) {
+      recent.replaceChildren();
+      for (const entry of STATE.history.slice(0, 4)) {
+        const row = document.createElement('li');
+        row.textContent = `${entry.expr} = ${entry.result}`;
+        recent.appendChild(row);
+      }
+      if (!recent.childElementCount) {
+        const row = document.createElement('li');
+        row.textContent = isTe ? 'ఇటీవలి లెక్కలు లేవు.' : 'No calculations yet.';
+        recent.appendChild(row);
+      }
+    }
   }
 
   function setSciMode(open) {
     sciMode = Boolean(open);
     if (isHome) STATE.homeCalcSci = sciMode;
     if (sciBar) sciBar.style.display = sciMode ? 'flex' : 'none';
-    if (sciToggleBtn) sciToggleBtn.classList.toggle('active', sciMode);
     if (brandTag) brandTag.textContent = `AGROCALC${sciMode ? ' • SCI' : ''}`;
     container.querySelectorAll('[data-calc-mode]').forEach((b) => {
       const active = (b.dataset.calcMode === 'sci') === sciMode;
@@ -8207,15 +8258,13 @@ function mountCalculatorWidget(container, opts = {}) {
       const baseExpr = STATE.calcExpr && STATE.calcExpr.trim()
         ? STATE.calcExpr
         : (STATE.calcResult && STATE.calcResult !== 'Error' ? STATE.calcResult : '0');
-      STATE.calcExpr = `(${baseExpr}) × 1.18`;
+      const rate = Number(gstRate?.value);
+      if (!gstOptions.includes(rate)) return;
+      STATE.calcExpr = `(${baseExpr}) × ${(1 + rate / 100).toFixed(2)}`;
       handleAction('equals');
       return;
     }
     update();
-  }
-
-  if (sciToggleBtn && sciBar) {
-    sciToggleBtn.addEventListener('click', () => setSciMode(sciBar.style.display === 'none'));
   }
 
   function getActiveNum() {
@@ -8225,6 +8274,7 @@ function mountCalculatorWidget(container, opts = {}) {
         const v = safeEvaluateMath(clean);
         if (Number.isFinite(v)) return v;
       } catch {}
+      return NaN;
     }
     const r = parseFloat(STATE.calcResult);
     return Number.isFinite(r) ? r : 0;
@@ -8262,10 +8312,12 @@ function mountCalculatorWidget(container, opts = {}) {
       }
       if (out === undefined || !Number.isFinite(out)) {
         STATE.calcResult = 'Error';
+        STATE.calcLastExpr = `${fn}(${x})`;
         STATE.calcExpr = '';
       } else {
         const formatted = parseFloat(out.toFixed(8));
         saveHistory(`${fn}(${x})`, String(formatted));
+        STATE.calcLastExpr = `${fn}(${x})`;
         STATE.calcResult = String(formatted);
         STATE.calcExpr = '';
       }
@@ -8274,8 +8326,13 @@ function mountCalculatorWidget(container, opts = {}) {
   });
 
   function handleAction(action) {
+    if (['add', 'subtract', 'multiply', 'divide', 'pct', 'negate'].includes(action)
+      && !STATE.calcExpr && STATE.calcLastExpr && Number.isFinite(Number(STATE.calcResult))) {
+      STATE.calcExpr = STATE.calcResult;
+    }
     if (action === 'clear') {
       STATE.calcExpr = '';
+      STATE.calcLastExpr = '';
       STATE.calcResult = '0';
     } else if (action === 'backspace') {
       STATE.calcExpr = STATE.calcExpr.slice(0, -1);
@@ -8292,7 +8349,6 @@ function mountCalculatorWidget(container, opts = {}) {
       STATE.calcExpr += ')';
     } else if (action === 'equals') {
       if (!STATE.calcExpr || !STATE.calcExpr.trim()) {
-        STATE.calcResult = '0';
         update();
         return;
       }
@@ -8306,8 +8362,8 @@ function mountCalculatorWidget(container, opts = {}) {
           STATE.calcResult = 'Error';
         } else {
           const formattedRes = parseFloat(evaluated.toFixed(8));
-          lastCalcSummary = `🧮 AgroCalc Calculation:\nExpression: ${STATE.calcExpr}\n👉 Result: ${Number.isInteger(formattedRes) ? formattedRes.toLocaleString() : formattedRes}\n-----------------------------------\n📲 Calculated on AgroCalc`;
           saveHistory(STATE.calcExpr, String(formattedRes));
+          STATE.calcLastExpr = STATE.calcExpr;
           STATE.calcResult = String(formattedRes);
           STATE.calcExpr = '';
         }
@@ -8365,10 +8421,10 @@ function mountCalculatorWidget(container, opts = {}) {
   }
 
   container.querySelector('[data-calc-copy="1"]')?.addEventListener('click', () => {
-    copyText(lastCalcSummary || `Result: ${STATE.calcResult}`);
+    if (STATE.calcResult !== 'Error') copyText(STATE.calcLastExpr ? `${STATE.calcLastExpr} = ${STATE.calcResult}` : STATE.calcResult);
   });
   container.querySelector('[data-calc-share="1"]')?.addEventListener('click', () => {
-    shareWhatsApp(lastCalcSummary || `🧮 AgroCalc Calculation:\nResult: ${STATE.calcResult}\n-----------------------------------\n📲 Calculated on AgroCalc`);
+    if (STATE.calcResult !== 'Error') shareWhatsApp(`AgroCalc\n${STATE.calcLastExpr ? STATE.calcLastExpr + ' = ' : ''}${STATE.calcResult}`);
   });
 
   update();
@@ -8385,9 +8441,15 @@ function renderHomeMainCalculator() {
 }
 
 function renderCalcTool(container, isTe) {
-  mountCalculatorWidget(container, { isTe, isHome: false, initialSci: true });
+  mountCalculatorWidget(container, { isTe, isHome: false, initialSci: false });
 }
 
+
+function calculateAnnuityDue(payment, monthlyRate, months) {
+  if (![payment, monthlyRate, months].every(Number.isFinite) || payment < 0 || monthlyRate <= -1 || months < 0) return NaN;
+  if (payment === 0 || monthlyRate === 0 || months === 0) return payment * months;
+  return payment * (Math.expm1(months * Math.log1p(monthlyRate)) / monthlyRate) * (1 + monthlyRate);
+}
 
 function renderSipTool(container, isTe) {
   container.innerHTML = `
@@ -8452,8 +8514,13 @@ function renderSipTool(container, isTe) {
     const y = parseFloat(document.getElementById('sip-y').value) || 0;
     const n = y * 12;
     const i = (r / 12) / 100;
-    const total = P * ((Math.pow(1 + i, n) - 1) / i) * (1 + i);
+    const total = calculateAnnuityDue(P, i, n);
     const inv = P * n;
+    if (!Number.isFinite(total) || !Number.isFinite(inv)) {
+      document.getElementById('sip-output').style.display = 'none';
+      alert(isTe ? 'చెల్లుబాటు అయ్యే పెట్టుబడి, రాబడి మరియు కాలపరిమితి నమోదు చేయండి.' : 'Enter a valid contribution, return and term.');
+      return;
+    }
 
     const gain = total - inv;
     document.getElementById('sip-w').textContent = formatCurrency(total);
@@ -8477,6 +8544,12 @@ function renderSipTool(container, isTe) {
   });
 }
 
+function calculateDiscountPrice(price, ...rates) {
+  if (!Number.isFinite(price) || price < 0 || !rates.every((rate) => Number.isFinite(rate) && rate >= 0 && rate <= 100)) return null;
+  const payable = rates.reduce((amount, rate) => amount * (1 - rate / 100), price);
+  return { payable, saved: price - payable };
+}
+
 function renderPercentageTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
@@ -8486,11 +8559,12 @@ function renderPercentageTool(container, isTe) {
       </div>
 
       <div class="form-grid-2">
-        <div class="form-group"><label>Price (₹):</label><input type="number" id="pct-p" class="form-control" value="2500"></div>
-        <div class="form-group"><label>Discount (%):</label><input type="number" id="pct-d" class="form-control" value="20"></div>
+        <div class="form-group"><label for="pct-p">${isTe ? 'ధర (₹)' : 'Price (₹)'}</label><input type="number" id="pct-p" class="form-control" min="0" step="any" value="2500" required></div>
+        <div class="form-group"><label for="pct-d">${isTe ? 'తగ్గింపు (%)' : 'Discount (%)'}</label><input type="number" id="pct-d" class="form-control" min="0" max="100" step="any" value="20" required></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-pct"><span>⚡</span> Calculate Discount</button>
+      <button class="btn-calc-large" id="btn-run-pct">${isTe ? 'తగ్గింపు లెక్కించండి' : 'Calculate discount'}</button>
+      <p id="pct-status" role="status"></p>
       <div class="output-card" id="pct-output" style="display:none;">
         <div class="output-hero"><span class="output-hero-label">Final Price</span><span class="output-hero-val" id="pct-fin">₹0</span></div>
         <div class="output-breakdown-grid">
@@ -8505,22 +8579,31 @@ function renderPercentageTool(container, isTe) {
     </div>
   `;
   document.getElementById('btn-run-pct').addEventListener('click', () => {
-    const p = parseFloat(document.getElementById('pct-p').value) || 0;
-    const d = parseFloat(document.getElementById('pct-d').value) || 0;
-    const saved = (p * d) / 100;
-    const fin = Math.max(0, p - saved);
+    const price = document.getElementById('pct-p');
+    const discount = document.getElementById('pct-d');
+    const status = document.getElementById('pct-status');
+    if (!price.validity.valid || !discount.validity.valid) {
+      document.getElementById('pct-output').style.display = 'none';
+      status.textContent = isTe ? 'ధర సున్నా లేదా అంతకంటే ఎక్కువగా ఉండాలి. తగ్గింపు 0 నుంచి 100 మధ్య ఉండాలి.' : 'Enter a non-negative price and a discount from 0% to 100%.';
+      return;
+    }
+    status.textContent = '';
+    const p = price.valueAsNumber;
+    const d = discount.valueAsNumber;
+    const { saved, payable: fin } = calculateDiscountPrice(p, d);
+    const money = (amount) => '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    document.getElementById('pct-fin').textContent = formatCurrency(fin);
-    document.getElementById('pct-orig').textContent = formatCurrency(p);
-    document.getElementById('pct-saved').textContent = `-${formatCurrency(saved)} (${d}%)`;
+    document.getElementById('pct-fin').textContent = money(fin);
+    document.getElementById('pct-orig').textContent = money(p);
+    document.getElementById('pct-saved').textContent = `${money(saved)} (${d}%)`;
     document.getElementById('pct-output').style.display = 'flex';
-    saveHistory(`Discount ${d}% on ${formatCurrency(p)}`, formatCurrency(fin));
+    saveHistory(`Discount ${d}% on ${money(p)}`, money(fin));
 
     const summary = `٪ AgroCalc - Percentage & Discount Summary:\n` +
       `-----------------------------------\n` +
-      `Original Price: ${formatCurrency(p)}\n` +
-      `Discount: ${d}% (-${formatCurrency(saved)})\n` +
-      `👉 Final Discounted Price: ${formatCurrency(fin)}\n` +
+      `Original Price: ${money(p)}\n` +
+      `Discount: ${d}% (-${money(saved)})\n` +
+      `👉 Final Discounted Price: ${money(fin)}\n` +
       `-----------------------------------\n` +
       `📲 Calculated on AgroCalc`;
     document.getElementById('pct-copy').onclick = () => copyText(summary);
@@ -8637,14 +8720,14 @@ function renderRestaurantTool(container, isTe) {
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Bill Amount (₹):</label><input type="number" id="rst-b" class="form-control" value="1800"></div>
-        <div class="form-group"><label>Tip (%):</label><input type="number" id="rst-t" class="form-control" value="5"></div>
-        <div class="form-group"><label>People:</label><input type="number" id="rst-p" class="form-control" value="4"></div>
+        <div class="form-group"><label for="rst-b">${isTe ? 'బిల్లు మొత్తం (₹)' : 'Bill amount (₹)'}:</label><input type="number" id="rst-b" class="form-control" value="1800"></div>
+        <div class="form-group"><label for="rst-t">${isTe ? 'టిప్ (%)' : 'Tip (%)'}:</label><input type="number" id="rst-t" class="form-control" value="5"></div>
+        <div class="form-group"><label for="rst-p">${isTe ? 'వ్యక్తుల సంఖ్య' : 'Number of people'}:</label><input type="number" id="rst-p" class="form-control" value="4"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-rst"><span>⚡</span> Split Bill</button>
+      <button class="btn-calc-large" id="btn-run-rst">${isTe ? 'బిల్లును పంచండి' : 'Split Bill'}</button>
       <div class="output-card" id="rst-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Per Person</span><span class="output-hero-val" id="rst-res">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'ఒక్కొక్కరి వాటా' : 'Per person'}</span><span class="output-hero-val" id="rst-res">₹0</span></div>
         <div class="output-actions-row">
           <button class="btn-copy" id="rst-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
           <button class="btn-share" id="rst-share-btn">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
@@ -8653,23 +8736,31 @@ function renderRestaurantTool(container, isTe) {
     </div>
   `;
   document.getElementById('btn-run-rst').addEventListener('click', () => {
-    const b = parseFloat(document.getElementById('rst-b').value) || 0;
-    const t = parseFloat(document.getElementById('rst-t').value) || 0;
-    const p = parseInt(document.getElementById('rst-p').value, 10) || 1;
+    const b = document.getElementById('rst-b').valueAsNumber;
+    const t = document.getElementById('rst-t').valueAsNumber;
+    const p = document.getElementById('rst-p').valueAsNumber;
+    const out = document.getElementById('rst-output');
+    if (![b, t].every((value) => Number.isFinite(value) && value >= 0) || !Number.isSafeInteger(p) || p < 1 ||
+        !Number.isSafeInteger(Math.round(b * (1 + t / 100) * 100))) {
+      out.style.display = 'none';
+      showToast(isTe ? 'బిల్లు, టిప్, వ్యక్తుల సంఖ్యను తనిఖీ చేయండి.' : 'Check the bill, tip and number of people.');
+      return;
+    }
     const tipAmt = b * (t / 100);
     const total = b + tipAmt;
     const each = total / p;
 
-    document.getElementById('rst-res').textContent = `${formatCurrency(each)} / person`;
+    const share = each.toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+    document.getElementById('rst-res').textContent = `${share} / ${isTe ? 'వ్యక్తికి' : 'person'}`;
     document.getElementById('rst-output').style.display = 'flex';
-    saveHistory(`Dining: ${formatCurrency(b)} (${p} pax)`, `${formatCurrency(each)}/pax`);
+    saveHistory(`Dining: ${formatCurrency(b)} (${p} pax)`, share);
 
     const summary = `🍽️ AgroCalc - Restaurant Bill & Tip Splitter:\n` +
       `-----------------------------------\n` +
       `Food Subtotal: ${formatCurrency(b)}\n` +
       `Tip / Service (${t}%): ${formatCurrency(tipAmt)}\n` +
       `Total Bill: ${formatCurrency(total)}\n` +
-      `👉 Per Person Share (${p} People): ${formatCurrency(each)}\n` +
+      `👉 Per Person Share (${p} People): ${share}\n` +
       `-----------------------------------\n` +
       `📲 Calculated on AgroCalc`;
     document.getElementById('rst-copy').onclick = () => copyText(summary);
@@ -8999,6 +9090,16 @@ function renderConverterTool(container, isTe) {
 // ===================================================================
 // UTILITY FUNCTIONS
 // ===================================================================
+function readNumberOrDefault(id, fallback) {
+  const value = document.getElementById(id).valueAsNumber;
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function roundUpQuantity(value) {
+  const nearest = Math.round(value);
+  return Math.abs(value - nearest) <= Math.abs(value) * Number.EPSILON ? nearest : Math.ceil(value);
+}
+
 function formatCurrency(n) {
   return '₹' + Number(Math.round(n)).toLocaleString('en-IN');
 }
@@ -9126,15 +9227,25 @@ function initHistoryDrawer() {
   const clearBtn = document.getElementById('clear-history-btn');
   const exportBtn = document.getElementById('export-history-btn');
 
+  let opener;
   function open() {
+    opener = document.activeElement;
+    drawer.inert = false;
     drawer.classList.add('open');
     backdrop.classList.add('open');
     drawer.setAttribute('aria-hidden', 'false');
+    openBtn.setAttribute('aria-expanded', 'true');
+    closeBtn.focus();
   }
   function close() {
     drawer.classList.remove('open');
     backdrop.classList.remove('open');
+    if (opener?.matches('button, a[href], [tabindex]') && opener.getClientRects().length &&
+        !opener.closest('[aria-hidden="true"], [inert]')) opener.focus();
+    else document.getElementById('btn-settings-open')?.focus();
+    drawer.inert = true;
     drawer.setAttribute('aria-hidden', 'true');
+    openBtn.setAttribute('aria-expanded', 'false');
   }
 
   openBtn.addEventListener('click', open);
@@ -9751,8 +9862,9 @@ function renderMudraLoanTool(container, isTe) {
     const tier = tierEl.value;
     const projectCost = parseFloat(costEl.value) || 0;
     const marginPct = parseFloat(marginEl.value) || 0;
-    const rate = parseFloat(document.getElementById('md-rate').value) || 9.5;
-    const months = parseFloat(document.getElementById('md-tenure').value) || 36;
+    const rateInput = document.getElementById('md-rate').value;
+    const rate = rateInput === '' ? 9.5 : Number(rateInput);
+    const months = readNumberOrDefault('md-tenure', 36);
 
     const ownMargin = projectCost * (marginPct / 100);
     let loanAmount = projectCost - ownMargin;
@@ -9762,7 +9874,12 @@ function renderMudraLoanTool(container, isTe) {
     if (tier === 'tarun' && loanAmount > 1000000) loanAmount = 1000000;
 
     const r = (rate / 12) / 100;
-    const emi = r > 0 ? (loanAmount * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1) : (loanAmount / months);
+    const emi = calculateMonthlyPayment(Math.max(0, loanAmount), r, months);
+    if (!Number.isFinite(emi * months) || !Number.isSafeInteger(months) || projectCost < 0 || marginPct < 0 || marginPct > 100) {
+      document.getElementById('md-output').style.display = 'none';
+      alert(isTe ? 'సరైన వడ్డీ మరియు కాలపరిమితి నమోదు చేయండి.' : 'Enter a valid non-negative rate and a positive term.');
+      return;
+    }
     const totalRepay = emi * months;
     const totalInterest = totalRepay - loanAmount;
 
@@ -9798,6 +9915,13 @@ function renderMudraLoanTool(container, isTe) {
 // 5. ROOFTOP SOLAR & PM SURYA GHAR MUFT BIJLI YOJANA
 // Dedicated unmerged tool: PM Surya Ghar Subsidies, Unit Generation, Payback Period
 // ===================================================================
+function calculateResidentialSolarSubsidy(capacity, config = window.AGRO_RATES_CONFIG?.pmSuryaGhar) {
+  if (!Number.isFinite(capacity) || capacity <= 0) return 0;
+  const firstTier = config?.kw1Subsidy ?? 30000;
+  const nextTier = (config?.kw3PlusMaxSubsidy ?? 78000) - (config?.kw2Subsidy ?? 60000);
+  return Math.round(Math.min(2, capacity) * firstTier + Math.min(1, Math.max(0, capacity - 2)) * nextTier);
+}
+
 function renderSolarTool(container, isTe) {
   const solCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.pmSuryaGhar) || {
     kw1Subsidy: 30000, kw2Subsidy: 60000, kw3PlusMaxSubsidy: 78000, costPerKwUpto3: 65000, costPerKwAbove3: 60000, avgDailyUnitsPerKw: 4.3, defaultTariffInr: 7.0
@@ -9866,10 +9990,7 @@ function renderSolarTool(container, isTe) {
 
     const grossCost = kw <= 3 ? (kw * solCfg.costPerKwUpto3) : (kw * solCfg.costPerKwAbove3);
 
-    let subsidy = 0;
-    if (kw <= 1) subsidy = solCfg.kw1Subsidy;
-    else if (kw <= 2) subsidy = solCfg.kw2Subsidy;
-    else subsidy = solCfg.kw3PlusMaxSubsidy;
+    const subsidy = calculateResidentialSolarSubsidy(kw, solCfg);
 
     const netCost = Math.max(0, grossCost - subsidy);
     const monthlyUnits = Math.round(kw * solCfg.avgDailyUnitsPerKw * 30);
@@ -12004,9 +12125,9 @@ function renderFertilizerTool(container, isTe) {
       cropName = isTe ? 'కస్టమ్ పంట (Custom Crop)' : 'Custom Crop';
     }
 
-    const ureaBags = Math.ceil(totalAcres * uPerAc * 10) / 10;
-    const dapBags = Math.ceil(totalAcres * dPerAc * 10) / 10;
-    const potashBags = Math.ceil(totalAcres * pPerAc * 10) / 10;
+    const ureaBags = roundUpQuantity(totalAcres * uPerAc * 10) / 10;
+    const dapBags = roundUpQuantity(totalAcres * dPerAc * 10) / 10;
+    const potashBags = roundUpQuantity(totalAcres * pPerAc * 10) / 10;
     const zincKg = Math.round(totalAcres * znPerAc);
     const totalBags = (ureaBags + dapBags + potashBags).toFixed(1);
 
@@ -12355,7 +12476,7 @@ function renderMirchiTool(container, isTe) {
     const rate = parseFloat(document.getElementById('mc-rate').value) || 0;
     const moist = parseFloat(document.getElementById('mc-moist').value) || 12;
     const tarePerBag = parseFloat(document.getElementById('mc-tare').value) || 1.2;
-    const hamaliPerBag = parseFloat(document.getElementById('mc-hamali').value) || 15;
+    const hamaliPerBag = readNumberOrDefault('mc-hamali', 15);
     const cessPct = parseFloat(document.getElementById('mc-cess').value) || 0;
 
     const grossKg = bags * bagWt;
@@ -12688,7 +12809,7 @@ function renderLivestockTool(container, isTe) {
     document.getElementById('ls-meat-val').textContent = formatCurrency(meatRetailVal);
     document.getElementById('ls-byprod-val').textContent = formatCurrency(byProductVal);
     document.getElementById('ls-gross-rev').textContent = formatCurrency(grossRevenue);
-    document.getElementById('ls-profit').textContent = `${netProfit >= 0 ? '+' : ''}${formatCurrency(netProfit)}`;
+    document.getElementById('ls-profit').textContent = `${netProfit >= 0 ? '+' : '−'}${formatCurrency(Math.abs(netProfit))}`;
     document.getElementById('ls-profit').style.color = netProfit >= 0 ? 'var(--success)' : 'var(--danger)';
     document.getElementById('ls-margin').textContent = `${profitMargin.toFixed(1)}%`;
     document.getElementById('ls-output').style.display = 'flex';
@@ -12811,9 +12932,9 @@ function renderLayoutTool(container, isTe) {
     const acres = parseFloat(document.getElementById('ly-acres').value) || 0;
     const guntas = parseFloat(document.getElementById('ly-guntas').value) || 0;
     const plotSize = parseFloat(document.getElementById('ly-plotsize').value) || 200;
-    const roadsPct = parseFloat(document.getElementById('ly-roads').value) || 30;
-    const parksPct = parseFloat(document.getElementById('ly-parks').value) || 10;
-    const utilPct = parseFloat(document.getElementById('ly-util').value) || 2.5;
+    const roadsPct = readNumberOrDefault('ly-roads', 30);
+    const parksPct = readNumberOrDefault('ly-parks', 10);
+    const utilPct = readNumberOrDefault('ly-util', 2.5);
 
     const landCostPerAcre = parseFloat(document.getElementById('ly-landcost').value) || 0;
     const devCostPerSqYd = parseFloat(document.getElementById('ly-devcost').value) || 0;
@@ -12822,6 +12943,12 @@ function renderLayoutTool(container, isTe) {
     const totalAcres = acres + (guntas / 40);
     const grossGajam = (acres * 4840) + (guntas * 121);
     const totalDedPct = roadsPct + parksPct + utilPct;
+    if (acres < 0 || guntas < 0 || plotSize <= 0 ||
+        [roadsPct, parksPct, utilPct].some((rate) => rate < 0) || totalDedPct > 100) {
+      document.getElementById('ly-output').style.display = 'none';
+      showToast(isTe ? 'విస్తీర్ణం, ప్లాట్ పరిమాణం, తగ్గింపులను తనిఖీ చేయండి.' : 'Check the area, plot size and deductions (0% to 100% in total).');
+      return;
+    }
     const netGajam = grossGajam * (1 - (totalDedPct / 100));
     const plotCount = Math.floor(netGajam / plotSize);
 
@@ -13620,10 +13747,12 @@ function renderCarLoanTool(container, isTe) {
 
   document.getElementById('btn-run-cl').addEventListener('click', () => {
     const exShowroom = parseFloat(document.getElementById('cl-ex').value) || 0;
-    const rtoPct = parseFloat(document.getElementById('cl-rto').value) || 12;
+    const rtoInput = document.getElementById('cl-rto').value;
+    const rtoPct = rtoInput === '' ? 12 : Number(rtoInput);
     const insurance = parseFloat(document.getElementById('cl-ins').value) || 0;
     const downPayment = parseFloat(document.getElementById('cl-dp').value) || 0;
-    const annualR = parseFloat(document.getElementById('cl-rate').value) || 8.8;
+    const rateInput = document.getElementById('cl-rate').value;
+    const annualR = rateInput === '' ? 8.8 : Number(rateInput);
     const yrs = parseInt(document.getElementById('cl-tenure').value, 10) || 5;
 
     const rtoTax = exShowroom * (rtoPct / 100);
@@ -13632,9 +13761,11 @@ function renderCarLoanTool(container, isTe) {
 
     const n = yrs * 12;
     const r = (annualR / 12) / 100;
-    let emi = 0;
-    if (r > 0 && n > 0 && loanAmount > 0) {
-      emi = (loanAmount * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+    const emi = calculateMonthlyPayment(loanAmount, r, n);
+    if (!Number.isFinite(emi * n)) {
+      document.getElementById('cl-output').style.display = 'none';
+      alert(isTe ? 'సరైన వడ్డీ మరియు కాలపరిమితి నమోదు చేయండి.' : 'Enter a valid non-negative rate and a positive term.');
+      return;
     }
     const totalRepay = emi * n;
     const totalInterest = Math.max(0, totalRepay - loanAmount);
@@ -13793,20 +13924,20 @@ function renderAgriLoanTool(container, isTe) {
 // ===================================================================
 function renderDripTool(container, isTe) {
   const dripCfg = (typeof AGRO_RATES_CONFIG !== 'undefined' && AGRO_RATES_CONFIG.tsmipDrip) || {
-    scStPct: 100, bcSmallPct: 90, generalPct: 80, closeSpacedCostPerAcre: 65000, wideSpacedCostPerAcre: 42000, sprinklerCostPerAcre: 28000, venturiInr: 3500
+    scStPct: 90, bcSmallPct: 80, generalPct: 70, sprinklerPct: 65, closeSpacedCostPerAcre: 65000, wideSpacedCostPerAcre: 42000, sprinklerCostPerAcre: 28000, venturiInr: 3500
   };
   container.innerHTML = `
     <div class="calc-card">
       <div class="calc-section-title">${isTe ? '💧 TSMIP బిందు & తుంపర సేద్యం రాయితీ (Drip Subsidy)' : '💧 Telangana TSMIP Drip & Sprinkler Subsidy'}</div>
-      <p class="calc-desc">${isTe ? 'తెలంగాణ సూక్ష్మ నీటిపారుదల ప్రాజెక్ట్ (TSMIP) నిబంధనల ప్రకారం వర్తించే సబ్సిడీ (SC/ST 100%, BC/చిన్న సన్నకారు 90%, ఇతరులు 80%), రైతు వాటా మరియు పైపుల అంచనా.' : 'Telangana State Micro Irrigation Project (TSMIP) subsidy guidelines: 100% for SC/ST, 90% for BC & Small Farmers (<5A), 80% for others, farmer contribution & pipe estimation.'}</p>
+      <p class="calc-desc">${isTe ? 'తెలంగాణ సూక్ష్మ నీటిపారుదల పథకం ఆధారంగా రైతు వాటా, పైపుల అంచనా. వర్తించే రాయితీ, అర్హత, ధరను జిల్లా కార్యాలయంలో నిర్ధారించుకోండి.' : 'Estimate farmer contribution and pipes using the Telangana programme overview. Confirm the applicable subsidy, eligibility and approved price with the district office.'}</p>
 
       <div class="input-grid">
         <div class="input-group">
           <label>${isTe ? 'రైతు సామాజిక వర్గం / కేటగిరీ' : 'Farmer Category (TSMIP Tier)'}</label>
           <select id="drip-category">
-            <option value="sc_st">${isTe ? 'SC / ST రైతు (100% పూర్తి సబ్సిడీ)' : 'SC / ST Farmer (100% Subsidy)'}</option>
-            <option value="bc_small" selected>${isTe ? 'BC / చిన్న, సన్నకారు రైతు <5 ఎకరాలు (90% సబ్సిడీ)' : 'BC / Small & Marginal <5 Acres (90% Subsidy)'}</option>
-            <option value="general">${isTe ? 'జనరల్ / 5 ఎకరాల పైబడిన రైతులు (80% సబ్సిడీ)' : 'General / Other Farmers >5 Acres (80% Subsidy)'}</option>
+            <option value="sc_st">${isTe ? 'SC / ST రైతు (90% అంచనా)' : 'SC / ST farmer (90% estimate)'}</option>
+            <option value="bc_small" selected>${isTe ? 'BC / చిన్న, సన్నకారు రైతు (80% అంచనా)' : 'BC / small and marginal farmers (80% estimate)'}</option>
+            <option value="general">${isTe ? 'ఇతర రైతులు (70% అంచనా)' : 'Other farmers (70% estimate)'}</option>
           </select>
         </div>
 
@@ -13908,20 +14039,11 @@ function renderDripTool(container, isTe) {
     const venturiCost = hasVenturi ? dripCfg.venturiInr : 0;
     const totalBenchmark = Math.round((totalAcres * baseRate) + venturiCost);
 
-    let subPct = dripCfg.bcSmallPct;
-    let adminFee = 0;
-    if (cat === 'sc_st') {
-      subPct = dripCfg.scStPct;
-      adminFee = Math.round(totalAcres * 500);
-    } else if (cat === 'bc_small') {
-      subPct = dripCfg.bcSmallPct;
-    } else {
-      subPct = dripCfg.generalPct;
-    }
-
-    const subsidyVal = Math.round(totalBenchmark * (subPct / 100));
-    let farmerShare = totalBenchmark - subsidyVal + adminFee;
-    if (farmerShare < 0) farmerShare = 0;
+    const categoryRate = cat === 'sc_st' ? dripCfg.scStPct : cat === 'bc_small' ? dripCfg.bcSmallPct : dripCfg.generalPct;
+    const subPct = sys === 'sprinkler' ? dripCfg.sprinklerPct : categoryRate;
+    const eligibleAcres = Math.min(totalAcres, sys === 'sprinkler' ? 2.5 : 12.5);
+    const subsidyVal = Math.round(eligibleAcres * baseRate * subPct / 100);
+    const farmerShare = totalBenchmark - subsidyVal;
 
     const lateralMeters = Math.round(totalAcres * pipeMetersPerAcre);
 
@@ -13933,7 +14055,7 @@ function renderDripTool(container, isTe) {
 
     saveHistory(`TSMIP Drip: ${totalAcres.toFixed(2)}A`, `Farmer Share: ${formatCurrency(farmerShare)} (Subsidy: ${subPct}%)`);
 
-    const summary = `💧 Telangana TSMIP Drip & Sprinkler Subsidy:\nLand: ${totalAcres.toFixed(2)} Acres | Category: ${cat.toUpperCase()}\nSystem: ${sys.toUpperCase()} ${hasVenturi ? '+ Venturi' : ''}\nTotal Benchmark Cost: ${formatCurrency(totalBenchmark)}\nGovt Subsidy: ${subPct}% (${formatCurrency(subsidyVal)})\n👉 Farmer Net Contribution: ${formatCurrency(farmerShare)}\nEstimated Lateral Length: ${sys === 'sprinkler' ? `${Math.round(totalAcres * 24)} HDPE Pipes` : `${lateralMeters.toLocaleString()}m`}\nWater Savings: ~45% | Yield Boost: ~25%`;
+    const summary = `💧 Telangana TSMIP Drip & Sprinkler Subsidy:\nLand: ${totalAcres.toFixed(2)} Acres | Category: ${cat.toUpperCase()}\nSystem: ${sys.toUpperCase()} ${hasVenturi ? '+ Venturi' : ''}\nTotal Benchmark Cost: ${formatCurrency(totalBenchmark)}\nEstimated Subsidy: ${subPct}% (${formatCurrency(subsidyVal)})\n👉 Farmer Net Contribution: ${formatCurrency(farmerShare)}\nEstimated Lateral Length: ${sys === 'sprinkler' ? `${Math.round(totalAcres * 24)} HDPE Pipes` : `${lateralMeters.toLocaleString()}m`}`;
     document.getElementById('drip-copy').onclick = () => copyText(summary);
     document.getElementById('drip-share').onclick = () => shareWhatsApp(summary);
     document.getElementById('drip-print').onclick = () => window.print();
@@ -14254,13 +14376,17 @@ function playKeyClickSound() {
 function initSoundAndHaptics() {
   const toggleBtn = document.getElementById('sound-toggle');
   if (toggleBtn) {
-    toggleBtn.textContent = SOUND_ENABLED ? '🔊' : '🔇';
-    toggleBtn.title = SOUND_ENABLED ? 'Mute Sounds' : 'Unmute Sounds';
+    const updateSoundButton = () => {
+      const icon = toggleBtn.querySelector('.sound-icon');
+      if (icon) icon.textContent = SOUND_ENABLED ? '🔊' : '🔇';
+      toggleBtn.setAttribute('aria-pressed', String(SOUND_ENABLED));
+      toggleBtn.title = SOUND_ENABLED ? 'Mute Sounds' : 'Unmute Sounds';
+    };
+    updateSoundButton();
     toggleBtn.addEventListener('click', () => {
       SOUND_ENABLED = !SOUND_ENABLED;
       localStorage.setItem('omni_sound_enabled', SOUND_ENABLED ? 'true' : 'false');
-      toggleBtn.textContent = SOUND_ENABLED ? '🔊' : '🔇';
-      toggleBtn.title = SOUND_ENABLED ? 'Mute Sounds' : 'Unmute Sounds';
+      updateSoundButton();
       if (SOUND_ENABLED) playKeyClickSound();
     });
   }

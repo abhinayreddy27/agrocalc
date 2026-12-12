@@ -54,6 +54,7 @@
     document.querySelectorAll('.bottom-nav .nav-item').forEach((n) => {
       n.classList.toggle('active', n.getAttribute('data-nav') === sectionId);
     });
+    global.AgroShell?.setActiveNav(sectionId);
 
     const isTe = global.STATE?.lang === 'te';
     if (sectionId === 'weather' || sectionId === 'live-agri') {
@@ -88,23 +89,6 @@
       if (btn) {
         e.preventDefault();
         openPlatformSection(btn.getAttribute('data-platform'));
-      }
-    });
-
-    // Ensure bottom-nav items for live-agri & farm-manager open platform views cleanly
-    document.querySelectorAll('.bottom-nav .nav-item').forEach((item) => {
-      const nav = item.getAttribute('data-nav');
-      if (nav === 'live-agri' || nav === 'farm-manager') {
-        item.addEventListener('click', () => openPlatformSection(nav));
-      } else {
-        item.addEventListener('click', () => {
-          const pView = document.getElementById('view-platform');
-          if (pView) {
-            pView.classList.remove('view-active');
-            pView.classList.add('view-hidden');
-          }
-          activePlatformSection = null;
-        });
       }
     });
 
@@ -186,8 +170,8 @@
     setTxt('#txt-back-platform', isTe ? 'హోమ్‌కి తిరిగి వెళ్ళండి' : 'Back to All Tools');
     setTxt('#btn-footer-feedback', isTe ? 'తప్పు నివేదించు / కొత్త టూల్ సూచించు' : 'Report Wrong Value / Suggest Calculator');
     setTxt('#footer-privacy-note', isTe
-      ? 'Works offline. మీ చరిత్ర మరియు పొలం రికార్డులు మీ పరికరంలోనే ఉంటాయి.'
-      : 'Works offline. No tracking. Your history stays on this device.');
+      ? 'లెక్కల చరిత్ర ఈ పరికరంలో ఉంటుంది. బాహ్య సమాచారం కోసం ఇంటర్నెట్ అవసరం.'
+      : 'Calculator history is stored on this device. External data requires a connection.');
     const searchEl = document.getElementById('tool-search');
     if (searchEl) {
       searchEl.placeholder = isTe
@@ -310,26 +294,28 @@
       langBtn.addEventListener('click', () => setTimeout(applyPlatformTranslations, 25));
     }
 
-    // Handle ?view=, #admin, or #/<tool-slug> shareable deep links after platform modules mount
-    try {
-      const view = new URLSearchParams(window.location.search || '').get('view');
-      const rawHash = (window.location.hash || '').trim();
-      const hashLower = rawHash.toLowerCase();
+    // Resolve known tool IDs on initial load and browser history navigation.
+    const openHashRoute = () => {
+      const hashLower = (global.location.hash || '').trim().toLowerCase();
       if (hashLower === '#admin' || hashLower === '#/admin') {
         openPlatformSection('admin');
-      } else if (hashLower.startsWith('#/') && hashLower.length > 2) {
-        const slug = hashLower.slice(2);
+        return true;
+      }
+      const slug = /^#\/([a-z0-9-]+)$/.exec(hashLower)?.[1];
+      if (slug) {
         const toolId = slug.startsWith('tool-') ? slug : `tool-${slug}`;
         if (document.querySelector(`.tool-card[data-open="${toolId}"]`)) {
           global.openTool?.(toolId);
+          return true;
         }
-      } else if (view && ['weather', 'mandi', 'live-agri', 'farm-manager', 'crop-disease', 'schemes', 'admin', 'feedback'].includes(view)) {
-        openPlatformSection(view);
       }
-    } catch {}
-    global.addEventListener?.('hashchange', () => {
-      if ((global.location?.hash || '').toLowerCase() === '#admin') openPlatformSection('admin');
-    });
+      return false;
+    };
+    const view = new URLSearchParams(global.location.search || '').get('view');
+    if (!openHashRoute() && ['weather', 'mandi', 'live-agri', 'farm-manager', 'crop-disease', 'schemes', 'admin', 'feedback'].includes(view)) {
+      openPlatformSection(view);
+    }
+    global.addEventListener?.('hashchange', openHashRoute);
   }
 
   global.openPlatformSection = openPlatformSection;

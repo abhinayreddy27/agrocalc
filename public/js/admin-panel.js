@@ -34,7 +34,7 @@
 
   async function fetchSession() {
     try {
-      const res = await fetch('/api/admin/session', { credentials: 'include', cache: 'no-cache' });
+      const res = await fetch('/api/admin/session', { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(6000) });
       const data = await res.json();
       if (res.ok) {
         sessionState = data;
@@ -74,57 +74,55 @@
   async function renderAdminView(container) {
     if (!container) return;
     const isTe = global.STATE?.lang === 'te';
+    const t = (en, te) => isTe ? te : en;
+    container.innerHTML = `<p class="staff-loading" role="status">${t('Checking staff session…', 'సిబ్బంది సెషన్‌ను తనిఖీ చేస్తున్నాం…')}</p>`;
+    const loading = container.firstElementChild;
     await fetchSession();
+    if (container.firstElementChild !== loading || !container.isConnected) return;
 
     container.innerHTML = `
-      <div class="platform-hero">
-        <h2>🔐 ${isTe ? 'అడ్మిన్ ప్యానెల్ & రైతు ఫీడ్‌బ్యాక్' : 'AgroCalc Admin Panel & User Feedback'}</h2>
-        <p>${isTe ? 'అడ్మిన్ ప్రచురణ సర్వర్-సైడ్ పాస్‌వర్డ్ & సెషన్ ద్వారా రక్షించబడింది.' : 'Server-side authenticated content management, API health monitor, and farmer feedback portal.'}</p>
+      <div class="staff-heading">
+        <h2>${t('Staff workspace', 'సిబ్బంది కార్యస్థలం')}</h2>
+        <p>${t('Manage published updates, reference data and feedback.', 'ప్రచురించిన సమాచారం, సూచిక డేటా మరియు అభిప్రాయాలను నిర్వహించండి.')}</p>
       </div>
 
       <div id="admin-auth-box"></div>
       <div id="admin-work-box"></div>
 
-      <div class="platform-card">
-        <h4>💬 ${isTe ? 'వినియోగదారు ఫీడ్‌బ్యాక్ పంపండి (Public Farmer Feedback)' : 'Send Feedback or Report a Bug'}</h4>
-        <div class="form-grid-3" style="margin-top:0.5rem;">
-          <div class="form-group"><label>Name</label><input type="text" id="fb-name" class="form-control" placeholder="Your name"></div>
-          <div class="form-group"><label>Village / District</label><input type="text" id="fb-village" class="form-control" placeholder="e.g. Suryapet"></div>
-          <div class="form-group"><label>Category</label><select id="fb-cat" class="select-control"><option value="general">General</option><option value="calculator">Calculator Request / Bug</option><option value="mandi">Mandi / Weather Data</option><option value="translation">Telugu Translation</option></select></div>
-        </div>
-        <div class="form-group"><label>Message *</label><textarea id="fb-msg" class="form-control" rows="2" placeholder="Share suggestions, missing crop rates, or issues..."></textarea></div>
-        <button type="button" class="btn-modal-primary" id="btn-fb-send">📨 Submit Feedback</button>
-      </div>
+      <p class="staff-public-link"><a href="/?view=feedback">${t('Send public feedback', 'అభిప్రాయం పంపండి')}</a></p>
     `;
-
-    bindFeedbackForm();
 
     const authBox = document.getElementById('admin-auth-box');
     const workBox = document.getElementById('admin-work-box');
 
     if (!sessionState.authenticated) {
       authBox.innerHTML = `
-        <div class="platform-card">
-          <h4>🔒 ${isTe ? 'అడ్మిన్ లాగిన్ (Server-Side Authentication)' : 'Admin & Editor Sign-In'}</h4>
-          ${!sessionState.authConfigured ? `
-            <div class="weather-advisory-box" style="border-color:#d97706; background:#fffbeb; color:#92400e;">
-              ⚠️ <strong>Server Configuration Required:</strong> Set <code>AGRO_ADMIN_PASSWORD</code> in Netlify Environment Variables (Site Settings → Environment Variables) to enable admin login.
-            </div>
-          ` : ''}
-          <div class="form-grid-2" style="margin-top:0.5rem;">
-            <div class="form-group"><label>Staff Username</label><input type="text" id="adm-user" class="form-control" value="admin"></div>
-            <div class="form-group"><label>Admin / Editor Password *</label><input type="password" id="adm-pass" class="form-control" placeholder="Enter server-configured password"></div>
-          </div>
-          <button type="button" class="btn-modal-primary" id="btn-adm-login">🔑 Sign In</button>
-        </div>
+        <form class="staff-sign-in" aria-labelledby="staff-sign-in-title">
+          <h3 id="staff-sign-in-title">${t('Staff sign-in', 'సిబ్బంది ప్రవేశం')}</h3>
+          ${!sessionState.authConfigured ? `<p class="staff-status" role="status">${t('Staff sign-in is unavailable on this deployment.', 'ఈ సైట్‌లో సిబ్బంది ప్రవేశం ప్రస్తుతం అందుబాటులో లేదు.')}</p>` : ''}
+          <label for="adm-user">${t('Staff username', 'సిబ్బంది వినియోగదారు పేరు')}</label>
+          <input type="text" id="adm-user" class="form-control" autocomplete="username" maxlength="40" value="admin">
+          <label for="adm-pass">${t('Password', 'పాస్‌వర్డ్')}</label>
+          <input type="password" id="adm-pass" class="form-control" autocomplete="current-password" maxlength="1024" required>
+          <button type="submit" class="workspace-action" id="btn-adm-login" ${sessionState.authConfigured ? '' : 'disabled'}>${t('Sign in', 'ప్రవేశించండి')}</button>
+          <p id="staff-sign-in-status" role="status"></p>
+        </form>
       `;
-      document.getElementById('btn-adm-login').onclick = async () => {
+      authBox.querySelector('form').onsubmit = async (event) => {
+        event.preventDefault();
+        if (!sessionState.authConfigured) return;
+        const button = authBox.querySelector('#btn-adm-login');
+        const status = authBox.querySelector('#staff-sign-in-status');
+        if (button.disabled) return;
+        button.disabled = true;
+        status.textContent = t('Signing in…', 'ప్రవేశం జరుగుతోంది…');
         const username = document.getElementById('adm-user').value.trim();
         const password = document.getElementById('adm-pass').value;
         try {
           const res = await fetch('/api/admin/login', {
             method: 'POST',
             credentials: 'include',
+            signal: AbortSignal.timeout(6000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password })
           });
@@ -133,10 +131,12 @@
             global.AgroLegacy?.showToast(`✅ Signed in as ${data.role}`);
             renderAdminView(container);
           } else {
-            global.AgroLegacy?.showToast('🔒 ' + (data.error || 'Authentication failed'));
+            status.textContent = t('Sign-in failed. Check your credentials.', 'ప్రవేశం విఫలమైంది. మీ వివరాలను సరిచూడండి.');
           }
         } catch {
-          global.AgroLegacy?.showToast('⚠️ Cannot reach /api/admin/login (serverless backend required).');
+          status.textContent = t('Could not reach the sign-in service.', 'ప్రవేశ సేవను చేరుకోలేకపోయాము.');
+        } finally {
+          button.disabled = false;
         }
       };
       return;
@@ -154,7 +154,7 @@
     };
 
     workBox.innerHTML = `
-      <div class="platform-tabs">
+      <div class="platform-tabs staff-tabs" aria-label="${t('Staff tools', 'సిబ్బంది సాధనాలు')}">
         <button type="button" class="platform-tab-btn ${activeAdminTab === 'news' ? 'active' : ''}" data-adm-tab="news">📰 News & Alerts</button>
         <button type="button" class="platform-tab-btn ${activeAdminTab === 'bullion' ? 'active' : ''}" data-adm-tab="bullion">🪙 IBJA Bullion</button>
         <button type="button" class="platform-tab-btn ${activeAdminTab === 'content' ? 'active' : ''}" data-adm-tab="content">🛠️ Calculators, Crops & Schemes</button>
@@ -165,6 +165,7 @@
     `;
 
     workBox.querySelectorAll('[data-adm-tab]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.admTab === activeAdminTab));
       b.onclick = () => {
         activeAdminTab = b.getAttribute('data-adm-tab');
         renderAdminView(container);

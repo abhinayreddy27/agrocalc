@@ -23,16 +23,18 @@ const scriptFiles = [
   'js/disease-schemes.js',
   'js/admin-panel.js',
   'js/platform.js',
+  'js/calculator-modes.js',
   'js/calc-shell.js'
 ].filter((f) => fs.existsSync(path.join(webRoot, f)));
 
-function createDom(lang = 'en', online = true) {
+function createDom(lang = 'en', online = true, configure = () => {}) {
   const dom = new JSDOM(html, {
     url: 'https://agrocalcc.netlify.app/',
     runScripts: 'outside-only',
     pretendToBeVisual: true,
   });
   const { window } = dom;
+  configure(window);
   window.localStorage.setItem('omni_lang', lang);
   window.scrollTo = () => {};
   window.open = () => null;
@@ -61,6 +63,8 @@ for (const lang of ['en', 'te']) {
   const cards = Array.from(document.querySelectorAll('#view-dashboard .dashboard-category[data-region-group] .tool-card[data-open]'));
   const uniqueIds = Array.from(new Set(cards.map((c) => c.getAttribute('data-open')).filter((id) => id && id.startsWith('tool-'))));
   assert.ok(uniqueIds.length >= 100, `Expected at least 100 tools (76 existing + 25 new), got ${uniqueIds.length}`);
+  const publicCatalog = require('../scripts/calculator-catalog.json');
+  assert.deepStrictEqual([...uniqueIds].sort(), Object.keys(publicCatalog).sort(), 'Public pages must cover the complete tool catalog');
 
   let checked = 0;
   for (const toolId of uniqueIds) {
@@ -84,7 +88,77 @@ for (const lang of ['en', 'te']) {
   dom.window.close();
 }
 
-// Formula accuracy assertions (Existing 71 + 5 New Agri Tools)
+{
+  const dom = createDom('en', false);
+  const { window } = dom;
+  const { document } = window;
+  assert.ok(window.AgroCore.matchesSearch('Village vaddi 40 వడ్డీ', 'వడ్డీ vaddi ౪౦'));
+  window.openTool('tool-dharani');
+  const nav = document.querySelector('.calculator-modes');
+  assert.match(nav.querySelector('[aria-current]').textContent, /Dharani/);
+  [...nav.querySelectorAll('button')].find((button) => /Joint Land Partition/.test(button.textContent)).click();
+  assert.match(document.querySelector('.calculator-modes [aria-current]').textContent, /Joint Land Partition/);
+  assert.ok(document.querySelector('[data-ad-placement]').hidden);
+  assert.strictEqual(document.querySelector('[data-ad-content]').childElementCount, 0);
+  const more = document.querySelector('[data-nav="more"]');
+  more.click();
+  assert.strictEqual(more.getAttribute('aria-expanded'), 'true');
+  assert.strictEqual(document.activeElement.id, 'btn-settings-close');
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.strictEqual(more.getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(document.activeElement, more);
+
+  window.openPlatformSection('farm-manager');
+  document.querySelector('[data-fm-tab="debts"]').click();
+  const add = document.getElementById('farm-debt-form');
+  add.elements.title.value = 'Regression seed loan';
+  add.elements.principal.value = '1000';
+  add.dispatchEvent(new window.Event('submit', { cancelable: true }));
+  const payment = document.querySelector('[data-debt-index]');
+  payment.elements.payment.value = '1001';
+  payment.dispatchEvent(new window.Event('submit', { cancelable: true }));
+  assert.strictEqual(window.AgroFarmManager.loadStore().debts[0].payments.length, 0);
+  payment.elements.payment.value = '200.25';
+  payment.dispatchEvent(new window.Event('submit', { cancelable: true }));
+  assert.match(document.querySelector('.farm-debt-item strong').textContent, /799\.75/);
+  assert.strictEqual(window.AgroFarmManager.loadStore().debts[0].payments[0].paise, 20025);
+  let exported = null;
+  window.AgroExports.triggerDownload = (blob, name) => { exported = { blob, name }; };
+  document.getElementById('farm-debt-csv').click();
+  assert.strictEqual(exported.name, 'agrocalc-debt-summary.csv');
+  assert.strictEqual(exported.blob.type, 'text/csv;charset=utf-8');
+  const compare = window.AgroExtraTools.CALCULATORS.find((tool) => tool.id === 'tool-loan-compare');
+  const offer = compare.calculate({ p: 12000, r1: 0, m1: 6, f1: 0, r2: 0, m2: 12, f2: 100 });
+  assert.match(offer.heroLabel, /Offer A saves ₹100/);
+  assert.match(offer.heroValue, /Offer A EMI ₹2,000/);
+  dom.window.close();
+  console.log('✓ Calculator modes preserve tool IDs, advertisements stay disabled, and farm repayments persist in paise');
+}
+
+// Ask AgroCalc uses explicit units and leaves incomplete requests on the dashboard.
+{
+  const dom = createDom('en', false);
+  const { window } = dom;
+  const { document } = window;
+  const ask = (query) => {
+    document.getElementById('ask-agro-input').value = query;
+    document.getElementById('ask-agro-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+  };
+  const value = (id) => document.getElementById(id).value;
+  ask('2 lakhs loan');
+  assert.match(document.getElementById('ask-agro-status').textContent, /annual interest/);
+  ask('10 guntha ela gajalu');
+  assert.strictEqual(value('dh-unit'), 'gunta');
+  assert.strictEqual(value('dh-val'), '10');
+  ask('2 lakhs loan 12 percent 3 years EMI');
+  assert.deepStrictEqual(['ln-a', 'ln-r', 'ln-y', 'ln-extra'].map(value), ['200000', '12', '3', '0']);
+  ask('౫౦,౦౦౦ ki 2 rupees vaddi 8 months');
+  assert.deepStrictEqual(['v-p', 'v-r', 'v-mode', 'v-m-direct'].map(value), ['50000', '2', 'direct', '8']);
+  dom.window.close();
+  console.log('✓ Ask AgroCalc handles missing details, source units, Indian amounts and Telugu digits');
+}
+
+// Formula accuracy assertions
 {
   const dom = createDom('en', true);
   const { window } = dom;
@@ -132,6 +206,18 @@ for (const lang of ['en', 'te']) {
   });
   document.querySelector('.key[data-action="equals"]').click();
   assert.strictEqual(document.getElementById('calc-result').textContent.trim(), '14');
+  assert.strictEqual(document.getElementById('calc-expression').textContent, '2 + 3 × 4');
+  const keypad = document.getElementById('tool-view-content');
+  assert.strictEqual(keypad.querySelectorAll('[data-sci-toggle]').length, 0);
+  assert.strictEqual(keypad.querySelectorAll('[data-calc-mode]').length, 2);
+  keypad.querySelector('[data-action="clear"]').click();
+  for (const digit of '100') keypad.querySelector(`[data-val="${digit}"]`).click();
+  keypad.querySelector('[data-gst-rate]').value = '5';
+  keypad.querySelector('[data-agro="gst"]').click();
+  assert.equal(document.getElementById('calc-result').textContent, '105');
+  assert.equal(document.getElementById('calc-expression').textContent, '(100) × 1.05');
+  assert.ok(keypad.querySelector('[data-calc-recent]').textContent.includes('(100) × 1.05 = 105'));
+  assert.strictEqual(document.querySelector('.app-sidebar [data-open="tool-calc"]').getAttribute('aria-current'), 'page');
   assert.throws(() => window.safeEvaluateMath('process.exit(1)'), /Invalid expression/);
 
   // 7. New Agri: Seed Rate (2 acres paddy @ 25kg = 50.00 KG)
@@ -310,4 +396,77 @@ for (const lang of ['en', 'te']) {
   dom.window.close();
 }
 
-console.log('=== All 76-Tool & Platform Regression Checks Passed ===');
+(async () => {
+  const dom = createDom('en', false);
+  const { window } = dom;
+  try {
+    const input = window.document.getElementById('inp-json-restore');
+    const restore = async (data) => {
+      Object.defineProperty(input, 'files', {
+        configurable: true,
+        value: [{ size: 200, text: async () => JSON.stringify({ app: 'AgroCalc', data }) }]
+      });
+      input.dispatchEvent(new window.Event('change'));
+      await new Promise((resolve) => setImmediate(resolve));
+    };
+    await restore({ omni_lang: 'te', omni_favorites: '{}' });
+    assert.strictEqual(window.localStorage.getItem('omni_lang'), 'en');
+    await restore({ omni_lang: 'te', omni_favorites: '["tool-dharani"]', unrelated_preference: 'unexpected' });
+    assert.strictEqual(window.localStorage.getItem('omni_lang'), 'te');
+    assert.strictEqual(window.localStorage.getItem('omni_favorites'), '["tool-dharani"]');
+    assert.strictEqual(window.localStorage.getItem('unrelated_preference'), null);
+    console.log('✓ Restore validates the entire backup and ignores unrelated storage keys');
+  } finally {
+    dom.window.close();
+  }
+  console.log('=== All calculator and platform regression checks passed ===');
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+
+
+(async () => {
+  const dom = createDom('te', false, (window) => {
+    window.SpeechRecognition = class {
+      start() {
+        assert.strictEqual(this.lang, 'te-IN');
+        this.onresult({ results: [[{ transcript: 'వడ్డీ vaddi' }]] });
+        this.onend();
+      }
+    };
+  });
+  const { window } = dom;
+  const { document } = window;
+
+  document.getElementById('voice-search-btn').click();
+  assert.strictEqual(document.getElementById('tool-search').value, 'వడ్డీ vaddi');
+  assert.strictEqual(document.getElementById('voice-search-btn').classList.contains('listening'), false);
+
+  window.openTool('tool-paddy');
+  const field = document.getElementById('pd-bags');
+  assert.ok([...field.labels].some((label) => /[\u0c00-\u0c7f]/.test(label.textContent)), 'Paddy bag input must have a Telugu label');
+  document.getElementById('btn-run-paddy').click();
+  let copied = '';
+  let shared = '';
+  let exported = '';
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: {
+    writeText(value) { copied = value; return Promise.resolve(); }
+  } });
+  window.open = (url) => { shared = String(url); };
+  window.HTMLAnchorElement.prototype.click = function () { exported = this.download; };
+  window.URL.createObjectURL = () => 'blob:report-fixture';
+  window.URL.revokeObjectURL = () => {};
+  document.querySelector('#tool-view-content [data-tool-copy]').click();
+  assert.match(copied, /AgroCalc/);
+  document.querySelector('#tool-view-content [data-tool-wa]').click();
+  assert.ok(new URL(shared).hostname.endsWith('whatsapp.com') || new URL(shared).hostname === 'wa.me');
+  document.querySelector('#tool-view-content [data-export-pdf]').click();
+  assert.match(exported, /\.pdf$/);
+  console.log('✓ Mock Telugu voice, labelled paddy form, calculator clipboard, share link and PDF download controls verified');
+  await Promise.resolve();
+  dom.window.close();
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

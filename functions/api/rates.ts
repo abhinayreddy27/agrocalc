@@ -1,4 +1,4 @@
-function jsonRes(body: unknown, status = 200, cacheSec = 900) {
+function jsonRes(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -11,21 +11,23 @@ function jsonRes(body: unknown, status = 200, cacheSec = 900) {
 export const onRequestGet = async () => {
   let forex: Record<string, unknown> = { status: "unavailable", source: "open.er-api.com", rates: null };
   try {
-    const res = await fetch("https://open.er-api.com/v6/latest/USD");
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = (await res.json()) as { rates?: Record<string, number> };
+    const data = (await res.json()) as { rates?: Record<string, number>; time_last_update_unix?: number };
     if (!data?.rates?.INR) throw new Error("Missing INR rate");
     forex = {
       status: "live",
       source: "open.er-api.com (ExchangeRate-API)",
       rates: data.rates,
+      sourceUpdatedAt: typeof data.time_last_update_unix === "number" && Number.isFinite(data.time_last_update_unix)
+        && Math.abs(data.time_last_update_unix) <= 8.64e12 ? new Date(data.time_last_update_unix * 1000).toISOString() : null,
       fetchedAt: new Date().toISOString(),
     };
-  } catch (err) {
+  } catch {
     forex = {
       status: "error",
       source: "open.er-api.com",
-      error: err instanceof Error ? err.message : "Forex error",
+      error: "Exchange rate provider unavailable.",
       rates: null,
     };
   }

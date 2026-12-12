@@ -47,6 +47,7 @@
         }
       ],
       transactions: [],
+      debts: [],
       logs: [],
       tasks: []
     };
@@ -57,15 +58,49 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
-      return Object.assign(defaultState(), parsed);
+      return normalizeFarmBackup(parsed);
     } catch {
       return defaultState();
     }
   }
 
+  function normalizeFarmBackup(data) {
+    const base = defaultState();
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid farm backup.');
+    const isRecord = (row) => row && typeof row === 'object' && !Array.isArray(row);
+    const validId = (id) => typeof id === 'string' && /^[a-z0-9_-]{1,100}$/i.test(id);
+    for (const key of ['profiles', 'farms', 'transactions', 'logs', 'tasks']) {
+      if (Object.hasOwn(data, key)) {
+        if (!Array.isArray(data[key]) || !data[key].every((row) =>
+          isRecord(row) && validId(row.id) && (key === 'profiles' || validId(row.profileId)))) {
+          throw new Error('Invalid farm records in backup.');
+        }
+        base[key] = data[key];
+      }
+    }
+    if (!base.profiles.length) throw new Error('A farm backup needs at least one profile.');
+    for (const key of ['activeProfileId', 'lastSyncedAt', 'lastBackedUpAt']) {
+      if (typeof data[key] === 'string') base[key] = data[key];
+    }
+    if (Object.hasOwn(data, 'debts')) {
+      if (!Array.isArray(data.debts) || !data.debts.every((debt) => isRecord(debt)
+        && validId(debt.profileId) && typeof debt.title === 'string'
+        && Number.isSafeInteger(debt.principalPaise) && debt.principalPaise > 0
+        && Array.isArray(debt.payments) && debt.payments.every((item) => isRecord(item)
+          && Number.isSafeInteger(item.paise) && item.paise > 0 && /^\d{4}-\d{2}-\d{2}$/.test(item.date))
+        && debt.payments.reduce((sum, item) => sum + item.paise, 0) <= debt.principalPaise)) {
+        throw new Error('Invalid debt records in backup.');
+      }
+      base.debts = data.debts;
+    }
+    return base;
+  }
+
   function saveStore(state) {
+    let saved = false;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      saved = true;
     } catch {}
     // Mirror into IndexedDB asynchronously when available for resilient offline storage
     if (typeof indexedDB !== 'undefined') {
@@ -84,6 +119,86 @@
         };
       } catch {}
     }
+    return saved;
+  }
+
+  function debtOutstandingPaise(debt) {
+    return debt.principalPaise - debt.payments.reduce((sum, item) => sum + item.paise, 0);
+  }
+
+  function csvCell(value) {
+    let text = String(value ?? '').replace(/\r?\n/g, ' ');
+    if (/^(?:\s*[=+\-@]|[\t\r])/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+
+  function debtSummaryRows(debts) {
+    return debts.map((debt) => {
+      const outstanding = debtOutstandingPaise(debt);
+      return [debt.title, (debt.principalPaise / 100).toFixed(2), ((debt.principalPaise - outstanding) / 100).toFixed(2), (outstanding / 100).toFixed(2)];
+    });
+  }
+
+  function renderDebtTracker(body, state, profile, isTe, rerender) {
+    const t = (english, telugu) => isTe ? telugu : english;
+    const amount = (paise) => new Intl.NumberFormat(isTe ? 'te-IN' : 'en-IN', {
+      style: 'currency', currency: 'INR'
+    }).format(paise / 100);
+    const remaining = debtOutstandingPaise;
+    const debts = state.debts.filter((debt) => debt.profileId === profile.id);
+    body.innerHTML = `
+      <section class="platform-card farm-debt">
+        <h3>${t('Farm debt and repayments', 'వ్యవసాయ అప్పులు మరియు చెల్లింపులు')}</h3>
+        <p>${t('Track principal separately from interest and fees. Records are saved on this device and included in the farm JSON backup.',
+          'వడ్డీ, రుసుములు కాకుండా అసలు మొత్తాన్ని నమోదు చేయండి. రికార్డులు ఈ పరికరంలో మరియు ఫామ్ JSON బ్యాకప్‌లో ఉంటాయి.')}</p>
+        <form id="farm-debt-form" class="farm-debt-form">
+          <label>${t('Loan or lender', 'రుణం లేదా రుణదాత')} <input name="title" class="form-control" maxlength="80" required></label>
+          <label>${t('Principal (₹)', 'అసలు (₹)')} <input name="principal" class="form-control" type="number" min="0.01" max="1000000000" step="0.01" required></label>
+          <button class="workspace-action" type="submit">${t('Add loan', 'రుణం జోడించండి')}</button>
+        </form>
+        <p id="farm-debt-status" role="status"></p>
+        ${debts.length ? `<button type="button" class="workspace-action" id="farm-debt-csv">${t('Download debt summary CSV', 'రుణ సారాంశం CSV డౌన్‌లోడ్')}</button>
+        <div class="farm-debt-list">${debts.map((debt, index) => `
+          <section class="farm-debt-item">
+            <h4>${global.escapeHtml(debt.title)}</h4>
+            <p>${t('Principal', 'అసలు')} ${amount(debt.principalPaise)} · <strong>${t('Outstanding principal', 'బాకీ అసలు')} ${amount(remaining(debt))}</strong></p>
+            ${remaining(debt) > 0 ? `<form class="farm-debt-form" data-debt-index="${index}">
+              <label>${t('Principal payment (₹)', 'అసలు చెల్లింపు (₹)')} <input name="payment" class="form-control" type="number" min="0.01" max="${remaining(debt) / 100}" step="0.01" required></label>
+              <button class="workspace-action" type="submit">${t('Record payment', 'చెల్లింపు నమోదు చేయండి')}</button>
+            </form>` : `<p>${t('Paid in full', 'పూర్తిగా చెల్లించారు')}</p>`}
+            ${debt.payments.length ? `<details><summary>${t('Payments', 'చెల్లింపులు')} (${debt.payments.length})</summary>
+              <ul>${debt.payments.map((payment) => `<li>${global.escapeHtml(payment.date)} · ${amount(payment.paise)}</li>`).join('')}</ul></details>` : ''}
+          </section>`).join('')}</div>` : `<p>${t('No loans recorded.', 'రుణాలు నమోదు కాలేదు.')}</p>`}
+      </section>`;
+
+    const status = body.querySelector('#farm-debt-status');
+    body.querySelector('#farm-debt-csv')?.addEventListener('click', () => {
+      const rows = [['Loan', 'Principal INR', 'Paid principal INR', 'Outstanding principal INR'], ...debtSummaryRows(debts)];
+      const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+      global.AgroExports.triggerDownload(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), 'agrocalc-debt-summary.csv');
+    });
+    const persist = () => {
+      if (saveStore(state)) rerender();
+      else status.textContent = t('The record could not be saved on this device.', 'ఈ పరికరంలో రికార్డును సేవ్ చేయలేకపోయాము.');
+    };
+    body.querySelector('#farm-debt-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const title = data.get('title').trim();
+      const paise = Math.round(Number(data.get('principal')) * 100);
+      if (!title || !event.currentTarget.checkValidity() || !Number.isSafeInteger(paise) || paise < 1) return;
+      state.debts.push({ profileId: profile.id, title, principalPaise: paise, payments: [] });
+      persist();
+    });
+    body.querySelectorAll('[data-debt-index]').forEach((form) => form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const debt = debts[Number(form.dataset.debtIndex)];
+      const paise = Math.round(Number(new FormData(form).get('payment')) * 100);
+      if (!form.checkValidity() || !Number.isSafeInteger(paise) || paise < 1 || paise > remaining(debt)) return;
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      debt.payments.push({ paise, date });
+      persist();
+    }));
   }
 
   async function syncWithServer(state) {
@@ -209,6 +324,7 @@
         <button type="button" class="platform-tab-btn ${activeTab === 'profiles' ? 'active' : ''}" data-fm-tab="profiles">👤 ${isTe ? 'ప్రొఫైల్స్ & పొలాలు' : 'Profiles & Farms'}</button>
         <button type="button" class="platform-tab-btn ${activeTab === 'logs' ? 'active' : ''}" data-fm-tab="logs">💧 ${isTe ? 'నీరు & ఎరువుల రికార్డ్' : 'Irrigation & Fertilizer Logs'}</button>
         <button type="button" class="platform-tab-btn ${activeTab === 'calendar' ? 'active' : ''}" data-fm-tab="calendar">📅 ${isTe ? 'పంట క్యాలెండర్ & రిమైండర్' : 'Crop Calendar'}</button>
+        <button type="button" class="platform-tab-btn ${activeTab === 'debts' ? 'active' : ''}" data-fm-tab="debts" aria-pressed="${activeTab === 'debts'}">${isTe ? 'రుణాలు' : 'Debt tracker'}</button>
       </div>
 
       <div id="fm-tab-body"></div>
@@ -223,7 +339,7 @@
 
     document.getElementById('btn-fm-sync').onclick = async () => {
       const res = await syncWithServer(state);
-      global.AgroLegacy?.showToast(res.dbConnected ? '☁️ Synced with Netlify Postgres DB!' : (res.message || res.error || 'Saved offline on device.'));
+      global.AgroLegacy?.showToast(res.dbConnected ? (isTe ? 'పొలం రికార్డులు సమకాలీకరించబడ్డాయి.' : 'Farm records synced.') : (res.message || res.error || 'Saved offline on device.'));
       renderFarmManagerView(container);
     };
 
@@ -238,11 +354,6 @@
     document.getElementById('btn-fm-csv-out').onclick = () => {
       state.lastBackedUpAt = new Date().toISOString();
       saveStore(state);
-      const csvCell = (v) => {
-        let s = String(v ?? '').replace(/\r?\n/g, ' ');
-        if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-        return `"${s.replace(/"/g, '""')}"`;
-      };
       const lines = [['RecordType', 'Date', 'KindOrCrop', 'CategoryOrSeason', 'TitleOrDetails', 'AmountOrAcres'].map(csvCell).join(',')];
       txs.forEach((t) => lines.push(['transaction', t.date, t.kind, t.category, t.title, t.amount].map(csvCell).join(',')));
       farms.forEach((f) => lines.push(['farm', f.sowingDate || '', f.crop, f.season, f.farmName, f.areaAcres].map(csvCell).join(',')));
@@ -264,8 +375,8 @@
           if (!parsed || !Array.isArray(parsed.profiles) || !Array.isArray(parsed.farms)) {
             throw new Error('Invalid AgroCalc JSON backup format.');
           }
-          const merged = Object.assign(defaultState(), parsed);
-          saveStore(merged);
+          const merged = normalizeFarmBackup(parsed);
+          if (!saveStore(merged)) throw new Error('Could not save the farm backup.');
           global.AgroLegacy?.showToast('✅ JSON farm backup restored!');
           renderFarmManagerView(container);
           return;
@@ -319,7 +430,8 @@
           { heading: 'Financial Summary', rows: [['Total Income', `Rs.${totalIncome}`], ['Total Expense', `Rs.${totalExpense}`], ['Net Balance', `Rs.${netBalance}`]] },
           { heading: 'Farms', rows: farms.map((f) => [f.farmName, `${f.crop} | ${f.areaAcres} Ac | ${f.season}`]) },
           { heading: 'Transactions', rows: txs.slice(0, 30).map((t) => [`${t.date} (${t.kind})`, `${t.title}: Rs.${t.amount}`]) },
-          { heading: 'Crop Calendar', rows: tasks.slice(0, 25).map((t) => [t.dueDate, `[${t.status}] ${t.taskTitle}`]) }
+          { heading: 'Crop Calendar', rows: tasks.slice(0, 25).map((t) => [t.dueDate, `[${t.status}] ${t.taskTitle}`]) },
+          { heading: 'Outstanding Loan Principal', rows: debtSummaryRows(state.debts.filter((debt) => debt.profileId === profile.id)).map(([title, principal, paid, outstanding]) => [title, `Rs.${outstanding} outstanding (Rs.${paid} paid of Rs.${principal})`]) }
         ]
       );
       global.AgroExports.triggerDownload(blob, `farm_report_${profile.id}.pdf`);
@@ -337,7 +449,9 @@
 
     const body = document.getElementById('fm-tab-body');
 
-    if (activeTab === 'overview') {
+    if (activeTab === 'debts') {
+      renderDebtTracker(body, state, profile, isTe, () => renderFarmManagerView(container));
+    } else if (activeTab === 'overview') {
       body.innerHTML = `
         <div class="kpi-grid-4">
           <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం ఆదాయం' : 'Total Income'}</div><div class="kpi-tile-val" style="color:#15803d;">₹${Math.round(totalIncome).toLocaleString('en-IN')}</div></div>

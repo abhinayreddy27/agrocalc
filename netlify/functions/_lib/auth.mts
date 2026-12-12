@@ -57,14 +57,13 @@ export function createSessionToken(role: AdminRole, sub = "agro-staff"): string 
 
 export function verifySessionToken(token: string): AdminSession | null {
   const secret = getSigningSecret();
-  if (!secret || !token || !token.includes(".")) return null;
+  if (!secret || !token || token.length > 2048 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const [body, sig] = token.split(".");
-  if (!body || !sig) return null;
   const expectedSig = crypto.createHmac("sha256", secret).update(body).digest("base64url");
   if (!safeEqualString(sig, expectedSig)) return null;
   try {
     const decoded = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as AdminSession;
-    if (!decoded || typeof decoded.exp !== "number" || decoded.exp < Date.now()) return null;
+    if (!decoded || typeof decoded.sub !== "string" || !Number.isSafeInteger(decoded.exp) || decoded.exp <= Date.now()) return null;
     if (decoded.role !== "admin" && decoded.role !== "editor") return null;
     return decoded;
   } catch {
@@ -81,7 +80,11 @@ export function extractTokenFromRequest(req: Request): string {
   const parts = cookieHeader.split(";").map((p) => p.trim());
   for (const part of parts) {
     if (part.startsWith(`${COOKIE_NAME}=`)) {
-      return decodeURIComponent(part.slice(COOKIE_NAME.length + 1));
+      try {
+        return decodeURIComponent(part.slice(COOKIE_NAME.length + 1));
+      } catch {
+        return "";
+      }
     }
   }
   return "";

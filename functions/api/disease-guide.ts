@@ -46,7 +46,7 @@ export const onRequestPost = async (context: { request: Request; env?: { GEMINI_
       source: "ICAR / PJTSAU Knowledge Base (AI Vision API key pending)",
       requiresEnv: ["GEMINI_API_KEY"],
       message:
-        "AI leaf-image diagnosis requires GEMINI_API_KEY in Cloudflare environment variables. Showing verified ICAR / PJTSAU symptom matches below.",
+        "Online image guidance is unavailable. Use the local symptom guide.",
     });
   }
 

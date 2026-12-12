@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#087C50">
-  <meta name="description" content="AgroCalc 2.0 - India's All-in-One Kisan & Universal Calculator Platform: 101+ offline calculators, live mandi prices, IMD/Open-Meteo village weather, farm manager, crop disease guide & government schemes in English and Telugu.">
+  <meta name="description" content="AgroCalc 2.0 - India's All-in-One Kisan & Universal Calculator Platform: 101+ offline calculators, live mandi prices, village weather, farm manager, crop disease guide & government schemes in English and Telugu.">
   <meta name="keywords" content="AgroCalc, Telangana farmer calculator, Dharani land converter, vaddi calculator, mandi prices, village weather, PM-KISAN, fertilizer NPK calculator, Telugu calculator">
   <meta property="og:title" content="AgroCalc 2.0 - India's All-in-One Calculator & Farmer Platform">
   <meta property="og:description" content="Offline calculators for farmers & everyone in India, live village weather, mandi market prices, farm income tracker, crop calendar & schemes.">
@@ -14,14 +14,16 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="google-site-verification" content="K8l1tFoEDSzVoLCaQggMmtKboqv66kL2w5XTHX-DozY" />
   <link rel="canonical" href="https://agrocalcc.pages.dev/">
-  <title>AgroCalc 2.0 - India's All-in-One Calculator & Farmer Platform</title>
+  <title>AgroCalc | Farming, Finance and Everyday Calculators</title>
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
   <link rel="stylesheet" href="css/tokens.css?v=51">
-  <link rel="stylesheet" href="style.css?v=51">
+  <link rel="stylesheet" href="style.css?v=72">
+  <link rel="stylesheet" href="css/workspace.css?v=58">
+  <link rel="stylesheet" href="css/signature.css?v=65">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -37,7 +39,8 @@
   }
   </script>
 </head>
-<body class="light-theme">
+<body class="light-theme agro-workspace signature-app">
+  <a class="workspace-action agro-skip-link" href="#agro-main">Skip to content</a>
   <noscript>
     <div style="padding:1.25rem;max-width:860px;margin:1rem auto;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;border-radius:12px;line-height:1.5;">
       <strong>AgroCalc - Kisan & Universal Super Calculator</strong><br>
@@ -53,10 +56,9 @@
     <aside class="app-sidebar" id="app-sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand-row">
         <div class="sidebar-brand-trigger" id="sidebar-home-btn" role="button" tabindex="0" aria-label="AgroCalc Home">
-          <span class="rail-logo-tile"><img src="icons/logo.png" class="brand-logo-img" alt="AgroCalc Logo"></span>
+          <span class="rail-logo-tile"><img src="icons/signature.svg" class="brand-logo-img" alt="AgroCalc Logo"></span>
           <div class="brand-text-wrap">
             <span class="side-brand-name">AgroCalc</span>
-            <span class="side-brand-tag" data-en="101+ Super App" data-te="101+ సూపర్ యాప్">101+ Super App</span>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-btn" id="sidebar-collapse-btn" aria-label="Toggle sidebar" title="Collapse sidebar">
@@ -72,8 +74,8 @@
         <button type="button" class="sidebar-link" data-side-nav="all-tools" aria-label="All Calculators" title="All Calculators">
           <span class="side-icon" data-svg-icon="grid"></span>
           <span class="side-label" data-en="Calculators" data-te="కాలిక్యులేటర్లు">Calculators</span>
-          <span class="side-badge">101</span>
         </button>
+<button type="button" class="sidebar-link" data-open="tool-calc"><span class="side-icon" data-svg-icon="calc"></span><span class="side-label" data-en="Keypad" data-te="కీప్యాడ్">Keypad</span></button>
         <a class="sidebar-link" href="./gold-silver-rates.html" aria-label="Gold and Silver Rates" title="Gold &amp; Silver Rates">
           <span class="side-icon" data-svg-icon="gem"></span>
           <span class="side-label" data-en="IBJA Rates" data-te="బంగారం ధరలు">IBJA Rates</span>
@@ -126,20 +128,17 @@
     <header class="app-header slim-header">
       <div class="header-main-bar">
         <div class="header-greeting-wrap" id="brand-home-btn" role="button" tabindex="0" aria-label="AgroCalc Home">
-          <span class="mobile-header-logo"><img src="icons/logo.png" alt="AgroCalc Logo"></span>
-          <div class="header-title-stack">
-            <h1 class="greeting-serif" id="txt-banner-title">Calculate Smarter. Grow Better.</h1>
-            <p class="greeting-sub" id="txt-banner-sub">Your everyday platform for farming, finance and calculations.</p>
-          </div>
+          <span class="mobile-header-logo"><img src="icons/signature.svg" alt="AgroCalc Logo"></span>
+          <div class="header-title-stack"><span class="signature-header-name">AgroCalc</span><span id="txt-banner-title" hidden></span><span id="txt-banner-sub" hidden></span></div>
           <span class="brand-title" style="display:none;">AgroCalc</span>
           <span class="brand-subtitle" id="txt-app-sub" style="display:none;">Kisan &amp; Universal Super Calculator</span>
         </div>
 
         <div class="header-right-controls">
-          <div class="search-box-wrap slim-header-search">
+          <div id="signature-header-search"><div class="search-box-wrap slim-header-search" id="signature-search">
             <div class="search-box">
               <span class="search-icon" data-svg-icon="search" aria-hidden="true"></span>
-              <input type="text" id="tool-search" placeholder="Search calculators (Vaddi, EMI, Gold...)" autocomplete="off" aria-label="Search calculators and farmer tools" aria-autocomplete="list" aria-controls="search-autocomplete">
+              <input type="text" id="tool-search" placeholder="Search calculators" autocomplete="off" aria-label="Search calculators and farmer tools" aria-autocomplete="list" aria-controls="search-autocomplete">
               <kbd class="search-kbd" aria-hidden="true">/</kbd>
               <button type="button" id="voice-search-btn" class="voice-btn" title="Voice Search" aria-label="Voice Search"><span data-svg-icon="mic" aria-hidden="true"></span></button>
               <button type="button" id="clear-search" class="clear-btn" style="display:none;" aria-label="Clear search"><span data-svg-icon="close" aria-hidden="true"></span></button>
@@ -147,6 +146,7 @@
             <div class="search-autocomplete" id="search-autocomplete" role="listbox" style="display:none;"></div>
           </div>
 
+          </div>
           <div class="header-actions">
             <button class="lang-switch-btn" id="lang-toggle-btn" title="Switch Language" aria-label="Switch between Telugu and English">
               <span id="lang-btn-text">తెలుగు / EN</span>
@@ -162,52 +162,7 @@
       </div>
 
       <!-- Primary Platform & Category Navigation -->
-      <nav class="region-tabs" id="region-nav" aria-label="Primary sections">
-        <button class="region-pill active" data-region="all">
-          <span class="r-icon">🌟</span>
-          <span class="r-label" data-i18n="tab_all">All Tools</span>
-        </button>
-        <button class="region-pill" data-region="telangana">
-          <span class="r-icon">🌾</span>
-          <span class="r-label" data-i18n="tab_tg">Farmer & Telangana</span>
-        </button>
-        <button class="region-pill" data-region="india">
-          <span class="r-icon">🇮🇳</span>
-          <span class="r-label" data-i18n="tab_india">India</span>
-        </button>
-        <button class="region-pill" data-region="intl">
-          <span class="r-icon">🌐</span>
-          <span class="r-label" data-i18n="tab_intl">Universal</span>
-        </button>
-        <button class="region-pill platform-pill" data-platform="weather" id="pill-weather">
-          <span class="r-icon">🌦️</span>
-          <span class="r-label">Village Weather</span>
-        </button>
-        <button class="region-pill platform-pill" data-platform="mandi" id="pill-mandi">
-          <span class="r-icon">🌾</span>
-          <span class="r-label">Mandi Prices</span>
-        </button>
-        <button class="region-pill platform-pill" data-platform="farm-manager" id="pill-farm-manager">
-          <span class="r-icon">🚜</span>
-          <span class="r-label">My Farm</span>
-        </button>
-        <button class="region-pill platform-pill" data-platform="crop-disease" id="pill-crop-disease">
-          <span class="r-icon">🍃</span>
-          <span class="r-label">Crop Disease</span>
-        </button>
-        <button class="region-pill platform-pill" data-platform="schemes" id="pill-scheme-checker">
-          <span class="r-icon">🏛️</span>
-          <span class="r-label">Scheme Check</span>
-        </button>
-        <button class="region-pill" data-region="news" id="pill-news">
-          <span class="r-icon">📰</span>
-          <span class="r-label" data-i18n="tab_news">Farmers News & Schemes</span>
-        </button>
-        <button class="region-pill platform-pill" data-platform="admin" id="pill-admin" style="display:none;" aria-hidden="true">
-          <span class="r-icon">🔐</span>
-          <span class="r-label">Admin</span>
-        </button>
-      </nav>
+
 
       <!-- Offline Mode Status Strip -->
       <div class="offline-status-banner" id="offline-status-banner" role="status" aria-live="polite" style="display:none;">
@@ -221,14 +176,11 @@
         <span class="nav-icon" data-svg-icon="home"></span>
         <span class="nav-label" id="lbl-nav-home">Home</span>
       </button>
+      <button class="nav-item" data-open="tool-calc" aria-label="Calculator workspace"><span class="nav-icon" data-svg-icon="calc"></span><span class="nav-label" data-en="Keypad" data-te="కీప్యాడ్">Keypad</span></button>
       <button class="nav-item" data-nav="tools" aria-label="Calculators">
         <span class="nav-icon" data-svg-icon="grid"></span>
         <span class="nav-label" id="lbl-nav-tools">Calculators</span>
       </button>
-      <a class="nav-item" href="./gold-silver-rates.html" style="text-decoration:none;" aria-label="IBJA Gold and Silver Rates">
-        <span class="nav-icon" data-svg-icon="gem"></span>
-        <span class="nav-label" id="lbl-nav-rates">Rates</span>
-      </a>
       <button class="nav-item" data-nav="farm-manager" aria-label="My Farm">
         <span class="nav-icon" data-svg-icon="farm"></span>
         <span class="nav-label" id="lbl-nav-farm">My Farm</span>
@@ -240,15 +192,81 @@
     </nav>
 
     <!-- Main Content Area -->
-    <main class="main-content">
+    <main class="main-content" id="agro-main" tabindex="-1">
 
       <!-- ======================================================== -->
       <!-- VIEW 1: HOME DASHBOARD (ORGANIZED BY 3 REGIONS) -->
       <!-- ======================================================== -->
       <div id="view-dashboard" class="view-active">
+        <section class="signature-hero" aria-labelledby="workspace-title">
+          <div class="signature-hero-content">
+            <h1 id="workspace-title" data-en="Practical tools for farm and everyday life." data-te="వ్యవసాయం, రోజువారీ లెక్కలు">Practical tools for farm and everyday life.</h1>
+            <p data-en="Find a calculator for land, crops, loans, or everyday expenses." data-te="భూమి, పంటలు, రుణాల లెక్కలు వెతకండి.">Find a calculator for land, crops, loans, or everyday expenses.</p>
+            <div id="signature-home-search"></div>
+            <div class="signature-hero-actions">
+              <a href="./calculators/" data-en="Browse the directory" data-te="కాలిక్యులేటర్ల జాబితా">Browse the directory</a>
+              <button type="button" data-open="tool-calc"><span data-svg-icon="calc" aria-hidden="true"></span><span data-en="Open calculator" data-te="కాలిక్యులేటర్ తెరవండి">Open calculator</span></button>
+            </div>
+          </div>
+          <img src="images/signature-fields.svg" class="signature-hero-image" width="480" height="340" alt="" aria-hidden="true">
+        </section>
 
-        <!-- TOP HERO: Main Normal & Scientific Calculator (Opens First on App Launch) -->
-        <section class="home-main-calc-section" id="home-main-calculator-section" aria-label="Main Normal and Scientific Calculator"></section>
+        <div class="signature-discovery">
+          <section id="category-tiles-section" class="signature-section signature-categories" aria-label="Browse by category"></section>
+          <section id="quick-tiles-section" class="signature-section signature-popular" aria-label="Quick tools"></section>
+        </div>
+
+              <nav class="region-tabs" id="region-nav" aria-label="Filter tools by region">
+        <button class="region-pill active" data-region="all">
+          <span class="r-icon" data-svg-icon="grid" aria-hidden="true"></span>
+          <span class="r-label" data-i18n="tab_all">All Tools</span>
+        </button>
+        <button class="region-pill" data-region="telangana">
+          <span class="r-icon" data-svg-icon="wheat" aria-hidden="true"></span>
+          <span class="r-label" data-i18n="tab_tg">Farmer & Telangana</span>
+        </button>
+        <button class="region-pill" data-region="india">
+          <span class="r-icon" data-svg-icon="map" aria-hidden="true"></span>
+          <span class="r-label" data-i18n="tab_india">India</span>
+        </button>
+        <button class="region-pill" data-region="intl">
+          <span class="r-icon" data-svg-icon="convert" aria-hidden="true"></span>
+          <span class="r-label" data-i18n="tab_intl">Universal</span>
+        </button>
+        <button class="region-pill platform-pill" data-platform="weather" id="pill-weather">
+          <span class="r-icon" data-svg-icon="weather" aria-hidden="true"></span>
+          <span class="r-label">Village Weather</span>
+        </button>
+        <button class="region-pill platform-pill" data-platform="mandi" id="pill-mandi">
+          <span class="r-icon" data-svg-icon="wheat" aria-hidden="true"></span>
+          <span class="r-label">Mandi Prices</span>
+        </button>
+        <button class="region-pill platform-pill" data-platform="farm-manager" id="pill-farm-manager">
+          <span class="r-icon" data-svg-icon="farm" aria-hidden="true"></span>
+          <span class="r-label">My Farm</span>
+        </button>
+        <button class="region-pill platform-pill" data-platform="crop-disease" id="pill-crop-disease">
+          <span class="r-icon" data-svg-icon="leaf" aria-hidden="true"></span>
+          <span class="r-label">Crop Disease</span>
+        </button>
+        <button class="region-pill platform-pill" data-platform="schemes" id="pill-scheme-checker">
+          <span class="r-icon" data-svg-icon="scheme" aria-hidden="true"></span>
+          <span class="r-label">Scheme Check</span>
+        </button>
+        <button class="region-pill" data-region="news" id="pill-news">
+          <span class="r-icon" data-svg-icon="news" aria-hidden="true"></span>
+          <span class="r-label" data-i18n="tab_news">Farmers News & Schemes</span>
+        </button>
+        <button class="region-pill platform-pill" data-platform="admin" id="pill-admin" style="display:none;" aria-hidden="true">
+          <span class="r-icon" data-svg-icon="shield" aria-hidden="true"></span>
+          <span class="r-label">Admin</span>
+        </button>
+      </nav>
+
+        <details class="signature-quick-calculator">
+          <summary data-en="Quick calculator" data-te="త్వరిత కాలిక్యులేటర్">Quick calculator</summary>
+          <section class="home-main-calc-section" id="home-main-calculator-section" aria-label="Main Normal and Scientific Calculator"></section>
+        </details>
 
         <!-- 12-Column Home Bento Grid (Gold/Silver, Currency, Services, Weather, Mandi, Tools) -->
         <div class="bento-home-grid" id="bento-home-grid">
@@ -296,7 +314,6 @@
             <span style="display:none;" id="ticker-silver"></span>
             <span style="display:none;" id="ticker-gold-22k">–</span>
             <span style="display:none;" id="txt-refresh-label">Refresh</span>
-            <span style="display:none;" id="hero-count-chip">107+ Calculators</span>
           </section>
 
           <!-- ROW 1b: App Services Launcher Dock -->
@@ -330,12 +347,10 @@
           </section>
 
           <!-- ROW 2: Quick Tools (8 cols) + Recently Used (4 cols) -->
-          <section id="quick-tiles-section" class="bento-card bento-span-8 quick-tools-bento" aria-label="Quick tools"></section>
-
           <section id="recent-tools-section" class="bento-card bento-span-4 recent-bento-card" style="display:none;" aria-label="Recently used calculators"></section>
 
           <!-- ROW 3: Browse by Category (7 cols) + Ask AgroCalc (5 cols) -->
-          <section id="category-tiles-section" class="bento-card bento-span-7 category-bento-card" aria-label="Browse by category"></section>
+
 
           <section class="bento-card bento-span-5 ask-agro-card" id="ask-agrocalc-card" aria-label="Ask AgroCalc Assistant">
             <div class="bento-card-head">
@@ -351,10 +366,16 @@
               <input type="text" id="ask-agro-input" class="ask-pill-input" placeholder="e.g. 50000 ki 2 rupees vaddi 8 months" aria-label="Ask AgroCalc to open and prefill a calculator">
               <button type="submit" class="ask-send-btn" aria-label="Open matching calculator">→</button>
             </form>
+            <div id="ask-agro-status" role="status"></div>
             <p class="ask-footnote" data-en="AgroCalc can make mistakes. Please double-check results." data-te="దయచేసి ఫలితాలను ఒకసారి సరిచూసుకోండి.">AgroCalc can make mistakes. Please double-check results.</p>
           </section>
 
         </div>
+
+        <aside class="ad-placement" data-ad-placement="dashboard-after-tools" aria-label="Advertisement" hidden>
+          <p class="ad-placement-title" data-en="Advertisement" data-te="ప్రకటన">Advertisement</p>
+          <div data-ad-content></div>
+        </aside>
 
         <!-- 4. All Calculators Section (below the bento) -->
         <section id="category-tools-view" class="category-tools-view" aria-label="All Calculators directory"></section>
@@ -1245,17 +1266,19 @@
         <a href="./gold-silver-rates.html" class="btn-export-pill" style="text-decoration:none;">IBJA Gold &amp; Silver</a>
       </div>
       <div class="footer-links-row" style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap; margin:8px 0; font-size:0.82rem;">
-        <button type="button" class="btn-text-action" data-info-modal="privacy" style="min-height:32px; padding:4px 10px;">Privacy</button>
-        <button type="button" class="btn-text-action" data-info-modal="about" style="min-height:32px; padding:4px 10px;">About</button>
-        <button type="button" class="btn-text-action" data-info-modal="contact" style="min-height:32px; padding:4px 10px;">Contact</button>
+        <a class="btn-text-action" href="./privacy/" data-en="Privacy" data-te="గోప్యత">Privacy</a>
+        <a class="btn-text-action" href="./terms/" data-en="Terms" data-te="నిబంధనలు">Terms</a>
+        <a class="btn-text-action" href="./about/" data-en="About" data-te="మా గురించి">About</a>
+        <a class="btn-text-action" href="./contact/" data-en="Contact" data-te="సంప్రదించండి">Contact</a>
       </div>
       <div class="footer-note-text" id="footer-privacy-note">
-        Works offline. No tracking. Your history stays on this device.
+        Calculator history is stored on this device. External data requires a connection.
       </div>
+      <p class="footer-note-text"><a href="https://www.exchangerate-api.com/">Rates by ExchangeRate-API</a></p>
     </footer>
 
     <!-- Slide-over Calculation History Drawer -->
-    <aside class="history-drawer" id="history-drawer" aria-hidden="true">
+    <aside class="history-drawer" id="history-drawer" aria-hidden="true" inert>
       <div class="history-header">
         <div class="drawer-title">
           <span data-svg-icon="history"></span>
@@ -1277,17 +1300,34 @@
     <!-- Server-authenticated news publishing is managed exclusively via /#admin -->
 
     <!-- Settings & Appearance Slide-over Sheet -->
-    <aside class="settings-sheet" id="settings-sheet" aria-label="Settings and Appearance" style="display:none;">
+    <aside class="settings-sheet" id="settings-sheet" aria-labelledby="settings-title" style="display:none;">
       <div class="settings-sheet-header">
-        <h3><span class="sheet-h-icon" data-svg-icon="sliders"></span> <span data-en="App Settings &amp; More" data-te="యాప్ సెట్టింగ్స్ &amp; మరిన్ని">App Settings &amp; More</span></h3>
+        <h2 id="settings-title" data-en="Settings" data-te="సెట్టింగులు">Settings</h2>
         <button type="button" class="icon-btn small" id="btn-settings-close" aria-label="Close Settings"><span data-svg-icon="close"></span></button>
       </div>
       <div class="settings-sheet-body">
         <div class="settings-group">
+          <div class="settings-label" data-en="Theme Mode" data-te="థీమ్ మోడ్">Theme Mode</div>
+          <div class="settings-theme-grid" id="settings-theme-grid">
+            <button type="button" class="settings-chip active" data-theme-choice="light"><span data-svg-icon="sun" aria-hidden="true"></span><span data-en="Light" data-te="లైట్">Light</span></button>
+            <button type="button" class="settings-chip" data-theme-choice="dark"><span data-svg-icon="moon" aria-hidden="true"></span><span data-en="Dark" data-te="డార్క్">Dark</span></button>
+            <button type="button" class="settings-chip" data-theme-choice="amoled"><span data-svg-icon="smartphone" aria-hidden="true"></span> AMOLED</button>
+            <button type="button" class="settings-chip" data-theme-choice="sunlight"><span data-svg-icon="zap" aria-hidden="true"></span><span data-en="Sunlight" data-te="ఎండలో చదవడానికి">Sunlight</span></button>
+          </div>
+        </div>
+        <div class="settings-group">
+          <div class="settings-label" data-en="Text Size" data-te="అక్షరాల పరిమాణం">Text Size</div>
+          <div class="settings-font-row">
+            <button type="button" class="settings-chip" id="btn-font-dec" aria-label="Decrease text size">A-</button>
+            <output id="lbl-font-scale" class="font-scale-badge" aria-live="polite">100%</output>
+            <button type="button" class="settings-chip" id="btn-font-inc" aria-label="Increase text size">A+</button>
+          </div>
+        </div>
+        <div class="settings-group">
           <div class="settings-label" data-en="Quick Workspace" data-te="త్వరిత మెనూ">Quick Workspace</div>
           <div class="settings-actions-grid">
             <button type="button" class="icon-btn settings-action-row" id="btn-top-dashboard" data-platform="farm-manager"><span data-svg-icon="farm"></span> <span>My Farm</span></button>
-            <button type="button" class="icon-btn settings-action-row" id="history-toggle-btn" title="Calculation History" aria-label="Open Calculation History"><span data-svg-icon="history"></span> <span>History</span> <span class="badge" id="history-count" style="margin-left:auto;">0</span></button>
+            <button type="button" class="icon-btn settings-action-row" id="history-toggle-btn" aria-controls="history-drawer" aria-expanded="false" title="Calculation History" aria-label="Open Calculation History"><span data-svg-icon="history"></span> <span>History</span> <span class="badge" id="history-count" style="margin-left:auto;">0</span></button>
             <button type="button" class="icon-btn settings-action-row" data-platform="crop-disease"><span data-svg-icon="leaf"></span> <span>Crop Disease</span></button>
             <button type="button" class="icon-btn settings-action-row" data-platform="schemes"><span data-svg-icon="scheme"></span> <span>Scheme Check</span></button>
             <button type="button" class="icon-btn settings-action-row" data-open-news="1"><span data-svg-icon="news"></span> <span>Farmers News</span></button>
@@ -1296,29 +1336,12 @@
           </div>
         </div>
         <div class="settings-group">
-          <div class="settings-label" data-en="Theme Mode" data-te="థీమ్ మోడ్">Theme Mode</div>
-          <div class="settings-theme-grid" id="settings-theme-grid">
-            <button type="button" class="settings-chip active" data-theme-choice="light"><span data-svg-icon="sun"></span> Light</button>
-            <button type="button" class="settings-chip" data-theme-choice="dark"><span data-svg-icon="moon"></span> Dark</button>
-            <button type="button" class="settings-chip" data-theme-choice="amoled"><span data-svg-icon="smartphone"></span> AMOLED</button>
-            <button type="button" class="settings-chip" data-theme-choice="sunlight"><span data-svg-icon="zap"></span> Sunlight</button>
-          </div>
-        </div>
-        <div class="settings-group">
-          <div class="settings-label" data-en="Text Size" data-te="అక్షరాల పరిమాణం">Text Size</div>
-          <div class="settings-font-row">
-            <button type="button" class="settings-chip" id="btn-font-dec" aria-label="Decrease text size">A-</button>
-            <span id="lbl-font-scale" class="font-scale-badge">100%</span>
-            <button type="button" class="settings-chip" id="btn-font-inc" aria-label="Increase text size">A+</button>
-          </div>
-        </div>
-        <div class="settings-group">
           <div class="settings-label" data-en="Controls &amp; Preferences" data-te="నియంత్రణలు &amp; ప్రాధాన్యతలు">Controls &amp; Preferences</div>
           <div class="settings-actions-grid">
             <button class="icon-btn settings-action-row" id="palette-toggle-btn" title="Choose Theme & Color Palette" aria-label="Choose Theme Palette"><span data-svg-icon="palette"></span> <span>Color Accent</span></button>
-            <button class="icon-btn settings-action-row" id="theme-toggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark or Light Mode"><span data-svg-icon="moon"></span> <span>Quick Light/Dark</span></button>
+            <button class="icon-btn settings-action-row" id="theme-toggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark or Light Mode"><span class="theme-icon" data-svg-icon="moon" aria-hidden="true"></span><span data-en="Quick Light/Dark" data-te="లైట్ / డార్క్">Quick Light/Dark</span></button>
             <button class="icon-btn settings-action-row" id="notif-bell-btn" title="Push Notifications" aria-label="Enable Weather and Price Alerts"><span data-svg-icon="bell"></span> <span>Price &amp; Weather Alerts</span></button>
-            <button class="icon-btn settings-action-row" id="sound-toggle" title="Toggle Sound & Haptic Clicks" aria-label="Toggle Sound Effects"><span class="sound-icon" id="sound-icon" data-svg-icon="volume"></span> <span>Sound &amp; Haptics</span></button>
+            <button class="icon-btn settings-action-row" id="sound-toggle" title="Toggle Sound & Haptic Clicks" aria-label="Toggle Sound Effects"><span class="sound-icon" id="sound-icon" data-svg-icon="volume" aria-hidden="true"></span><span data-en="Sound &amp; Haptics" data-te="శబ్దం, కంపనం">Sound &amp; Haptics</span></button>
           </div>
         </div>
         <div class="settings-group">
@@ -1392,20 +1415,21 @@
   </div>
 
   <script defer src="js/db.js?v=44"></script>
-  <script defer src="js/rates.config.js?v=44"></script>
+  <script defer src="js/rates.config.js?v=67"></script>
   <script defer src="js/icons.js?v=44"></script>
-  <script defer src="app.js?v=52"></script>
-  <script defer src="js/core.js?v=44"></script>
+  <script defer src="app.js?v=72"></script>
+  <script defer src="js/core.js?v=67"></script>
   <script defer src="js/exports.js?v=44"></script>
   <script defer src="js/agri-tools.js?v=44"></script>
-  <script defer src="js/extra-tools.js?v=45"></script>
+  <script defer src="js/extra-tools.js?v=66"></script>
   <script defer src="js/price-compare.js?v=44"></script>
-  <script defer src="js/live-agri.js?v=44"></script>
-  <script defer src="js/farm-manager.js?v=44"></script>
+  <script defer src="js/live-agri.js?v=63"></script>
+  <script defer src="js/farm-manager.js?v=61"></script>
   <script defer src="js/disease-schemes.js?v=44"></script>
-  <script defer src="js/admin-panel.js?v=44"></script>
-  <script defer src="js/bullion.js?v=44"></script>
-  <script defer src="js/platform.js?v=48"></script>
-  <script defer src="js/calc-shell.js?v=51"></script>
+  <script defer src="js/admin-panel.js?v=56"></script>
+  <script defer src="js/bullion.js?v=63"></script>
+  <script defer src="js/platform.js?v=63"></script>
+  <script defer src="js/calculator-modes.js?v=56"></script>
+  <script defer src="js/calc-shell.js?v=63"></script>
 </body>
 </html>

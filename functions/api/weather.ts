@@ -1,125 +1,78 @@
-function jsonRes(body: unknown, status = 200, cacheSec = 600) {
+function jsonRes(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": status === 200 ? `public, max-age=${cacheSec}, s-maxage=${cacheSec}` : "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": status === 200 ? "public, max-age=300, s-maxage=300" : "no-store",
     },
   });
 }
 
-function buildAgriAdvisory(rainMm: number, rainProbPct: number, windKmh: number, tempMax: number, humidity: number) {
-  const alerts: string[] = [];
-  if (rainMm >= 35) {
-    alerts.push("Heavy rain expected: cover harvested paddy/chilli heaps with tarpaulins and open field drainage channels.");
-  } else if (rainMm >= 5 || rainProbPct >= 60) {
-    alerts.push("Rain likely today: pause foliar spraying and avoid urea top-dressing before rain.");
-  }
-  if (windKmh >= 20) {
-    alerts.push("High wind speed: avoid pesticide spraying to prevent chemical drift.");
-  }
-  if (tempMax >= 38) {
-    alerts.push("High heat stress: schedule irrigation in early morning or evening to cut evaporation.");
-  }
-  if (humidity >= 80 && tempMax >= 22) {
-    alerts.push("High humidity alert: monitor paddy blast, chilli anthracnose & fungal leaf spots.");
-  }
-  if (!alerts.length) {
-    alerts.push("Favourable field weather for routine spraying, intercultural operations, and grain drying.");
-  }
-  return alerts;
-}
+type Conditions = { text?: string };
+type ForecastDay = {
+  date?: string;
+  day?: { maxtemp_c?: number; mintemp_c?: number; totalprecip_mm?: number; daily_chance_of_rain?: number; maxwind_kph?: number; condition?: Conditions };
+};
+type ProviderResponse = {
+  location?: { name?: string; region?: string; country?: string; lat?: number; lon?: number };
+  current?: { temp_c?: number; feelslike_c?: number; humidity?: number; precip_mm?: number; wind_kph?: number; wind_degree?: number; last_updated_epoch?: number; condition?: Conditions };
+  forecast?: { forecastday?: ForecastDay[] };
+  error?: { code?: number };
+};
 
-function pickBestIndianGeo(results: Array<Record<string, unknown>>, query: string) {
-  if (!Array.isArray(results) || results.length === 0) return null;
-  const qNorm = query.trim().toLowerCase();
-  const rankMap: Record<string, number> = { PPLC: 5, PPLA: 4, PPLA2: 3, PPLA3: 2, PPL: 1 };
-  const scored = results.map((r) => {
-    const name = String(r.name || "").toLowerCase();
-    const admin1 = String(r.admin1 || "").toLowerCase();
-    let score = (rankMap[String(r.feature_code || "")] || 0) * 100;
-    if (name === qNorm) score += 500;
-    else if (name.startsWith(qNorm)) score += 200;
-    if (admin1 === "telangana" || admin1 === "andhra pradesh") score += 120;
-    score += Math.min(200, Math.log10(Math.max(10, Number(r.population || 0))) * 30);
-    return { r, score };
-  });
-  scored.sort((a, b) => b.score - a.score);
-  return scored[0].r;
-}
+const source = "WeatherAPI.com";
+const sourceUrl = "https://www.weatherapi.com/";
+const measured = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
 
-export const onRequestGet = async (context: { request: Request }) => {
+export const onRequestGet = async (context: { request: Request; env?: { WEATHERAPI_KEY?: string } }) => {
   const url = new URL(context.request.url);
-  const query = (url.searchParams.get("q") || url.searchParams.get("village") || "Suryapet").trim().slice(0, 80);
-  const latParam = url.searchParams.get("lat");
-  const lonParam = url.searchParams.get("lon");
+  const query = (url.searchParams.get("q") || url.searchParams.get("village") || "Suryapet").trim();
+  const lat = url.searchParams.get("lat");
+  const lon = url.searchParams.get("lon");
+  if (query.length > 80 || !query) {
+    return jsonRes({ ok: false, status: "invalid", error: "Enter a place name of up to 80 characters." }, 400);
+  }
+  if ((lat !== null || lon !== null) && (!lat?.trim() || !lon?.trim()
+    || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))
+    || Math.abs(Number(lat)) > 90 || Math.abs(Number(lon)) > 180)) {
+    return jsonRes({ ok: false, status: "invalid", error: "Enter valid latitude and longitude coordinates." }, 400);
+  }
+
+  const key = context.env?.WEATHERAPI_KEY?.trim();
+  if (!key) return jsonRes({ ok: false, status: "unconfigured", error: "Live weather is unavailable on this deployment." }, 503);
+
+  const lookup = lat !== null && lon !== null ? Number(lat) + "," + Number(lon) : query;
+  const upstream = new URL("https://api.weatherapi.com/v1/forecast.json");
+  upstream.search = new URLSearchParams({ key, q: lookup, days: "3", aqi: "no", alerts: "no" }).toString();
 
   try {
-    let location: { name: string; district: string; state: string; country: string; lat: number; lon: number };
-    if (latParam && lonParam && Number.isFinite(Number(latParam)) && Number.isFinite(Number(lonParam))) {
-      location = { name: query || "Selected Coordinates", district: "", state: "India", country: "India", lat: Number(latParam), lon: Number(lonParam) };
-    } else {
-      const gRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=en&format=json&countryCode=IN`);
-      if (!gRes.ok) throw new Error(`Geocoding HTTP ${gRes.status}`);
-      const gData = (await gRes.json()) as { results?: Array<Record<string, unknown>> };
-      const first = pickBestIndianGeo(gData.results || [], query);
-      if (!first) {
-        return jsonRes({ ok: false, status: "not_found", error: `No village or town matched "${query}" in India.` }, 404);
-      }
-      location = {
-        name: String(first.name || query),
-        district: String(first.admin2 || ""),
-        state: String(first.admin1 || "India"),
-        country: String(first.country || "India"),
-        lat: Number(first.latitude),
-        lon: Number(first.longitude),
-      };
+    const response = await fetch(upstream, { signal: AbortSignal.timeout(5000) });
+    const payload = (await response.json()) as ProviderResponse;
+    if (payload.error?.code === 1006) return jsonRes({ ok: false, status: "not_found", error: "No weather location matched that search." }, 404);
+    const { current, location } = payload;
+    if (!response.ok || !current || !location?.name || measured(current.temp_c) === null) {
+      return jsonRes({ ok: false, status: "unavailable", error: "The weather provider is temporarily unavailable." }, 502);
     }
-
-    const wUrl =
-      `https://api.open-meteo.com/v1/forecast?latitude=${location.lat}&longitude=${location.lon}` +
-      `&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,wind_speed_10m,wind_direction_10m,weather_code` +
-      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset` +
-      `&timezone=Asia%2FKolkata&forecast_days=7`;
-    const wRes = await fetch(wUrl);
-    if (!wRes.ok) throw new Error(`Open-Meteo HTTP ${wRes.status}`);
-    const wData = (await wRes.json()) as { current?: Record<string, number>; daily?: Record<string, unknown[]> };
-
-    const cur = wData.current || {};
-    const daily = wData.daily || {};
-    const todayRain = Number((daily.precipitation_sum?.[0] as number) || cur.rain || 0);
-    const todayProb = Number((daily.precipitation_probability_max?.[0] as number) || 0);
-    const todayWind = Math.max(Number(cur.wind_speed_10m || 0), Number((daily.wind_speed_10m_max?.[0] as number) || 0));
-    const todayTempMax = Number((daily.temperature_2m_max?.[0] as number) || cur.temperature_2m || 0);
-    const curHumidity = Number(cur.relative_humidity_2m || 0);
-
+    const observation = measured(current.last_updated_epoch);
+    const observationMs = observation === null ? null : observation * 1000;
     return jsonRes({
-      ok: true,
-      status: "live",
-      source: "Open-Meteo Forecast API (WMO / IMD-aligned model)",
-      lastUpdated: new Date().toISOString(),
-      location,
+      ok: true, status: "live", source, sourceUrl,
+      lastUpdated: observationMs !== null && Math.abs(observationMs) <= 8.64e15 ? new Date(observationMs).toISOString() : null,
+      location: { name: location.name, district: "", state: location.region || "", country: location.country || "", lat: measured(location.lat), lon: measured(location.lon) },
       current: {
-        tempC: cur.temperature_2m,
-        feelsLikeC: cur.apparent_temperature ?? null,
-        humidityPct: cur.relative_humidity_2m,
-        rainMm: cur.rain ?? cur.precipitation ?? 0,
-        windKmh: cur.wind_speed_10m,
-        windDirDeg: cur.wind_direction_10m ?? null,
-        weatherCode: cur.weather_code,
+        tempC: current.temp_c, feelsLikeC: measured(current.feelslike_c), humidityPct: measured(current.humidity),
+        rainMm: measured(current.precip_mm), windKmh: measured(current.wind_kph), windDirDeg: measured(current.wind_degree),
+        conditionText: typeof current.condition?.text === "string" ? current.condition.text : null,
       },
-      daily: ((daily.time as string[]) || []).map((date, i) => ({
-        date,
-        weatherCode: daily.weather_code?.[i] ?? null,
-        tempMaxC: daily.temperature_2m_max?.[i] ?? null,
-        tempMinC: daily.temperature_2m_min?.[i] ?? null,
-        rainMm: daily.precipitation_sum?.[i] ?? 0,
-        rainProbPct: daily.precipitation_probability_max?.[i] ?? null,
-        windMaxKmh: daily.wind_speed_10m_max?.[i] ?? null,
+      daily: (Array.isArray(payload.forecast?.forecastday) ? payload.forecast.forecastday : []).slice(0, 3).filter((entry) => entry?.date && entry.day).map(({ date, day }) => ({
+        date, tempMaxC: measured(day?.maxtemp_c), tempMinC: measured(day?.mintemp_c), rainMm: measured(day?.totalprecip_mm),
+        rainProbPct: measured(day?.daily_chance_of_rain), windMaxKmh: measured(day?.maxwind_kph),
+        conditionText: typeof day?.condition?.text === "string" ? day.condition.text : null,
       })),
-      advisories: buildAgriAdvisory(todayRain, todayProb, todayWind, todayTempMax, curHumidity),
-    });
-  } catch (err) {
-    return jsonRes({ ok: false, status: "unavailable", source: "Open-Meteo Forecast API", error: err instanceof Error ? err.message : "Weather lookup failed" }, 502);
+      advisories: [],
+    }, 200);
+  } catch {
+    return jsonRes({ ok: false, status: "unavailable", error: "The weather provider is temporarily unavailable." }, 502);
   }
 };

@@ -1,11 +1,17 @@
 # 🌾 AgroCalc - Kisan & Universal Super Calculator
 
 <div align="center">
-  <img src="icons/logo.png" width="130" height="130" alt="AgroCalc Logo" style="border-radius:26px; box-shadow:0 10px 30px rgba(22, 101, 52, 0.25);" />
+  <img src="public/icons/logo.png" width="130" height="130" alt="AgroCalc Logo" style="border-radius:26px; box-shadow:0 10px 30px rgba(22, 101, 52, 0.25);" />
   <h2>AgroCalc: All-in-One Kisan, Agriculture, Loans, Gold, Land Survey & Universal Finance Calculator</h2>
   <p><strong>Telangana Local • All-India National • Global International</strong></p>
-  <p><em>Zero Dependencies • 100% Offline PWA • 1-Tap Telugu Switch • 1-Click WhatsApp Share & Print on All 70 Tools</em></p>
+  <p><em>English and Telugu calculators with installable PWA support. External data feeds require connectivity.</em></p>
 </div>
+
+## Development
+
+Run `npm ci`, `npm test`, and `npm run build`. See the [deployment guide](DEPLOYMENT_GUIDE.md) for Cloudflare Pages and the [test report](TEST_REPORT.md) for verified coverage.
+
+After updating the [public calculator catalog](scripts/calculator-catalog.json), run `node scripts/generate-public-pages.js` and include the regenerated `public/` pages and sitemap. The build verifies that they match. Basic calculators, static pages and farm debt records have no new service dependencies.
 
 ---
 

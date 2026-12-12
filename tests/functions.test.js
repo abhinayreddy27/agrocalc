@@ -27,6 +27,37 @@ async function run() {
   try {
     console.log('=== AgroCalc 2.0 Serverless Functions & Auth Tests ===');
 
+    const cloudflareMandiFile = path.join(outDir, 'cloudflare-mandi.cjs');
+    await esbuild.build({
+      entryPoints: [path.join(rootDir, 'functions/api/mandi.ts')],
+      outfile: cloudflareMandiFile,
+      platform: 'node',
+      format: 'cjs',
+    });
+    const { onRequestGet: cloudflareMandi } = require(cloudflareMandiFile);
+    const request = new Request('https://agrocalcc.pages.dev/api/mandi?state=all&limit=invalid');
+    const unavailable = await cloudflareMandi({ request, env: {} });
+    assert.strictEqual((await unavailable.json()).status, 'unconfigured');
+    const previousFetch = global.fetch;
+    try {
+      global.fetch = async (url, options) => {
+        const query = new URL(url).searchParams;
+        assert.strictEqual(query.get('limit'), '150');
+        assert.strictEqual(query.has('filters[state]'), false);
+        assert.ok(options.signal instanceof AbortSignal);
+        return Response.json({ records: [{ market: 'Test Market', arrival_date: '11-12-2026', modal_price: 2400 }] });
+      };
+      const available = await cloudflareMandi({ request, env: { DATA_GOV_API_KEY: 'fixture' } });
+      assert.strictEqual((await available.json()).records[0].modalPrice, 2400);
+      global.fetch = async () => { throw new Error('upstream diagnostic'); };
+      const failed = await cloudflareMandi({ request, env: { DATA_GOV_API_KEY: 'fixture' } });
+      assert.strictEqual(failed.status, 502);
+      assert.doesNotMatch(await failed.text(), /upstream diagnostic/);
+    } finally {
+      global.fetch = previousFetch;
+    }
+    console.log('✓ Cloudflare Mandi handles missing credentials, all-state queries, invalid limits and upstream failures');
+
     // Clear keys for unconfigured tests
     delete process.env.NETLIFY_DB_URL;
     delete process.env.DATABASE_URL;
@@ -35,6 +66,44 @@ async function run() {
     delete process.env.GEMINI_API_KEY;
     process.env.AGRO_ADMIN_PASSWORD = 'TestStrongPassword!2026';
 
+    for (const route of ['latest', 'history']) {
+      const output = path.join(outDir, `cloudflare-bullion-${route}.cjs`);
+      await esbuild.build({ entryPoints: [path.join(rootDir, `functions/api/bullion/${route}.ts`)], outfile: output, platform: 'node', format: 'cjs', bundle: true });
+      const protectedFeed = require(output).onRequestGet;
+      const result = await protectedFeed({ request: new Request(`https://agrocalcc.pages.dev/api/bullion/${route}`), env: {} });
+      assert.strictEqual(result.status, 503);
+      assert.strictEqual((await result.json()).status, 'disabled');
+    }
+    console.log('✓ Unapproved Cloudflare bullion feeds are unavailable by default');
+
+    const weatherFile = path.join(outDir, 'cloudflare-weather.cjs');
+    await esbuild.build({ entryPoints: [path.join(rootDir, 'functions/api/weather.ts')], outfile: weatherFile, platform: 'node', format: 'cjs' });
+    const weather = require(weatherFile).onRequestGet;
+    const weatherRequest = new Request('https://agrocalcc.pages.dev/api/weather?q=Suryapet');
+    assert.strictEqual((await weather({ request: weatherRequest })).status, 503);
+    assert.strictEqual((await weather({ request: new Request('https://agrocalcc.pages.dev/api/weather?lat=120&lon=78') })).status, 400);
+    const weatherFetch = global.fetch;
+    try {
+      global.fetch = async (url, config) => {
+        assert.strictEqual(url.hostname, 'api.weatherapi.com');
+        assert.strictEqual(url.searchParams.get('days'), '3');
+        assert.ok(config.signal);
+        return Response.json({ location: { name: 'Suryapet' }, current: { temp_c: 0, last_updated_epoch: 1700000000 } });
+      };
+      const reply = await weather({ request: weatherRequest, env: { WEATHERAPI_KEY: 'fixture' } });
+      const report = await reply.json();
+      assert.strictEqual(report.current.tempC, 0);
+      assert.strictEqual(report.current.rainMm, null);
+      assert.strictEqual(report.lastUpdated, '2023-11-14T22:13:20.000Z');
+      assert.strictEqual(reply.status, 200);
+      global.fetch = async () => { throw Error('fixture-secret'); };
+      const failure = await weather({ request: weatherRequest, env: { WEATHERAPI_KEY: 'fixture-secret' } });
+      assert.strictEqual(failure.status, 502);
+      assert.doesNotMatch(await failure.text(), /fixture-secret/);
+    } finally {
+      global.fetch = weatherFetch;
+    }
+    console.log('✓ Weather key gating, bounded coordinates, source timestamps, zero temperature and sanitized failures');
     const adminFn = await loadFn('admin.mts');
     const mandiFn = await loadFn('mandi.mts');
     const ratesFn = await loadFn('rates.mts');
@@ -60,12 +129,22 @@ async function run() {
     }));
     assert.strictEqual(badLogin.status, 401, 'Wrong admin password must return 401');
 
+    const crossOrigin = await adminFn(new Request('https://agrocalcc.netlify.app/api/admin/logout', {
+      method: 'POST', headers: { Origin: 'https://example.org' }
+    }));
+    assert.strictEqual(crossOrigin.status, 403, 'Cross-origin browser requests cannot mutate staff state');
+    const invalidShape = await adminFn(new Request('https://agrocalcc.netlify.app/api/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'null'
+    }));
+    assert.strictEqual(invalidShape.status, 401);
+
     const okLogin = await adminFn(new Request('https://agrocalcc.netlify.app/api/admin/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: 'admin', password: 'TestStrongPassword!2026' })
     }));
     assert.strictEqual(okLogin.status, 200, 'Valid admin login must return 200');
+    assert.strictEqual(okLogin.headers.get('cache-control'), 'no-store');
     const loginJson = await okLogin.json();
     assert.ok(loginJson.authenticated && loginJson.token, 'Login must issue token');
     const cookieHeader = okLogin.headers.get('set-cookie') || '';
@@ -78,6 +157,21 @@ async function run() {
     const healthJson = await authHealth.json();
     assert.strictEqual(healthJson.environment.AGRO_ADMIN_PASSWORD, true);
     assert.strictEqual(healthJson.environment.DATA_GOV_API_KEY, false);
+    const getSession = (cookie) => adminFn(new Request('https://agrocalcc.netlify.app/api/admin/session', {
+      headers: { Cookie: cookie }
+    })).then((res) => res.json());
+    const sessionCookie = cookieHeader.split(';')[0];
+    assert.strictEqual((await getSession(sessionCookie)).authenticated, true);
+    assert.strictEqual((await getSession('agro_admin_session=%GG')).authenticated, false);
+    assert.strictEqual((await getSession(sessionCookie + '.extra')).authenticated, false);
+    const realNow = Date.now;
+    try {
+      const cutoff = Date.now() + 12 * 60 * 60 * 1000 + 5000;
+      Date.now = () => cutoff;
+      assert.strictEqual((await getSession(sessionCookie)).authenticated, false);
+    } finally {
+      Date.now = realNow;
+    }
     console.log('✓ Admin authentication, role session & health endpoint verified');
 
     // 2. Mandi unconfigured state for other states without DATA_GOV_API_KEY + Telangana tgmarketing live parser
@@ -98,7 +192,11 @@ async function run() {
         { status: 200 }
       );
     };
-    const tgRes = await mandiFn(new Request('https://agrocalcc.netlify.app/api/mandi?state=Telangana'));
+    const tgRequest = new Request('https://agrocalcc.netlify.app/api/mandi?state=Telangana');
+    assert.strictEqual((await (await mandiFn(tgRequest)).json()).status, 'unconfigured');
+    process.env.ENABLE_TELANGANA_PUBLIC_FEED = 'true';
+    const tgRes = await mandiFn(tgRequest);
+    delete process.env.ENABLE_TELANGANA_PUBLIC_FEED;
     const tgJson = await tgRes.json();
     global.fetch = origFetchMandi;
     assert.strictEqual(tgJson.ok, true);

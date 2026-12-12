@@ -2,7 +2,12 @@ import { fetchPublicIbjaWebsite } from "../../../netlify/functions/_lib/ibja.mts
 
 const RANGE_DAYS: Record<string, number> = { "7d": 7, "30d": 30, "90d": 90, "6m": 183, "1y": 365 };
 
-export const onRequestGet = async (context: { request: Request }) => {
+export const onRequestGet = async (context: { request: Request; env?: { ENABLE_IBJA_PUBLIC_FEED?: string } }) => {
+  if (context.env?.ENABLE_IBJA_PUBLIC_FEED !== "true") {
+    return Response.json({ ok: false, status: "disabled", records: [], message: "Live bullion history is unavailable." }, {
+      status: 503, headers: { "Cache-Control": "no-store" },
+    });
+  }
   const url = new URL(context.request.url);
   const range = url.searchParams.get("range") || "30d";
   const days = RANGE_DAYS[range] || 30;
@@ -28,9 +33,9 @@ export const onRequestGet = async (context: { request: Request }) => {
       }),
       { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=1800, s-maxage=1800" } }
     );
-  } catch (err) {
+  } catch {
     return new Response(
-      JSON.stringify({ ok: false, status: "unavailable", records: [], message: err instanceof Error ? err.message : "Failed to load IBJA history" }),
+      JSON.stringify({ ok: false, status: "unavailable", records: [], message: "Bullion history is temporarily unavailable." }),
       { status: 502, headers: { "Content-Type": "application/json; charset=utf-8" } }
     );
   }

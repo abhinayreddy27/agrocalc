@@ -88,6 +88,21 @@ console.log('✓ Central rates.config.js schema, sources & asOf dates verified')
 
 // 3. Flat to Reducing APR: ₹1,00,000 @ 10% flat for 12 months => EMI ₹9,167, true reducing APR ~17.97%
 {
+  const payment = dom.window.calculateMonthlyPayment;
+  assert.strictEqual(payment(120000, 0, 12), 10000);
+  assert.strictEqual(payment(0, 0.01, 12), 0);
+  // A one-payment loan pays principal and exactly one month of interest.
+  assert.ok(Math.abs(payment(1000.5, 0.025, 1) - 1025.5125) < 1e-9);
+  assert.ok(Math.abs(payment(1000, 1e-16, 12) - 1000 / 12) < 1e-10);
+  // Over a very long term, the payment approaches the first month's interest.
+  assert.strictEqual(payment(1000, 0.01, 100000), 10);
+  for (const args of [[-1, 0, 1], [1, -0.01, 1], [1, 0.01, 0], [Infinity, 0, 12]]) {
+    assert.ok(Number.isNaN(payment(...args)));
+  }
+  console.log('✓ Shared EMI math handles decimals, zero, very low rates, extreme terms and invalid values');
+}
+
+{
   window.openTool('tool-flat-loan');
   document.getElementById('fl-principal').value = '100000';
   document.getElementById('fl-flat-rate').value = '10';
@@ -108,6 +123,10 @@ console.log('✓ Central rates.config.js schema, sources & asOf dates verified')
   document.getElementById('btn-run-sip').click();
   const mat = parseRupee(document.getElementById('sip-w').textContent);
   assert.ok(Math.abs(mat - 2323391) <= 50, `Expected SIP ~2323391, got ${mat}`);
+  document.getElementById('sip-r').value = '0';
+  document.getElementById('btn-run-sip').click();
+  assert.strictEqual(parseRupee(document.getElementById('sip-w').textContent), 1200000);
+  assert.ok(Math.abs(window.calculateAnnuityDue(100, 0.1, 2) - 231) < 1e-9);
   console.log(`✓ SIP annuity-due formula verified (10k/mo 10y @ 12% -> ₹${mat.toLocaleString('en-IN')})`);
 }
 
@@ -200,5 +219,31 @@ console.log('✓ Central rates.config.js schema, sources & asOf dates verified')
   console.log('✓ KCC Crop Loan & 3% prompt subvention formula verified (2Ac Paddy -> ₹90,000 @ 4% = ₹3,600)');
 }
 
+{
+  window.openTool('tool-temp');
+  const temperature = document.getElementById('tm-val');
+  for (const [celsius, fahrenheit] of [[-40, -40], [0, 32], [12.5, 54.5]]) {
+    temperature.value = String(celsius);
+    document.getElementById('btn-tm-calc').click();
+    assert.strictEqual(parseFloat(document.getElementById('tm-f').textContent), fahrenheit);
+  }
+  window.openTool('tool-percentage');
+  const price = document.getElementById('pct-p');
+  const rate = document.getElementById('pct-d');
+  const run = document.getElementById('btn-run-pct');
+  for (const [p, d, expected] of [[999.5, 12.5, 874.56], [0, 50, 0], [250, 0, 250], [250, 100, 0]]) {
+    price.value = String(p);
+    rate.value = String(d);
+    run.click();
+    assert.strictEqual(parseRupee(document.getElementById('pct-fin').textContent), expected);
+  }
+  for (const invalid of ['101', '-1', '']) {
+    rate.value = invalid;
+    run.click();
+    assert.strictEqual(document.getElementById('pct-output').style.display, 'none');
+  }
+  console.log('✓ Temperature and discount worksheets handle decimal, signing and boundary cases');
+}
+
 dom.window.close();
-console.log('=== All 9 Core Formula Unit Tests Passed ===');
+console.log('=== All core formula test groups passed ===');

@@ -1,6 +1,11 @@
 import { fetchPublicIbjaWebsite, getKolkataNow } from "../../../netlify/functions/_lib/ibja.mts";
 
-export const onRequestGet = async () => {
+export const onRequestGet = async (context: { env?: { ENABLE_IBJA_PUBLIC_FEED?: string } } = {}) => {
+  if (context.env?.ENABLE_IBJA_PUBLIC_FEED !== "true") {
+    return Response.json({ ok: false, status: "disabled", rates: [], message: "Live bullion is unavailable. Enter a local quote in the jewellery calculator." }, {
+      status: 503, headers: { "Cache-Control": "no-store" },
+    });
+  }
   try {
     const kolkata = getKolkataNow();
     const pub = await fetchPublicIbjaWebsite();
@@ -45,7 +50,7 @@ export const onRequestGet = async () => {
         isHoliday: pub.isHoliday,
         isMarketClosed: pub.isMarketClosed,
         holidayType: pub.holidayType,
-        lastPublishedAt: enriched[0]?.publishedAt || new Date().toISOString(),
+        lastPublishedAt: enriched[0]?.publishedAt ?? null,
         lastFetchedAt: new Date().toISOString(),
         source: "IBJA (India Bullion and Jewellers Association)",
         rates: enriched,
@@ -58,14 +63,14 @@ export const onRequestGet = async () => {
         },
       }
     );
-  } catch (err) {
+  } catch {
     return new Response(
       JSON.stringify({
         ok: false,
         status: "unavailable",
         source: "IBJA (India Bullion and Jewellers Association)",
         rates: [],
-        message: err instanceof Error ? err.message : "Failed to reach ibjarates.com",
+        message: "The bullion source is temporarily unavailable.",
       }),
       { status: 502, headers: { "Content-Type": "application/json; charset=utf-8" } }
     );

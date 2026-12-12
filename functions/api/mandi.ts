@@ -83,17 +83,19 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
   const district = (url.searchParams.get("district") || "").trim().slice(0, 60);
   const market = (url.searchParams.get("market") || "").trim().slice(0, 80);
   const commodity = (url.searchParams.get("commodity") || "").trim().slice(0, 60);
-  const limit = Math.min(300, Math.max(10, Number(url.searchParams.get("limit") || 150)));
+  const requestedLimit = Number(url.searchParams.get("limit") || 150);
+  const limit = Number.isFinite(requestedLimit) ? Math.min(300, Math.max(1, Math.trunc(requestedLimit))) : 150;
   const apiKey = context.env?.DATA_GOV_API_KEY;
+  const signal = AbortSignal.timeout(5000);
 
-  if (!apiKey && (!state || state.toLowerCase() === "telangana" || state.toLowerCase() === "all")) {
+  if (!apiKey && state.toLowerCase() === "telangana" && context.env?.ENABLE_TELANGANA_PUBLIC_FEED === "true") {
     try {
       const browserHeaders = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-IN,en;q=0.9",
       };
-      const r1 = await fetch(TG_MARKETING_URL, { headers: browserHeaders });
+      const r1 = await fetch(TG_MARKETING_URL, { headers: browserHeaders, signal });
       if (!r1.ok) throw new Error(`TG Marketing HTTP ${r1.status}`);
       const html1 = await r1.text();
       const vs = (html1.match(/id="__VIEWSTATE"\s+value="([^"]*)"/) || [])[1] || "";
@@ -113,6 +115,7 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
         });
         const r2 = await fetch(TG_MARKETING_URL, {
           method: "POST",
+          signal,
           headers: {
             ...browserHeaders,
             Referer: TG_MARKETING_URL,
@@ -142,14 +145,13 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
         }),
         { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=900, s-maxage=900" } }
       );
-    } catch (err) {
+    } catch {
       if (!apiKey) {
         return new Response(
           JSON.stringify({
             ok: false,
             status: "unavailable",
-            error: err instanceof Error ? err.message : "Mandi fetch failed",
-            message: "Telangana live yard portal blocks cloud edge IPs. Add DATA_GOV_API_KEY in Cloudflare for live Agmarknet fallback, or view official CACP MSP rates below.",
+            message: "Telangana market quotes are temporarily unavailable.",
             records: [],
           }),
           { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } }
@@ -165,7 +167,7 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
         status: "unconfigured",
         source: "data.gov.in Agmarknet API",
         records: [],
-        message: `Live yard feed for ${state} requires DATA_GOV_API_KEY in Cloudflare environment variables. Telangana state works directly.`,
+        message: "Market quotes are unavailable for this selection.",
       }),
       { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } }
     );
@@ -173,11 +175,11 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
 
   try {
     const qs = new URLSearchParams({ "api-key": apiKey, format: "json", limit: String(limit) });
-    if (state && state !== "ALL") qs.set("filters[state]", state);
+    if (state && state.toLowerCase() !== "all") qs.set("filters[state]", state);
     if (district) qs.set("filters[district]", district);
     if (market) qs.set("filters[market]", market);
     if (commodity) qs.set("filters[commodity]", commodity);
-    const r = await fetch(`https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${qs.toString()}`);
+    const r = await fetch(`https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${qs.toString()}`, { signal });
     if (!r.ok) throw new Error(`Agmarknet HTTP ${r.status}`);
     const json = (await r.json()) as { records?: Array<Record<string, unknown>> };
     const records = (json.records || []).map((rec) => ({
@@ -196,9 +198,9 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
       JSON.stringify({ ok: true, status: "live", source: "Government of India Open Data (data.gov.in / Agmarknet)", lastUpdated: new Date().toISOString(), records }),
       { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=900, s-maxage=900" } }
     );
-  } catch (err) {
+  } catch {
     return new Response(
-      JSON.stringify({ ok: false, status: "unavailable", error: err instanceof Error ? err.message : "Agmarknet failed", records: [] }),
+      JSON.stringify({ ok: false, status: "unavailable", message: "Market quotes are temporarily unavailable.", records: [] }),
       { status: 502, headers: { "Content-Type": "application/json; charset=utf-8" } }
     );
   }

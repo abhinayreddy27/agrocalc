@@ -252,8 +252,12 @@
     if (global.location?.protocol !== 'file:') {
       try {
         const res = await fetch('/api/bullion/latest?live=1', { cache: 'default' });
+        const data = await res.json();
+        if (data?.status === 'disabled') {
+          latestPayload = data;
+          return data;
+        }
         if (res.ok) {
-          const data = await res.json();
           if (data && data.ok && Array.isArray(data.rates) && data.rates.length > 0) {
             safeStorageSet(LATEST_CACHE_KEY, data);
             latestPayload = data;
@@ -307,8 +311,9 @@
     if (global.location?.protocol !== 'file:') {
       try {
         const res = await fetch(`/api/bullion/history?${qs.toString()}`, { cache: 'no-cache' });
+        const json = await res.json();
+        if (json?.status === 'disabled') return json;
         if (res.ok) {
-          const json = await res.json();
           if (json && json.ok && Array.isArray(json.records) && json.records.length > 0) {
             safeStorageSet(cacheKey, json);
             return json;
@@ -376,8 +381,8 @@
         <div class="bullion-home-top">
           <div>
             <div class="bullion-badge-row">
-              <span class="ibja-verified-pill" id="home-ibja-badge">IBJA Verified</span>
-              <span class="session-pill" id="home-ibja-session">Live</span>
+              <span class="ibja-verified-pill" id="home-ibja-badge">IBJA</span>
+              <span class="session-pill" id="home-ibja-session">${isTe ? 'లోడ్ అవుతోంది' : 'Loading'}</span>
             </div>
             <h2 class="bullion-home-title bento-serif-title">${isTe ? 'బంగారం మరియు వెండి ధరలు' : 'Gold and Silver Rates'}</h2>
             <p class="bullion-home-sub" id="home-ibja-date">${isTe ? 'రేట్లు లోడ్ అవుతున్నాయి...' : 'Loading IBJA publication time...'}</p>
@@ -437,8 +442,7 @@
     const market = detectMarketStatus(data);
 
     if (!data || !data.ok || !Array.isArray(data.rates) || data.rates.length === 0) {
-      const hhmm = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
-      if (badge) badge.textContent = market.isHoliday ? (isTe ? 'IBJA • మార్కెట్ సెలవు' : 'IBJA • Market Holiday') : 'IBJA Verified';
+      if (badge) badge.textContent = 'IBJA';
       if (sessEl) {
         if (market.isHoliday) {
           sessEl.classList.add('holiday-pill');
@@ -446,7 +450,7 @@
             ? `ఈరోజు మార్కెట్ సెలవు (${market.weekday})`
             : `Today Market Holiday (${market.weekday})`;
         } else {
-          sessEl.textContent = `Offline – last updated ${hhmm}`;
+          sessEl.textContent = isTe ? 'ధరలు అందుబాటులో లేవు' : 'Rates unavailable';
         }
       }
       if (dateEl) {
@@ -454,7 +458,7 @@
           ? (isTe
             ? `ఈరోజు (${formatShortDate(market.kolkataDate)}) మార్కెట్ సెలవు • నిన్నటి రేట్లు పొందడానికి ఆన్‌లైన్ కనెక్ట్ చేయండి.`
             : `Today (${formatShortDate(market.kolkataDate)}) is a Market Holiday • Connect online to load last trading day's IBJA close.`)
-          : `Offline – last updated ${hhmm} • Open Gold Billing to enter a local quote.`;
+          : (isTe ? 'స్థానిక ధరను నమోదు చేయడానికి గోల్డ్ బిల్లింగ్ తెరవండి.' : 'Open Gold Billing to enter a local quote.');
       }
       if (gVal) gVal.textContent = market.isHoliday ? (isTe ? 'సెలవు' : 'Holiday') : 'Offline';
       if (g995Val) g995Val.textContent = market.isHoliday ? (isTe ? 'సెలవు' : 'Holiday') : 'Offline';

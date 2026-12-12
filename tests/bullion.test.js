@@ -259,6 +259,16 @@ async function run() {
     homeDom.window.close();
     console.log('✓ Automatic holiday/weekend detection, previous-day fallback & cache verified');
 
+    const unavailableDom = new JSDOM(indexHtml, { url: 'https://agrocalcc.pages.dev/', runScripts: 'outside-only' });
+    unavailableDom.window.fetch = async () => { throw new Error('No network'); };
+    unavailableDom.window.eval(bullionJs);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const unavailableWidget = unavailableDom.window.document.getElementById('homepage-bullion-section');
+    assert.doesNotMatch(unavailableWidget.textContent, /last updated|verified live/i);
+    assert.strictEqual(unavailableWidget.querySelector('#home-ibja-badge').textContent, 'IBJA');
+    unavailableDom.window.close();
+    console.log('✓ Unavailable bullion rates carry no live badge or invented timestamp');
+
     console.log('=== All Gold & Silver (IBJA) Tests Passed ===');
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });

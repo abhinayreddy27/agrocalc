@@ -16,7 +16,10 @@ $mimeTypes = @{
     ".svg"  = "image/svg+xml"
 }
 
-$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any, $Port)
+$absoluteRoot = [System.IO.Path]::GetFullPath($Root)
+$rootPrefix = $absoluteRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+$comparison = if ($IsWindows -or $env:OS -eq 'Windows_NT') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
 $listener.Start()
 Write-Output "AgroCalc server listening on http://localhost:$Port/"
 
@@ -33,9 +36,13 @@ try {
                 $rawPath = $parts[1]
                 if ($rawPath -eq "/" -or $rawPath -eq "") { $rawPath = "/index.html" }
                 $cleanPath = $rawPath.Split("?")[0].TrimStart("/").Replace("/", "\")
-                $fullPath = Join-Path $Root $cleanPath
+                try {
+                    $fullPath = [System.IO.Path]::GetFullPath((Join-Path $absoluteRoot $cleanPath))
+                } catch {
+                    $fullPath = ''
+                }
 
-                if (Test-Path $fullPath -PathType Leaf) {
+                if ($fullPath.StartsWith($rootPrefix, $comparison) -and (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
                     $bytes = [System.IO.File]::ReadAllBytes($fullPath)
                     $ext = [System.IO.Path]::GetExtension($fullPath).ToLower()
                     $mime = if ($mimeTypes.ContainsKey($ext)) { $mimeTypes[$ext] } else { "application/octet-stream" }

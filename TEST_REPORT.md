@@ -1,0 +1,76 @@
+# Test report
+
+The existing npm suite exercised 107 calculator cards in each locale, representative formulas, Netlify functions and staff authorization, and IBJA normalization and fallback paths. See [tests](tests) for exact assertions. The extended suite also checks several Ask AgroCalc input cases.
+
+The smoke checks on production confirmed home load, 7 × 8 with history, a partial Telugu switch, and My Farm rendering. The live Mandi page returned no usable quotes.
+
+The local browser reached Vite after the preview server was started outside the restricted network sandbox. It verified a keyboard skip link, Telugu workspace heading, dark and sunlight modes, the 107-link directory, Dharani deep-link and mode switching, and a debt repayment workflow. The homepage had no document-level horizontal overflow at configured widths of 320, 360, 375, 390, 412, 768, 1024, 1280, 1440 and 1920 px. This matrix covers the homepage.
+
+The service-worker fixture tests successful visited-page caching, offline navigation fallback, unavailable pages, and JSON API failure. The release-candidate Chromium 159 run used the production build and checked 107/107 public pages and 107/107 interactive hash routes. The service worker installed, controlled the preview, and held `agrocalc-v58` after an update check. With the loopback server disconnected, a previously visited calculator page and the home keypad reopened, and the API returned structured offline JSON. The harness then restored the connection.
+
+Desktop and 390 px mobile settings verified the selected theme, header and bottom-nav drawer opening and keyboard focus return. Staff sign-in's unavailable state was visible with unconfigured API fixtures. Both builds and the full npm advisory scan passed. Operating-system PWA installation, Firefox/WebKit and real credentialed services remain unverified.
+
+## RC2 evidence
+
+- Final `npm test`, artifact check and Vite production build passed. The first discount precision assertion returned ₹875 instead of ₹874.56. RC2 now displays two decimal places. The initial search-dock callback also logged teardown exceptions in jsdom. It now guards detached views.
+- Chromium 159 opened 107/107 public and 107/107 interactive routes with the `agrocalc-v61` cache. The network-loss fixture reopened a visited public calculator page, loaded the home calculator, returned structured offline API JSON and restored connectivity.
+- On the Signature home, document overflow was zero at 320, 360, 375, 390, 412, 768, 1024, 1280, 1440 and 1920 px. The browser showed 56 after keypad entry of 7 × 8, entered Scientific mode, returned keyboard focus to the Settings opener, and showed Vaddi results for the mixed query `వడ్డీ vaddi`.
+- Eleven browser screenshots cover desktop and mobile home, dedicated keypad, directory, financial and agriculture calculators, My Farm, Settings, staff sign-in, dark mode and Telugu. The archive also includes the final browser log.
+- Weather fixtures verified missing credentials, invalid coordinates, an observation of zero, provider timestamps, unknown precipitation and sanitized failures. Real provider data and credentialed staff actions remain unverified. Firefox and WebKit were unavailable in the browser tooling.
+
+
+## RC3 release status
+
+| Area | Result |
+| --- | --- |
+| Catalog | 107 calculator capabilities in 14 unified mode groups. Chromium 159 opened 107 public pages and 107 interactive routes. |
+| Independent arithmetic checks | 27 calculators have independently calculated expected results. The RC3 suite adds 53 checks across 11 implementations. Zero failing checks in the final run. |
+| Formula coverage still open | 80 calculators lack independent fixtures. Some tested calculators also have uncovered boundaries. Government rates, regional units, procurement rules and agronomic assumptions need source and effective-date confirmation where flagged. See [Calculation validation](CALCULATION_VALIDATION.md). |
+| Repaired functions | Corrected break-even validation, zero-value ROI and CAGR, decimal fractions, integer base conversion, paise rounding for group splits, discount validation and empty-result handling. |
+| Signature refinements | Desktop hero 315 px at 1440 × 900. At 390 × 844 it measured 248 px in English and 220 px in Telugu. No document overflow in these samples. The mobile wordmark, search, earlier categories and six shortcuts are visible. The keypad retains its expression, accepts selectable GST rates and uses desktop space for history and conversions. Chromium showed (100) × 1.05 = 105. |
+| External services | Weather, market, exchange-rate and bullion paths were checked with fixtures. The two unapproved live scraping paths are off by default. Credentialed live behavior and provider deployment limits remain unverified. |
+| Commercial readiness | Search Console verification support retained. Ads remain off. An optional script creates ads.txt from an owner-supplied publisher ID. See [API documentation](API_DOCUMENTATION.md) for provider attribution and outstanding permissions. |
+| Security | Local tests exercised staff token shape, expiration, cookies, authorization, origin checks and key-gated endpoints. The npm advisory scan reported zero vulnerabilities. Live credentials and infrastructure rate enforcement require verification. See [Security report](SECURITY_REPORT.md). |
+| Telugu | Updated homepage copy, search sizing and labels, with final mobile screenshot. Translation coverage and idiomatic terminology across all tool states remain partially verified. |
+| Browser and offline | Chromium installed and used agrocalc-v65. Network loss reopened a visited page and home calculator, and the API returned structured offline JSON. Firefox, WebKit and physical-device PWA installation remain unverified. |
+| Accessibility | Browser confirmed the four themes exposed their selected states, Escape returned focus to Settings, and the keypad exposed one Scientific tab. WCAG 2.2 AA conformance and full assistive-technology coverage remain unverified. |
+| Performance | A local Chromium build sample reached DOMContentLoaded at 322 ms and load at 454 ms. The document transfer was 93,657 bytes. Field Core Web Vitals remain unmeasured. |
+| Production readiness | Packaged as a release candidate for owner review. Formula, live service and remaining accessibility checks are open. No production deployment or paid services. Additional spending ₹0. |
+
+## RC4 launch review
+
+| Area | Evidence and status |
+| --- | --- |
+| Calculator coverage | 63/107 calculator capabilities have at least one independent expected-result check. The in-app and direct formula fixture runner executes 155 checks across 47 implementations. The earlier suite covers 16 additional IDs. This leaves 44 IDs without independent results. Covered calculators may still have untested branches and input boundaries. |
+| Expected and observed | The [calculator matrix](CALCULATION_VALIDATION.md) records inputs, units and expected and observed outputs. Representative matches include ₹10,400 for the stated AY 2026–27 marginal-relief example, ₹2,95,000 at 0% assumed pump subsidy, 8 July 2024 after 130 calendar days from leap day, and ₹349.83 per diner. |
+| Calculation repairs | Added AY 2026–27 marginal relief for supported resident salary cases, preserved a zero assumed PM-KUSUM subsidy, rejected impossible crop calendar dates, capped projection duration at 100 whole years in Step-Up SIP and SWP, preserved zero home budget rate, rejected impossible target margins and validated restaurant participant counts. |
+| Formula consolidation | The combined PPF/NPS tool uses the same annuity-due helper as standalone NPS and SIP. Margin discount mode uses the shared discount helper. The catalog, 14 mode groups, local data and routes were preserved. |
+| Policy uncertainties | NPS projection allocations are illustrative and eligibility depends on exit circumstances. The pump benchmarks are estimates. Crop durations and procurement and local utility rates need current regional confirmation. The tax tool covers ordinary salary and the stated assessment year up to ₹50 lakh of gross income. |
+| Functionality | The regression suite exercised saved farm repayments, validated backup restoration, history, exports, search and related controls. A new interaction fixture validates Telugu restaurant labels and results. The exhaustive control inventory, real sharing/PDF workflows and live speech recognition remain open. |
+| Telugu and accessibility | Automated rendering succeeded for all 107 calculators in both languages and the existing mixed-language search, Telugu digit and focus regressions passed. Restaurant fields have explicit labels and localized result text. Comprehensive editorial review, axe or equivalent coverage, assistive technology, contrast, touch and scaling verification remain open. WCAG 2.2 AA conformance is unverified. |
+| Browsers | Chromium 159 passed 107 public and 107 interactive routes, service-worker control with agrocalc-v66 and offline reopening with a structured API failure. Firefox and WebKit were unavailable in the connected browser surfaces. |
+| External APIs | Existing server-side fixtures passed for market, weather, FX and bullion failure states. Credential-gated paths retain their unavailable behavior. See [API documentation](API_DOCUMENTATION.md) for the provider inventory, attribution and permission status. Live quotas, current provider terms and commercial permissions were not fully reverified in RC4. |
+| Security | Existing authentication, cookie, session expiry, authorization, origin, input and sanitized error fixtures passed. Owner-provided credentials and a configured staging environment are still needed for live provider and staff flows and infrastructure rate enforcement. |
+| SEO and ads | All 107 built pages passed canonical, sitemap, heading, unique title and workspace link checks. Ten new worked examples bring the static page total to 19. Search Console ownership verification is supported. The deployment guide documents optional analytics, which stays inactive. Ads remain disabled. |
+| Release status | Both builds, npm regression tests and git diff --check passed. This candidate still has formula, policy, localization, accessibility and provider verification blockers. No production deployment. Additional spending ₹0. |
+
+### RC4 policy references
+
+- [Income Tax Department guidance for AY 2026–27](https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/file-itr-2-online) and [ITR-3 section 87A validation rules](https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-06/CBDT_e-filing_ITR-3_Validation%20Rules_V%201.0_AY%2026-27.pdf#page=59)
+- [Income Tax Department HRA regime guidance](https://www.incometax.gov.in/iec/foportal/help/new-tax-vs-old-tax-regime-faqs)
+- [India Post savings schemes](https://www.indiapost.gov.in/banking-services/savings)
+- [National Pension System exit regulations](https://npstrust.org.in/sites/default/files/act-and-regulations-documents/exits-and-withdrawals-under-the-national-pension-system-regulations-2015-last-amended-on-16-december-2025.pdf)
+- [MNRE PM-KUSUM scheme and tender basis](https://mnre.gov.in/offerings/schemes-and-services/details/pradhan-mantri-kisan-urja-suraksha-evam-utthaan-mahabhiyaan-pm-kusum-kzM2IjMtQWa)
+
+## RC5 release status
+
+| Area | Result |
+| --- | --- |
+| Independent calculator coverage | 107/107 capabilities have an independent expected-result fixture. The fixture runner has 253 checks across 91 implementations, and the existing suite covers the other 16. RC5 added 98 checks across the 44 previously open calculators. The matrix records expected and observed results. Individual mode and invalid-input coverage still varies. |
+| Repaired calculations | Fixed near-integer upward rounding for tiles and fertilizer, explicit zeros in the tile, layout and Mirchi estimates, paddy input bounds, invalid layout deductions, zero-month MUDRA terms, and signed livestock loss display. Replaced the date-difference weekday loop with a bounded calculation. Shared the rooftop solar subsidy calculation across both tools and corrected fractional capacity. Updated drip and sprinkler assumptions to follow the current programme overview while labeling the amounts as estimates. |
+| Functionality | Local regression covers calculator modes, mixed search and Telugu digits, history, mocked Telugu speech, clipboard, WhatsApp URL, calculator PDF download, farm CSV, repayments, backup and restore. Browser tests cover four theme selections and persistence, favorites persistence, history focus and offline navigation. Live microphone recognition, third-party delivery, and every interaction state remain unverified. |
+| Telugu | Rendered all 107 tools in Telugu and English. Tested Telugu paddy form naming, validation and mocked speech routing. Updated regional irrigation labels and error messages. A complete native-language editorial pass of all output states remains open. |
+| Browser and accessibility | The browser evidence records Chromium, Firefox and WebKit results for all public and interactive routes. Fixed closed-drawer focus, expression labeling, timestamp contrast, adjacent calculator labels and the tiles mobile target. Browser evidence covers keyboard focus and a 200% root text-size example. Automated coverage samples representative screens. WCAG conformance and physical-device assistive technology remain unverified. |
+| SEO | All 107 public calculator pages have calculator-specific worked examples. Checked canonical URLs, public-to-workspace links and sitemap via the existing static check and browser harness. No public URL was changed. |
+| Security and external services | Local authentication, authorization, session, validation and unavailable-provider tests passed. npm audit reported zero vulnerabilities. WeatherAPI free commercial use and FX conditions are documented. The direct Telangana and public bullion scrapers remain off by default. Actual credentialed service checks, staff/storage and host-specific rate limiting require owner access on staging. Nonpublic redistribution and provider entitlements still need confirmation. |
+| Release | Source and both build checks passed. RC5 retains all modes and the Signature design, leaves originals and backups in place, and does not enable ads, billing or deployment. Additional spending ₹0. |

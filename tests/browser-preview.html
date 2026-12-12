@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>AgroCalc browser verification</title>
+<h1>AgroCalc browser verification</h1>
+<button type="button" id="run">Run checks</button>
+<pre id="results" role="status"></pre>
+<iframe title="Application under test" id="preview" width="900" height="600"></iframe>
+<script>
+  const frame = document.querySelector('#preview');
+  const results = document.querySelector('#results');
+  const run = document.querySelector('#run');
+  const load = (url) => new Promise((resolve) => {
+    frame.addEventListener('load', resolve, { once: true });
+    frame.src = url;
+  });
+  const report = (value) => { results.textContent += value + '\n'; };
+  const setNetwork = (state) => fetch('/api/__verify-network', {
+    method: 'POST', headers: { 'X-Preview-Network': state }
+  });
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+  run.addEventListener('click', async () => {
+    run.disabled = true;
+    results.textContent = '';
+    try {
+      await load('/');
+      await tick();
+      const nav = frame.contentWindow.performance.getEntriesByType('navigation')[0];
+      report('Browser navigation sample (ms/bytes): ' + JSON.stringify({
+        domContentLoaded: Math.round(nav.domContentLoadedEventEnd),
+        load: Math.round(nav.loadEventEnd), transferredDocument: nav.transferSize,
+        browser: navigator.userAgent
+      }));
+      const sitemap = new DOMParser().parseFromString(await (await fetch('/sitemap.xml')).text(), 'application/xml');
+      const routes = [...sitemap.querySelectorAll('loc')].map((loc) => new URL(loc.textContent).pathname)
+        .filter((route) => /^\/calculators\/[^/]+\/$/.test(route));
+      const failedPublic = [];
+      const failedInteractive = [];
+      for (const route of routes) {
+        const page = await fetch(route);
+        const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
+        const slug = route.split('/')[2];
+        if (!page.ok || !doc.querySelector('h1') || doc.querySelector('link[rel="canonical"]')?.getAttribute('href') !== 'https://agrocalcc.pages.dev' + route
+          || !doc.querySelector(`a[href="/#/${slug}"]`) ||
+          ![...doc.querySelectorAll('main h2')].some((heading) => /Worked example|How the estimate works/.test(heading.textContent))) failedPublic.push(slug);
+        const app = frame.contentWindow;
+        await new Promise((resolve) => {
+          app.addEventListener('hashchange', resolve, { once: true });
+          app.location.hash = '#/' + slug;
+        });
+        const detail = app.document.querySelector('#tool-view-content');
+        if (app.STATE?.currentTool !== 'tool-' + slug || !detail?.querySelector('.formula-explain-box')) failedInteractive.push(slug);
+      }
+      report(`Public routes: ${routes.length - failedPublic.length}/${routes.length}; failures: ${failedPublic.join(', ') || 'none'}`);
+      report(`Interactive routes: ${routes.length - failedInteractive.length}/${routes.length}; failures: ${failedInteractive.join(', ') || 'none'}`);
+
+      await load('/calculators/dharani/');
+      const ready = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => setTimeout(() => reject(Error('Service worker installation timed out')), 6000))
+      ]);
+      for (let i = 0; i < 120 && !navigator.serviceWorker.controller; i++) await tick();
+      if (!navigator.serviceWorker.controller) throw Error('Service worker did not control the verification page');
+      report('Worker active and controlling: ' + ready.active.scriptURL);
+      await ready.update();
+      report('AgroCalc browser caches: ' + (await caches.keys()).filter((name) => name.startsWith('agrocalc-v')).join(', '));
+      // This navigation records the exact URL while under service-worker control.
+      await load('/calculators/dharani/');
+      await setNetwork('off');
+      await load('/calculators/dharani/');
+      if (!frame.contentDocument.title.includes('Dharani')) throw Error('Cached public page did not reopen offline');
+      await load('/?verify-offline-home=1');
+      if (!frame.contentDocument.querySelector('#home-main-calculator-section .calc-widget')) throw Error('Offline home calculator was unavailable');
+      const failure = await fetch('/api/mandi').then((response) => response.json());
+      if (!failure.offline) throw Error('Offline API response did not report offline');
+      report('Offline exact page, home calculator and structured API failure: passed');
+      await setNetwork('on');
+      report('Network restored.');
+      report(failedInteractive.length || failedPublic.length ? 'FINISHED WITH FAILURES' : 'PASSED');
+    } catch (error) {
+      report('FAILED: ' + error.message);
+    } finally {
+      await setNetwork('on').catch(() => {});
+      run.disabled = false;
+    }
+  });
+</script>
+</html>

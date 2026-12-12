@@ -1,13 +1,13 @@
 /**
  * AgroCalc 2.0 - Separate Live Weather & Live Mandi Dashboards
- * - Village Weather & 7-Day Rainfall Forecast (renderWeatherView)
+ * - Village Weather & Forecast (renderWeatherView)
  * - Telangana & India Mandi Market Prices (renderMandiView)
  * Never displays hardcoded MSP/reference numbers disguised as live rates.
  */
 (function (global) {
   'use strict';
 
-  const WEATHER_CACHE_KEY = 'agrocalc_weather_cache_v2';
+  const WEATHER_CACHE_KEY = 'agrocalc_weather_cache_v3';
   const MANDI_CACHE_KEY = 'agrocalc_mandi_cache_v1';
   const QUICK_VILLAGES = ['Suryapet', 'Warangal', 'Khammam', 'Nalgonda', 'Nizamabad', 'Karimnagar', 'Siddipet', 'Miryalaguda'];
   const STATES = ['Telangana', 'Andhra Pradesh', 'Maharashtra', 'Karnataka', 'Madhya Pradesh', 'Punjab', 'Tamil Nadu', 'ALL'];
@@ -50,57 +50,6 @@
     return { icon: '🌡️', label: isTe ? 'సాధారణ వాతావరణం' : 'Normal Weather' };
   }
 
-  function buildWeatherAdvisories(todayRain, rainProbPct, windKmh, tempMax, humidity, isTe) {
-    const out = [];
-    if (todayRain >= 35) {
-      out.push(isTe
-        ? 'భారీ వర్ష సూచన: కోసిన ధాన్యం/మిర్చి కుప్పలపై టార్పాలిన్ కప్పి, పొలంలో నీటి కాలువలు తెరవండి.'
-        : 'Heavy rain expected: cover harvested paddy/chilli heaps with tarpaulins and open field drainage channels.');
-    } else if (todayRain >= 5 || rainProbPct >= 60) {
-      out.push(isTe
-        ? `వర్షం వచ్చే అవకాశం (${rainProbPct || 60}%): పిచికారీ (Spraying) మరియు యూరియా వేయడం వాయిదా వేయండి.`
-        : `Rain likely (${rainProbPct || 60}% chance): pause foliar spraying and delay urea top-dressing before rain.`);
-    }
-    if (windKmh >= 20) {
-      out.push(isTe
-        ? `గాలి వేగం ఎక్కువ (${Math.round(windKmh)} km/h): మందు వృథా కాకుండా పిచికారీ ఆపండి.`
-        : `High wind speed (${Math.round(windKmh)} km/h): avoid pesticide spraying to prevent chemical drift.`);
-    }
-    if (tempMax >= 38) {
-      out.push(isTe
-        ? `అధిక ఎండ (${tempMax}°C): ఆవిరి నష్టం తగ్గించడానికి ఉదయం లేదా సాయంత్రం తడి ఇవ్వండి.`
-        : `High heat stress (${tempMax}°C): schedule irrigation in early morning or late evening to reduce evaporation.`);
-    }
-    if (humidity >= 80 && tempMax >= 22) {
-      out.push(isTe
-        ? `అధిక తేమ (${humidity}%): వరి అగ్గితెగులు (Blast), మిర్చి బూడిద/ఆకుమచ్చ రోగాలను గమనించండి.`
-        : `High humidity alert (${humidity}%): monitor paddy blast, chilli anthracnose & fungal leaf spots closely.`);
-    }
-    if (!out.length) {
-      out.push(isTe
-        ? 'పిచికారీ, కలుపు నివారణ మరియు ధాన్యం ఆరబెట్టడానికి అనుకూల వాతావరణం ఉంది.'
-        : 'Favourable field weather for spraying, intercultural operations, and grain drying.');
-    }
-    return out;
-  }
-
-  function pickBestIndianGeo(results, query) {
-    if (!Array.isArray(results) || results.length === 0) return null;
-    const qNorm = String(query || '').trim().toLowerCase();
-    const rankMap = { PPLC: 5, PPLA: 4, PPLA2: 3, PPLA3: 2, PPL: 1 };
-    const scored = results.map((r) => {
-      const name = String(r.name || '').toLowerCase();
-      const admin1 = String(r.admin1 || '').toLowerCase();
-      let score = (rankMap[r.feature_code] || 0) * 100;
-      if (name === qNorm) score += 500;
-      else if (name.startsWith(qNorm)) score += 200;
-      if (admin1 === 'telangana' || admin1 === 'andhra pradesh') score += 120;
-      score += Math.min(200, Math.log10(Math.max(10, Number(r.population || 0))) * 30);
-      return { r, score };
-    });
-    scored.sort((a, b) => b.score - a.score);
-    return scored[0].r;
-  }
 
   async function fetchVillageWeather(queryOrCoords) {
     const isTe = global.STATE?.lang === 'te';
@@ -108,7 +57,7 @@
       ? `q=${encodeURIComponent(queryOrCoords)}`
       : `lat=${encodeURIComponent(queryOrCoords.lat)}&lon=${encodeURIComponent(queryOrCoords.lon)}&q=${encodeURIComponent(queryOrCoords.label || 'My Village')}`;
 
-    // 1. Try /api/weather in hosted Netlify environment (avoid bogus JSON parse on static localhost 404)
+    // The provider key lives in the server runtime, never in the browser.
     if (global.location?.protocol !== 'file:') {
       try {
         const res = await fetch(`/api/weather?${qs}`, { cache: 'no-cache' });
@@ -117,7 +66,7 @@
           const data = await res.json();
           if (res.ok && data.ok) {
             currentWeather = data;
-            safeLSSet(WEATHER_CACHE_KEY, data);
+            safeLSSet(WEATHER_CACHE_KEY, { ...data, requestKey: qs, storedAt: Date.now() });
             return data;
           }
           if (data && data.error && res.status === 404) {
@@ -128,102 +77,8 @@
       } catch {}
     }
 
-    // 2. Direct Open-Meteo Meteorological API fallback (works on localhost preview, file://, & client network)
-    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-      try {
-        let lat = null, lon = null, locName = '', locDistrict = '', locState = 'India';
-        if (typeof queryOrCoords === 'object' && queryOrCoords !== null && Number.isFinite(queryOrCoords.lat) && Number.isFinite(queryOrCoords.lon)) {
-          lat = queryOrCoords.lat;
-          lon = queryOrCoords.lon;
-          locName = queryOrCoords.label || `GPS (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
-          try {
-            const revRes = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
-            const rev = await revRes.json();
-            if (rev && (rev.city || rev.locality)) {
-              locName = rev.city || rev.locality;
-              locDistrict = rev.localityInfo?.administrative?.[2]?.name || rev.principalSubdivision || '';
-              locState = rev.principalSubdivision || 'India';
-            }
-          } catch {}
-        } else if (typeof queryOrCoords === 'string' && queryOrCoords.trim()) {
-          const qText = queryOrCoords.trim();
-          lastWeatherQuery = qText;
-          const gRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(qText)}&count=8&language=en&format=json&countryCode=IN`);
-          const gJson = await gRes.json();
-          const place = pickBestIndianGeo(gJson?.results || [], qText);
-          if (!place) {
-            currentWeather = {
-              ok: false,
-              status: 'not_found',
-              source: 'Open-Meteo Geocoding',
-              error: isTe ? `"${qText}" ప్రాంతం కనుగొనబడలేదు. దగ్గరలోని పట్టణం లేదా మండలం పేరు ప్రయత్నించండి.` : `Location "${qText}" not found in India. Try a nearby town or district.`
-            };
-            return currentWeather;
-          }
-          lat = place.latitude;
-          lon = place.longitude;
-          // Keep clean user spelling if Open-Meteo returns diacritic transliteration (e.g. Suriāpet vs Suryapet)
-          const asciiApiName = String(place.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-          locName = asciiApiName === qText.toLowerCase() ? qText : place.name;
-          locDistrict = place.admin2 || '';
-          locState = place.admin1 || 'India';
-        }
-
-        if (lat !== null && lon !== null) {
-          const wRes = await fetch(
-            `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-            `&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,wind_speed_10m,wind_direction_10m,weather_code` +
-            `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max` +
-            `&timezone=Asia%2FKolkata&forecast_days=7`
-          );
-          const wJson = await wRes.json();
-          if (wRes.ok && wJson.current) {
-            const cur = wJson.current;
-            const dly = wJson.daily || {};
-            const dailyList = (dly.time || []).map((d, idx) => ({
-              date: d,
-              weatherCode: dly.weather_code?.[idx] ?? null,
-              tempMaxC: dly.temperature_2m_max?.[idx] ?? null,
-              tempMinC: dly.temperature_2m_min?.[idx] ?? null,
-              rainMm: dly.precipitation_sum?.[idx] ?? 0,
-              rainProbPct: dly.precipitation_probability_max?.[idx] ?? null,
-              windMaxKmh: dly.wind_speed_10m_max?.[idx] ?? null
-            }));
-
-            const todayRain = Number(dailyList[0]?.rainMm ?? cur.rain ?? 0);
-            const todayProb = Number(dailyList[0]?.rainProbPct ?? 0);
-            const todayWind = Math.max(Number(cur.wind_speed_10m || 0), Number(dailyList[0]?.windMaxKmh || 0));
-            const todayMax = Number(dailyList[0]?.tempMaxC ?? cur.temperature_2m ?? 0);
-            const curHum = Number(cur.relative_humidity_2m || 0);
-
-            const directData = {
-              ok: true,
-              status: 'live',
-              source: 'Open-Meteo Forecast API (Direct WMO Model)',
-              lastUpdated: new Date().toISOString(),
-              location: { name: locName, district: locDistrict, state: locState, lat, lon },
-              current: {
-                tempC: cur.temperature_2m,
-                feelsLikeC: cur.apparent_temperature ?? null,
-                humidityPct: cur.relative_humidity_2m,
-                rainMm: cur.rain ?? cur.precipitation ?? 0,
-                windKmh: cur.wind_speed_10m,
-                windDirDeg: cur.wind_direction_10m ?? null,
-                weatherCode: cur.weather_code
-              },
-              daily: dailyList,
-              advisories: buildWeatherAdvisories(todayRain, todayProb, todayWind, todayMax, curHum, false)
-            };
-            currentWeather = directData;
-            safeLSSet(WEATHER_CACHE_KEY, directData);
-            return directData;
-          }
-        }
-      } catch {}
-    }
-
     const cached = safeLSGet(WEATHER_CACHE_KEY);
-    if (cached && cached.ok) {
+    if (cached?.ok && cached.requestKey === qs && Date.now() - cached.storedAt < 45 * 60 * 1000) {
       currentWeather = Object.assign({}, cached, { status: 'cached', cachedOffline: true });
       return currentWeather;
     }
@@ -231,7 +86,7 @@
     currentWeather = {
       ok: false,
       status: 'unavailable',
-      source: 'Open-Meteo / IMD Weather Service',
+      source: 'Weather service',
       error: isTe ? 'వాతావరణ API అందుబాటులో లేదు లేదా ఆఫ్‌లైన్‌లో ఉన్నారు.' : 'Weather API unreachable or offline.'
     };
     return currentWeather;
@@ -317,7 +172,7 @@
       `;
     }).join('');
 
-    return `<svg viewBox="0 0 ${w} ${h}" class="chart-bars-svg" role="img" aria-label="7-Day Rainfall and Temperature Forecast">${bars}</svg>`;
+    return `<svg viewBox="0 0 ${w} ${h}" class="chart-bars-svg" role="img" aria-label="Rainfall and temperature forecast">${bars}</svg>`;
   }
 
   function renderMandiChartSvg(records) {
@@ -354,12 +209,13 @@
   function renderWeatherView(container) {
     if (!container) return;
     const isTe = global.STATE?.lang === 'te';
-    const wx = currentWeather || safeLSGet(WEATHER_CACHE_KEY);
+    const previous = safeLSGet(WEATHER_CACHE_KEY);
+    const wx = currentWeather || (previous?.ok && Date.now() - previous.storedAt < 45 * 60 * 1000 ? { ...previous, status: 'cached', cachedOffline: true } : null);
 
     container.innerHTML = `
       <div class="platform-hero">
-        <h2>🌦️ ${isTe ? 'గ్రామ స్థాయి వాతావరణం & వర్షపాతం అంచనా' : 'Village Weather & 7-Day Farm Forecast'}</h2>
-        <p>${isTe ? 'ప్రతి గ్రామం/మండలానికి లైవ్ ఉష్ణోగ్రత, వర్షం శాతం, గాలి వేగం, తేమ & పంట పిచికారీ సూచనలు.' : 'Live village-level temperature, sky condition, rain probability, wind speed & crop spray advisories (Open-Meteo / IMD model).'}</p>
+        <h2>🌦️ ${isTe ? 'గ్రామ స్థాయి వాతావరణం & వర్షపాతం అంచనా' : 'Village Weather & Forecast'}</h2>
+        <p>${isTe ? 'ప్రతి గ్రామం/మండలానికి లైవ్ ఉష్ణోగ్రత, వర్షం శాతం, గాలి వేగం, తేమ & పంట పిచికారీ సూచనలు.' : 'Look up weather observations and a short forecast. Availability depends on the selected location.'}</p>
       </div>
 
       <div class="platform-card">
@@ -406,22 +262,14 @@
 
       const loc = data.location || {};
       const cur = data.current || {};
-      const cond = decodeWeatherCode(cur.weatherCode, isTe);
+      const cond = cur.conditionText ? { label: cur.conditionText, icon: "" } : decodeWeatherCode(cur.weatherCode, isTe);
       const updated = data.lastUpdated ? new Date(data.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST' : 'N/A';
 
       const todayD = (data.daily && data.daily[0]) || {};
-      const advList = buildWeatherAdvisories(
-        Number(todayD.rainMm ?? cur.rainMm ?? 0),
-        Number(todayD.rainProbPct ?? 0),
-        Math.max(Number(cur.windKmh || 0), Number(todayD.windMaxKmh || 0)),
-        Number(todayD.tempMaxC ?? cur.tempC ?? 0),
-        Number(cur.humidityPct || 0),
-        isTe
-      );
 
       area.innerHTML = `
         <div class="source-badge-strip">
-          <span><strong>${isTe ? 'మూలం (Source):' : 'API Source:'}</strong> ${global.escapeHtml(data.source)} • <strong>${isTe ? 'నవీకరణ:' : 'Last Updated:'}</strong> ${global.escapeHtml(updated)}</span>
+          <span><strong>${isTe ? 'మూలం:' : 'Source:'}</strong> ${data.source === 'WeatherAPI.com' ? '<a href="https://www.weatherapi.com/">Weather data by WeatherAPI.com</a>' : global.escapeHtml(data.source)} • <strong>${isTe ? 'నవీకరణ:' : 'Observed:'}</strong> ${global.escapeHtml(updated)}</span>
           <span class="status-pill ${data.status === 'live' ? 'live' : 'cached'}">${data.status === 'live' ? '🟢 Live' : '🟠 Cached'}</span>
         </div>
 
@@ -438,30 +286,22 @@
           </div>
           <div class="kpi-tile">
             <div class="kpi-tile-lbl">${isTe ? 'వర్షపాతం' : 'Rain & Chance'}</div>
-            <div class="kpi-tile-val">🌧️ ${cur.rainMm ?? 0} mm</div>
-            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${isTe ? `అవకాశం: ${todayD.rainProbPct ?? 0}%` : `Today Prob: ${todayD.rainProbPct ?? 0}%`}</div>
+            <div class="kpi-tile-val">${cur.rainMm ?? '—'} mm</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${isTe ? `అవకాశం: ${todayD.rainProbPct ?? '—'}%` : `Rain chance: ${todayD.rainProbPct ?? '—'}%`}</div>
           </div>
           <div class="kpi-tile">
             <div class="kpi-tile-lbl">${isTe ? 'గాలి వేగం' : 'Wind Speed'}</div>
             <div class="kpi-tile-val">💨 ${cur.windKmh ?? '--'} km/h</div>
-            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${Number(cur.windKmh || 0) >= 20 ? (isTe ? 'పిచికారీ జాగ్రత్త' : 'High Spray Drift') : (isTe ? 'పిచికారీకి అనుకూలం' : 'Calm for Spraying')}</div>
           </div>
           <div class="kpi-tile">
             <div class="kpi-tile-lbl">${isTe ? 'తేమ (Humidity)' : 'Humidity'}</div>
             <div class="kpi-tile-val">💧 ${cur.humidityPct ?? '--'}%</div>
-            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${Number(cur.humidityPct || 0) >= 80 ? (isTe ? 'ఫంగస్ రిస్క్ ఎక్కువ' : 'High Fungal Alert') : (isTe ? 'సాధారణ తేమ' : 'Normal Moisture')}</div>
           </div>
         </div>
 
-        <div class="weather-advisory-box">
-          <strong>🌾 ${isTe ? 'వ్యవసాయ వాతావరణ సూచన:' : 'Farmer Field & Spray Advisory:'}</strong>
-          <ul style="margin:0.4rem 0 0 1.2rem;">
-            ${advList.map((a) => `<li>${global.escapeHtml(a)}</li>`).join('')}
-          </ul>
-        </div>
-
-        <h4 style="margin:0.85rem 0 0.45rem;">📅 ${isTe ? '7-రోజుల వర్షపాతం & ఉష్ణోగ్రత చార్ట్' : '7-Day Rainfall & Temperature Forecast'}</h4>
-        ${renderWeatherChartSvg(data.daily)}
+        <p>${isTe ? 'వాతావరణం మారవచ్చు. ఖచ్చితత్వం, లభ్యతకు హామీ లేదు. పొలం పనులకు ముందు అధికారిక హెచ్చరికలు మరియు ఉత్పత్తి లేబుల్ చూడండి.' : 'Weather data may be delayed or incomplete, and accuracy and availability are not guaranteed. Check official local warnings and product labels before field work.'}</p>
+        <h4>${isTe ? 'వాతావరణ అంచనా' : 'Forecast'}</h4>
+        ${renderWeatherChartSvg((data.daily || []).filter((d) => Number.isFinite(d.rainMm) && Number.isFinite(d.tempMaxC)))}
 
         <div class="data-table-wrap" style="margin-top:0.75rem;">
           <table class="agro-table">
@@ -476,13 +316,13 @@
             </thead>
             <tbody>
               ${(data.daily || []).map((d) => {
-                const dc = decodeWeatherCode(d.weatherCode, isTe);
+                const dc = d.conditionText ? { label: d.conditionText, icon: "" } : decodeWeatherCode(d.weatherCode, isTe);
                 return `
                   <tr>
                     <td><strong>${global.escapeHtml(d.date)}</strong></td>
                     <td>${dc.icon} ${global.escapeHtml(dc.label)}</td>
                     <td>${d.tempMaxC ?? '--'}°C / ${d.tempMinC ?? '--'}°C</td>
-                    <td>${Number(d.rainMm || 0).toFixed(1)} mm (${d.rainProbPct ?? 0}%)</td>
+                    <td>${Number.isFinite(d.rainMm) ? d.rainMm.toFixed(1) : '—'} mm (${d.rainProbPct ?? '—'}%)</td>
                     <td>${d.windMaxKmh ?? '--'} km/h</td>
                   </tr>
                 `;
@@ -502,7 +342,7 @@
         const rows = (data.daily || []).map((d) => [d.date, `Max ${d.tempMaxC}C / Min ${d.tempMinC}C | Rain ${d.rainMm}mm (${d.rainProbPct ?? 0}%)`]);
         const blob = global.AgroExports.buildPdfBlob(`Village Weather: ${loc.name}`, `Source: ${data.source} | Updated: ${updated}`, [
           { heading: 'Current Conditions', rows: [['Condition', cond.label], ['Temperature', `${cur.tempC} C`], ['Humidity', `${cur.humidityPct}%`], ['Wind', `${cur.windKmh} km/h`], ['Rain', `${cur.rainMm} mm`]] },
-          { heading: '7-Day Forecast', rows }
+          { heading: 'Forecast', rows }
         ]);
         global.AgroExports.triggerDownload(blob, `weather_${(loc.name || 'village').toLowerCase()}.pdf`);
       };
@@ -512,7 +352,7 @@
         global.AgroExports.triggerDownload(blob, `weather_${(loc.name || 'village').toLowerCase()}.xls`);
       };
       document.getElementById('btn-wx-wa').onclick = () => {
-        global.AgroLegacy?.shareWhatsApp(`🌦️ AgroCalc Village Weather (${loc.name}):\n${cond.icon} ${cond.label} | Temp: ${cur.tempC}°C | Humidity: ${cur.humidityPct}% | Wind: ${cur.windKmh}km/h\nAdvisory: ${advList[0] || ''}\nSource: ${data.source}`);
+        global.AgroLegacy?.shareWhatsApp(`AgroCalc weather (${loc.name}):\n${cond.label} | Temp: ${cur.tempC}°C\nSource: ${data.source}`);
       };
     };
 
@@ -660,7 +500,7 @@
         area.innerHTML = `
           <div class="source-badge-strip">
             <span><strong>Source:</strong> ${global.escapeHtml(data.source || 'Mandi API')}</span>
-            <span class="status-pill ${statusCls}">${data.status === 'unconfigured' ? 'API Key Needed' : 'No Matching Live Lots'}</span>
+            <span class="status-pill ${statusCls}">${data.status === 'unconfigured' ? (isTe ? 'మార్కెట్ ధరలు అందుబాటులో లేవు' : 'Live quotes unavailable') : (isTe ? 'సరిపడే మార్కెట్ లాట్లు లేవు' : 'No matching live lots')}</span>
           </div>
           <div class="weather-advisory-box" style="margin-bottom:0.75rem;">
             ℹ️ ${global.escapeHtml(infoMsg)}
@@ -669,7 +509,8 @@
             </div>
           </div>
           <details open style="margin-top:0.5rem;">
-            <summary style="font-weight:700; cursor:pointer; margin-bottom:0.5rem;">📋 ${isTe ? 'ప్రభుత్వ MSP సూచన ధరలు (లైవ్ మార్కెట్ ధరలు కావు)' : 'Official Central CACP / Telangana MSP Reference (Not Live Yard Quotes)'}</summary>
+            <summary style="font-weight:700; cursor:pointer; margin-bottom:0.5rem;">${isTe ? 'పాత MSP సూచన ధరలు' : 'Historical MSP reference values'}</summary>
+            <p>${isTe ? 'అమ్మకానికి ముందు ప్రస్తుత సీజన్ ధరను అధికారికంగా నిర్ధారించండి.' : 'Verify the applicable season and current procurement rules before using these figures.'}</p>
             <div class="data-table-wrap">
               <table class="agro-table">
                 <thead>

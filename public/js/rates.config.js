@@ -57,9 +57,10 @@
       asOf: '2026-10-01'
     },
     tsmipDrip: {
-      scStPct: 100,
-      bcSmallPct: 90,
-      generalPct: 80,
+      scStPct: 90,
+      bcSmallPct: 80,
+      generalPct: 70,
+      sprinklerPct: 65,
       closeSpacedCostPerAcre: 65000,
       wideSpacedCostPerAcre: 42000,
       sprinklerCostPerAcre: 28000,

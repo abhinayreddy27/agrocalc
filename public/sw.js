@@ -1,36 +1,48 @@
-const CACHE_NAME = 'agrocalc-v52';
+const CACHE_NAME = 'agrocalc-v72';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
+  './css/workspace.css?v=58',
+  './css/signature.css?v=65',
   './css/tokens.css?v=51',
   './style.css',
-  './style.css?v=51',
-  './app.js?v=52',
+  './style.css?v=72',
+  './app.js?v=72',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
+  './icons/signature.svg',
   './icons/favicon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './screenshots/screenshot-wide.png',
   './screenshots/screenshot-narrow.png',
   './images/hero-farmer.svg',
+  './images/signature-fields.svg',
   './js/db.js?v=44',
-  './js/rates.config.js?v=44',
+  './js/rates.config.js?v=67',
+  './js/rates.config.js',
   './js/icons.js?v=44',
-  './js/core.js?v=44',
+  './js/core.js?v=67',
   './js/exports.js?v=44',
+  './js/exports.js',
   './js/agri-tools.js?v=44',
-  './js/extra-tools.js?v=45',
+  './js/extra-tools.js?v=66',
   './js/price-compare.js?v=44',
-  './js/live-agri.js?v=44',
-  './js/farm-manager.js?v=44',
+  './js/live-agri.js?v=63',
+  './js/farm-manager.js?v=61',
   './js/disease-schemes.js?v=44',
-  './js/admin-panel.js?v=44',
-  './js/bullion.js?v=44',
-  './js/platform.js?v=48',
-  './js/calc-shell.js?v=51',
+  './js/admin-panel.js?v=56',
+  './js/bullion.js?v=63',
+  './js/platform.js?v=63',
+  './js/calc-shell.js?v=63',
+  './js/calculator-modes.js?v=56',
+  './calculators/',
+  './about/',
+  './privacy/',
+  './terms/',
+  './contact/',
   './gold-silver-rates.html'
 ];
 
@@ -49,7 +61,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.filter((key) => key.startsWith('agrocalc-v') && key !== CACHE_NAME).map((key) => caches.delete(key))
       );
     })
   );
@@ -84,18 +96,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network-first with cached index.html offline fallback
+  // Preserve the identity of visited documents during offline navigation.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
-        .then((res) => {
+        .then(async (res) => {
           if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+            try {
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(request, res.clone());
+            } catch {}
           }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          if (url.pathname === '/' || url.pathname === '/index.html') {
+            const home = await caches.match('./index.html');
+            if (home) return home;
+          }
+          return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page unavailable offline</title><main><h1>Page unavailable offline</h1><p>Reconnect to open this page, or return to your cached calculators.</p><a href="/">Open AgroCalc</a></main></html>', {
+            status: 503,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' }
+          });
+        })
     );
     return;
   }

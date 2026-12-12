@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { getOptionalDb } from "./_lib/db.mts";
 import { fetchPublicIbjaWebsite, getKolkataNow, isIbjaConfigured } from "./_lib/ibja.mts";
-import { jsonResponse } from "./_lib/http.mts";
+import { jsonResponse, readEnv } from "./_lib/http.mts";
 
 interface BullionRow {
   id: number;
@@ -32,7 +32,7 @@ export default async (req: Request) => {
 
   const url = new URL(req.url);
   const path = url.pathname;
-  const allowLiveFallback = url.searchParams.get("live") === "1";
+  const allowLiveFallback = url.searchParams.get("live") === "1" && readEnv("ENABLE_IBJA_PUBLIC_FEED") === "true";
   const kolkata = getKolkataNow();
   const db = getOptionalDb();
   const configured = isIbjaConfigured();

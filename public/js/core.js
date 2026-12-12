@@ -261,6 +261,17 @@
     'tool-weight': 'weight tola pavan sovereign quintal బరువు తులం'
   };
 
+  function normalizeSearch(text) {
+    return String(text || '').normalize('NFKC').toLowerCase()
+      .replace(/[\u200c\u200d]/g, '')
+      .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0x0C66));
+  }
+
+  function matchesSearch(text, query) {
+    const searchable = normalizeSearch(text);
+    return normalizeSearch(query).trim().split(/\s+/).every((term) => searchable.includes(term));
+  }
+
   function getCardSearchBlob(card) {
     const id = card.getAttribute('data-open') || '';
     return `${card.textContent || ''} ${id} ${TOOL_KEYWORDS[id] || ''} ${card.dataset.keywords || ''}`.toLowerCase();
@@ -277,9 +288,25 @@
     return [title, hero ? `Result: ${hero}` : '', ...rows, 'Calculated on AgroCalc (https://agrocalcc.netlify.app/)'].filter(Boolean).join('\n');
   }
 
+  function associateCalculatorLabels(container) {
+    container.querySelectorAll('label:not([for])').forEach((label) => {
+      if (label.querySelector('input, select, textarea')) return;
+      const adjacent = label.nextElementSibling;
+      const field = adjacent?.matches('input[id]:not([type="hidden"]), select[id], textarea[id]')
+        ? adjacent : null;
+      if (field && !field.labels.length && !field.hasAttribute('aria-label') &&
+          !field.hasAttribute('aria-labelledby')) label.htmlFor = field.id;
+    });
+  }
+
   function enhanceOpenedTool(toolId) {
     const container = document.getElementById('tool-view-content');
     if (!container) return;
+    associateCalculatorLabels(container);
+    if (!container.dataset.labelsObserved) {
+      container.dataset.labelsObserved = '1';
+      new MutationObserver(() => associateCalculatorLabels(container)).observe(container, { childList: true, subtree: true });
+    }
     const isTe = global.STATE?.lang === 'te';
 
     // 0. Rates-as-of attribution & Indicative regulatory disclaimer
@@ -422,7 +449,7 @@
         items.push({ type: 'tool', id, title, desc, cat, kw });
       });
       items.push(
-        { type: 'platform', id: 'weather', title: 'Village Weather & Rainfall Forecast', desc: 'Open-Meteo/IMD live village forecast, 7-day rain chart & spray advisories', cat: 'Weather', kw: 'weather rain forecast వాతావరణం వర్షం' },
+        { type: 'platform', id: 'weather', title: 'Village Weather & Rainfall Forecast', desc: 'Local weather observations and a short forecast', cat: 'Weather', kw: 'weather rain forecast వాతావరణం వర్షం' },
         { type: 'platform', id: 'mandi', title: 'Telangana & India Mandi Prices', desc: 'Live APMC / tgmarketing agricultural market rates, arrivals & crop comparison', cat: 'Mandi', kw: 'mandi market cotton paddy mirchi మండి ధరలు' },
         { type: 'platform', id: 'farm-manager', title: 'My Farm Manager & Income/Expense Tracker', desc: 'Farmer profiles, multiple farms, crop calendar, reminders & PDF/Excel reports', cat: 'Farm Manager', kw: 'farm profile khata calendar పొలం లెక్క' },
         { type: 'platform', id: 'crop-disease', title: 'Crop Disease Guide & Image Guidance', desc: 'Symptoms, IPM control & leaf image assessment', cat: 'Crop Health', kw: 'disease pest leaf తెగులు పురుగు' },
@@ -454,7 +481,7 @@
         return;
       }
       const matches = getItems()
-        .filter((it) => `${it.title} ${it.desc} ${it.cat} ${it.id} ${it.kw || ''}`.toLowerCase().includes(q))
+        .filter((it) => matchesSearch(`${it.title} ${it.desc} ${it.cat} ${it.id} ${it.kw || ''}`, q))
         .slice(0, 8);
 
       if (!matches.length) {
@@ -620,7 +647,7 @@
   function updateToolSeoAndRoute(toolId) {
     if (typeof document === 'undefined') return;
     const defaultTitle = 'AgroCalc 2.0 - India\'s All-in-One Calculator & Farmer Platform';
-    const defaultDesc = 'AgroCalc 2.0 - India\'s All-in-One Kisan & Universal Calculator Platform: 76 offline calculators, live mandi prices, IMD/Open-Meteo village weather, farm manager, crop disease guide & government schemes in English and Telugu.';
+    const defaultDesc = 'AgroCalc 2.0 - India\'s All-in-One Kisan & Universal Calculator Platform: 76 offline calculators, live mandi prices, village weather, farm manager, crop disease guide & government schemes in English and Telugu.';
     const metaDesc = document.querySelector('meta[name="description"]');
 
     if (!toolId) {
@@ -762,6 +789,7 @@
     FARMER_TOOL_IDS,
     TOOL_KEYWORDS,
     getCardSearchBlob,
+    matchesSearch,
     initCoreUX,
     initSectionCollapse,
     enhanceOpenedTool,

@@ -18,3 +18,4 @@ check_audit.js
 verify_dispatcher.js
 audit_renderers.js
 make_screenshots.js
+dist/
