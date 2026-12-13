@@ -158,7 +158,7 @@
         <button type="button" class="platform-tab-btn ${activeAdminTab === 'news' ? 'active' : ''}" data-adm-tab="news">📰 ${t('News & Alerts', 'వార్తలు, హెచ్చరికలు')}</button>
         ${sessionState.local ? '' : `<button type="button" class="platform-tab-btn ${activeAdminTab === 'bullion' ? 'active' : ''}" data-adm-tab="bullion">🪙 IBJA Bullion</button>`}
         <button type="button" class="platform-tab-btn ${activeAdminTab === 'content' ? 'active' : ''}" data-adm-tab="content">🛠️ ${t('Calculators, Crops & Schemes', 'కాలిక్యులేటర్లు, పంటలు, పథకాలు')}</button>
-        <button type="button" class="platform-tab-btn ${activeAdminTab === 'health' ? 'active' : ''}" data-adm-tab="health">🩺 ${t('API Health Monitor', 'సేవల స్థితి')}</button>
+        <button type="button" class="platform-tab-btn ${activeAdminTab === 'health' ? 'active' : ''}" data-adm-tab="health">${t('Overview and activity', 'స్థితి, కార్యకలాపాలు')}</button>
         <button type="button" class="platform-tab-btn ${activeAdminTab === 'feedback' ? 'active' : ''}" data-adm-tab="feedback">💬 ${t('Feedback Triage', 'అభిప్రాయాలు')}</button>
       </div>
       <div id="adm-tab-body"></div>
@@ -420,14 +420,18 @@
         if (res.ok) loadContent();
       };
     } else if (activeAdminTab === 'health') {
-      tabBody.innerHTML = '<div class="platform-card"><p>⏳ Checking server environment & API health...</p></div>';
-      const res = await fetch('/api/admin/health', { credentials: 'include' });
+      tabBody.innerHTML = `<div class="platform-card" role="status"><p>${t('Checking staff services…', 'సిబ్బంది సేవలను తనిఖీ చేస్తున్నాం…')}</p></div>`;
+      const res = await fetch('/api/admin/health', { credentials: 'include' }).catch(() => null);
+      if (!res?.ok) {
+        tabBody.textContent = t('Staff service unavailable. Sign in again if your session expired.', 'సేవ అందుబాటులో లేదు. సెషన్ ముగిస్తే మళ్లీ ప్రవేశించండి.');
+        return;
+      }
       const data = await res.json();
       const env = data.environment || {};
       tabBody.innerHTML = `
         <div class="platform-card">
           <h4>🩺 API & Environment Health Monitor</h4>
-          <div class="kpi-grid-4" style="margin-top:0.6rem;">
+          <div class="studio-staff-status">
             ${Object.entries(env).map(([k, ok]) => `
               <div class="kpi-tile">
                 <div class="kpi-tile-lbl">${global.escapeHtml(k)}</div>
@@ -435,6 +439,18 @@
               </div>
             `).join('')}
           </div>
+          ${sessionState.local && sessionState.role === 'admin' && data.features ? `
+            <div class="studio-conversion-links">
+              <button type="button" id="btn-local-weather-setting" class="btn-export-pill">${data.features.weatherEnabled
+                ? t('Pause local weather requests', 'స్థానిక వాతావరణ సేవను ఆపండి')
+                : t('Allow local weather requests', 'స్థానిక వాతావరణ సేవకు అనుమతించండి')}</button>
+            </div>
+            <h4>${t('Staff activity', 'సిబ్బంది కార్యకలాపాలు')}</h4>
+            <div class="data-table-wrap" tabindex="0" role="region" aria-label="${t('Staff activity', 'సిబ్బంది కార్యకలాపాలు')}">
+              <table class="agro-table"><thead><tr><th>${t('Time', 'సమయం')}</th><th>${t('Role', 'పాత్ర')}</th><th>${t('Action', 'చర్య')}</th></tr></thead>
+              <tbody>${(data.audit || []).map(row => `<tr><td>${global.escapeHtml(row.recorded_at)}</td><td>${global.escapeHtml(row.actor)}</td><td>${global.escapeHtml(row.action)}</td></tr>`).join('') ||
+                `<tr><td colspan="3">${t('No staff activity yet.', 'ఇంకా సిబ్బంది కార్యకలాపాలు లేవు.')}</td></tr>`}</tbody></table>
+            </div>` : ''}
           <div class="data-table-wrap">
             <table class="agro-table">
               <thead><tr><th>Endpoint</th><th>Provider</th><th>Status</th><th>Latency</th><th>Message</th></tr></thead>
@@ -453,6 +469,18 @@
           </div>
         </div>
       `;
+      tabBody.querySelector('#btn-local-weather-setting')?.addEventListener('click', async event => {
+        event.target.disabled = true;
+        try {
+          const response = await fetch('/api/admin/features', { method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ feature: 'weather', enabled: !data.features.weatherEnabled }) });
+          if (!response.ok) throw new Error();
+          await renderAdminView(container);
+        } catch {
+          event.target.disabled = false;
+          global.AgroLegacy?.showToast(t('Unable to save feature settings.', 'సేవ సెట్టింగులు భద్రపరచలేకపోయాము.'));
+        }
+      });
     } else if (activeAdminTab === 'feedback') {
       tabBody.innerHTML = '<div class="platform-card"><p>⏳ Loading user feedback...</p></div>';
       const res = await fetch('/api/feedback', { credentials: 'include' });
@@ -469,7 +497,9 @@
                     <td><strong>${global.escapeHtml(f.name)}</strong><br><small>${global.escapeHtml(f.village)}</small></td>
                     <td>${global.escapeHtml(f.category)}</td>
                     <td>${global.escapeHtml(f.message)}</td>
-                    <td><span class="status-pill ${f.status === 'resolved' ? 'live' : 'cached'}">${global.escapeHtml(f.status)}</span></td>
+                    <td><span class="status-pill ${f.status === 'resolved' ? 'live' : 'cached'}">${f.status === 'resolved' ? t('Resolved', 'పరిష్కరించారు') : t('New', 'కొత్తది')}</span>
+                      ${sessionState.local ? `<button type="button" class="btn-export-pill" data-feedback-id="${global.escapeHtml(f.id)}" data-feedback-next="${f.status === 'resolved' ? 'new' : 'resolved'}">${f.status === 'resolved' ? t('Reopen', 'మళ్లీ తెరవండి') : t('Resolve', 'పరిష్కరించండి')}</button>` : ''}
+                    </td>
                   </tr>
                 `).join('') || '<tr><td colspan="4">No feedback submissions yet.</td></tr>'}
               </tbody>
@@ -477,6 +507,21 @@
           </div>
         </div>
       `;
+      tabBody.querySelectorAll('[data-feedback-id]').forEach(button => {
+        button.onclick = async () => {
+          button.disabled = true;
+          try {
+            const response = await fetch('/api/feedback', { method: 'PATCH', credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: button.dataset.feedbackId, status: button.dataset.feedbackNext }) });
+            if (!response.ok) throw new Error();
+            await renderAdminView(container);
+          } catch {
+            button.disabled = false;
+            global.AgroLegacy?.showToast(t('Unable to update feedback.', 'అభిప్రాయ స్థితిని మార్చలేకపోయాము.'));
+          }
+        };
+      });
     }
   }
 

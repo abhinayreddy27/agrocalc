@@ -59,7 +59,7 @@ An independent pass here means one or more expected-value cases ran. It does not
 | `tool-compost-pit` | 2 RC4 cases | 0.68 Tons (680 kg) / 0.74 Tons (736 kg) | 0.68 Tons (680 kg) / 0.74 Tons (736 kg) |
 | `tool-compound` | 2 RC3 cases | ₹12,155 / ₹10,000 | ₹12,155 / ₹10,000 |
 | `tool-concrete` | 2 RC5 cases | 21 Bags / 1 Bags | 21 Bags / 1 Bags |
-| `tool-converter` | 2 RC5 cases | 60 Gunthas / 0 Gunthas | 60 Gunthas / 0 Gunthas |
+| `tool-converter` | 6 RC5 cases | 60 Gunthas / 0 Gunthas / 100 °C / 7200 kJ / 1048576 bytes / — | 60 Gunthas / 0 Gunthas / 100 °C / 7200 kJ / 1048576 bytes / — |
 | `tool-cotton` | 2 RC5 cases | ₹10,000 / ₹0 | ₹10,000 / ₹0 |
 | `tool-crop-calendar` | 5 RC4 cases | 08 Jul 2024 / 19 Apr 2024 / — / — / — | 08 Jul 2024 / 19 Apr 2024 / — / — / — |
 | `tool-crop-profit` | Existing independent case | 75 quintals × ₹2,320 less ₹78,000 costs → ₹96,000 | Verified by existing assertions |
@@ -610,6 +610,10 @@ An independent pass here means one or more expected-value cases ran. It does not
 
 - `{"inputs":{"uc-f":"Acres","uc-t":"Gunthas","uc-v":1.5},"run":null,"output":"uc-res","language":"en"}` → expected 60 Gunthas, observed 60 Gunthas
 - `{"inputs":{"uc-f":"Acres","uc-t":"Gunthas","uc-v":0},"run":null,"output":"uc-res","language":"en"}` → expected 0 Gunthas, observed 0 Gunthas
+- `{"inputs":{"uc-c":"temperature","uc-f":"°F","uc-t":"°C","uc-v":"212"},"run":null,"output":"uc-res","language":"en"}` → expected 100 °C, observed 100 °C
+- `{"inputs":{"uc-c":"energy","uc-f":"kWh","uc-t":"kJ","uc-v":"2"},"run":null,"output":"uc-res","language":"en"}` → expected 7200 kJ, observed 7200 kJ
+- `{"inputs":{"uc-c":"data","uc-f":"MiB","uc-t":"bytes","uc-v":"1"},"run":null,"output":"uc-res","language":"en"}` → expected 1048576 bytes, observed 1048576 bytes
+- `{"inputs":{"uc-c":"temperature","uc-f":"K","uc-t":"°C","uc-v":"-1"},"run":null,"output":"uc-res","language":"en"}` → expected —, observed —
 
 ### tool-currency
 

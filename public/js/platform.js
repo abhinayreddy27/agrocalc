@@ -175,8 +175,8 @@
     const searchEl = document.getElementById('tool-search');
     if (searchEl) {
       searchEl.placeholder = isTe
-        ? 'లెక్కలు వెతకండి (వడ్డీ, EMI)'
-        : 'Search calculators (Vaddi, EMI)';
+        ? 'లెక్కలు వెతకండి'
+        : 'Search calculators';
     }
     setTxt('#offline-status-banner span', isTe
       ? '📴 మీరు ఆఫ్‌లైన్‌లో ఉన్నారు — అన్ని కాలిక్యులేటర్లు & సేవ్ చేసిన పొలం రికార్డులు ఆఫ్‌లైన్‌లో పనిచేస్తాయి.'

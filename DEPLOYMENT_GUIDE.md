@@ -106,3 +106,5 @@ AGRO_LOCAL_EDITOR_PASSWORD=
 ```
 
 SQLite creates its file automatically on first startup. Use **My Farm → Export JSON** to back up device records, including debts and payments. Use **Import JSON/CSV** with the JSON backup to restore the full set. For a local database snapshot, sign in as staff first, then use **Save local snapshot** and **Download database backup**. For a full SQLite backup, stop the local server before copying the database and store the copy privately. Browser favorites, history and settings have a separate export in Settings.
+
+The redesigned local build uses the same URL and browser origin. Its SQLite startup only adds the activity and feature tables, leaving existing tables and records intact. For local rollback, export browser records, close the server and save the database and ignored environment file privately before rebuilding the previous known-good Git checkout. Continue using the same localhost address to access existing browser data. The production rollback steps above require separate owner approval.

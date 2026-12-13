@@ -1,14 +1,15 @@
-const CACHE_NAME = 'agrocalc-v86';
+const CACHE_NAME = 'agrocalc-v88';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
   './css/workspace.css?v=58',
   './css/signature.css?v=70',
+  './css/studio.css?v=2',
   './css/tokens.css?v=51',
   './style.css',
   './style.css?v=72',
-  './app.js?v=83',
+  './app.js?v=85',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
@@ -31,11 +32,11 @@ const STATIC_ASSETS = [
   './js/extra-tools.js?v=78',
   './js/price-compare.js?v=44',
   './js/live-agri.js?v=75',
-  './js/farm-manager.js?v=77',
+  './js/farm-manager.js?v=78',
   './js/disease-schemes.js?v=44',
-  './js/admin-panel.js?v=76',
+  './js/admin-panel.js?v=77',
   './js/bullion.js?v=63',
-  './js/platform.js?v=64',
+  './js/platform.js?v=65',
   './js/calc-shell.js?v=66',
   './js/calculator-modes.js?v=56',
   './calculators/',
@@ -55,7 +56,7 @@ self.addEventListener('install', (event) => {
     const response = await fetch(entry, { cache: 'reload' });
     if (!response.ok) throw new Error('Application shell unavailable');
     const html = await response.clone().text();
-    const bundle = [...html.matchAll(/(?:href|src)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)]
+    const bundle = [...html.matchAll(/(?:href|src)="([^"]+\.(?:css|js|png|svg|webp)(?:\?[^"]*)?)"/g)]
       .map((match) => new URL(match[1], entry))
       .filter((url) => url.origin === self.location.origin)
       .map((url) => url.href);

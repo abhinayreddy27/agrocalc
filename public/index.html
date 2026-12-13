@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="agrocalc-build" content="signature-local-v86">
+  <meta name="agrocalc-build" content="agrocalc-studio-local">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#087C50">
   <meta name="description" content="AgroCalc 2.0 - India's All-in-One Kisan & Universal Calculator Platform: 107 offline calculators, live mandi prices, village weather, farm manager, crop disease guide & government schemes in English and Telugu.">
@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="style.css?v=72">
   <link rel="stylesheet" href="css/workspace.css?v=58">
   <link rel="stylesheet" href="css/signature.css?v=70">
+  <link rel="stylesheet" href="css/studio.css?v=2">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -58,7 +59,7 @@
     <aside class="app-sidebar" id="app-sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand-row">
         <div class="sidebar-brand-trigger" id="sidebar-home-btn" role="button" tabindex="0" aria-label="AgroCalc Home">
-          <span class="rail-logo-tile"><img src="icons/signature.svg" class="brand-logo-img" alt="AgroCalc Logo"></span>
+          <span class="rail-logo-tile"><img src="icons/logo.png" class="brand-logo-img" alt="AgroCalc Logo"></span>
           <div class="brand-text-wrap">
             <span class="side-brand-name">AgroCalc</span>
           </div>
@@ -130,7 +131,7 @@
     <header class="app-header slim-header">
       <div class="header-main-bar">
         <div class="header-greeting-wrap" id="brand-home-btn" role="button" tabindex="0" aria-label="AgroCalc Home">
-          <span class="mobile-header-logo"><img src="icons/signature.svg" alt="AgroCalc Logo"></span>
+          <span class="mobile-header-logo"><img src="icons/logo.png" alt="AgroCalc Logo"></span>
           <div class="header-title-stack"><span class="signature-header-name">AgroCalc</span><span id="txt-banner-title" hidden></span><span id="txt-banner-sub" hidden></span></div>
           <span class="brand-title" style="display:none;">AgroCalc</span>
           <span class="brand-subtitle" id="txt-app-sub" style="display:none;">Kisan &amp; Universal Super Calculator</span>
@@ -202,15 +203,21 @@
       <div id="view-dashboard" class="view-active">
         <section class="signature-hero" aria-labelledby="workspace-title">
           <div class="signature-hero-content">
-            <h1 id="workspace-title" data-en="Practical tools for farm and everyday life." data-te="వ్యవసాయం, రోజువారీ లెక్కలు">Practical tools for farm and everyday life.</h1>
-            <p data-en="Find a calculator for land, crops, loans, or everyday expenses." data-te="భూమి, పంటలు, రుణాల లెక్కలు వెతకండి.">Find a calculator for land, crops, loans, or everyday expenses.</p>
+            <h1 id="workspace-title" data-en="Farm, land &amp; money calculations" data-te="పొలం, భూమి, డబ్బు లెక్కలు">Farm, land &amp; money calculations</h1>
+            <p data-en="Find tools for crop sales, land measurements, loans and everyday expenses." data-te="పంట అమ్మకాలు, భూమి కొలతలు, రుణాలు, రోజువారీ ఖర్చుల లెక్కలు.">Find tools for crop sales, land measurements, loans and everyday expenses.</p>
             <div id="signature-home-search"></div>
             <div class="signature-hero-actions">
               <a href="./calculators/" data-en="Browse the directory" data-te="కాలిక్యులేటర్ల జాబితా">Browse the directory</a>
               <button type="button" data-open="tool-calc"><span data-svg-icon="calc" aria-hidden="true"></span><span data-en="Open calculator" data-te="కాలిక్యులేటర్ తెరవండి">Open calculator</span></button>
             </div>
           </div>
-          <img src="images/signature-fields.svg" class="signature-hero-image" width="480" height="340" alt="" aria-hidden="true">
+          <aside class="studio-field-panel" aria-labelledby="studio-field-title">
+            <h2 id="studio-field-title" data-en="Farm desk" data-te="వ్యవసాయ విభాగం">Farm desk</h2>
+            <button type="button" data-platform="farm-manager"><span data-svg-icon="farm" aria-hidden="true"></span><span data-en="My Farm" data-te="నా పొలం">My Farm</span><span aria-hidden="true">↗</span></button>
+            <button type="button" data-platform="weather"><span data-svg-icon="weather" aria-hidden="true"></span><span data-en="Village weather" data-te="గ్రామ వాతావరణం">Village weather</span><span aria-hidden="true">↗</span></button>
+            <button type="button" data-platform="mandi"><span data-svg-icon="wheat" aria-hidden="true"></span><span data-en="Market prices" data-te="మండి ధరలు">Market prices</span><span aria-hidden="true">↗</span></button>
+            <button type="button" data-open="tool-converter"><span data-svg-icon="convert" aria-hidden="true"></span><span data-en="Conversion center" data-te="కొలతల మార్పిడి">Conversion center</span><span aria-hidden="true">↗</span></button>
+          </aside>
         </section>
 
         <div class="signature-discovery">
@@ -1419,18 +1426,18 @@
   <script defer src="js/db.js?v=44"></script>
   <script defer src="js/rates.config.js?v=68"></script>
   <script defer src="js/icons.js?v=44"></script>
-  <script defer src="app.js?v=83"></script>
+  <script defer src="app.js?v=85"></script>
   <script defer src="js/core.js?v=77"></script>
   <script defer src="js/exports.js?v=45"></script>
   <script defer src="js/agri-tools.js?v=44"></script>
   <script defer src="js/extra-tools.js?v=78"></script>
   <script defer src="js/price-compare.js?v=44"></script>
   <script defer src="js/live-agri.js?v=75"></script>
-  <script defer src="js/farm-manager.js?v=77"></script>
+  <script defer src="js/farm-manager.js?v=78"></script>
   <script defer src="js/disease-schemes.js?v=44"></script>
-  <script defer src="js/admin-panel.js?v=76"></script>
+  <script defer src="js/admin-panel.js?v=77"></script>
   <script defer src="js/bullion.js?v=63"></script>
-  <script defer src="js/platform.js?v=64"></script>
+  <script defer src="js/platform.js?v=65"></script>
   <script defer src="js/calculator-modes.js?v=56"></script>
   <script defer src="js/calc-shell.js?v=66"></script>
 </body>

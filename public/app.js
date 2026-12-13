@@ -1285,7 +1285,7 @@ function initLanguage() {
     const searchEl = document.getElementById('tool-search');
     if (searchEl) {
       searchEl.placeholder = lang === 'te'
-        ? 'లెక్కలు వెతకండి (వడ్డీ, EMI)'
+        ? 'లెక్కలు వెతకండి'
         : 'Search calculators';
     }
     document.getElementById('txt-app-sub').textContent = t.appSub;
@@ -8173,6 +8173,13 @@ function mountCalculatorWidget(container, opts = {}) {
         <button class="key num span-2" type="button" data-val="0">0</button>
         <button class="key num" type="button" data-val=".">.</button>
       </div>
+      ${isHome ? '' : `<div class="studio-memory" role="group" aria-label="${isTe ? 'లెక్కల మెమరీ' : 'Calculator memory'}">
+        <button type="button" class="key-agro" data-memory="clear" aria-label="Clear memory">MC</button>
+        <button type="button" class="key-agro" data-memory="recall" aria-label="Recall memory">MR</button>
+        <button type="button" class="key-agro" data-memory="add" aria-label="Add to memory">M+</button>
+        <button type="button" class="key-agro" data-memory="subtract" aria-label="Subtract from memory">M−</button>
+        <span data-memory-status aria-live="polite"></span>
+      </div>`}
 
       <div class="calc-action-bar">
         <button class="btn-copy" type="button" ${isHome ? '' : 'id="btn-calc-copy"'} data-calc-copy="1" style="flex:1;">${icon('copy')} ${isTe ? 'ఫలితం కాపీ' : 'Copy Result'}</button>
@@ -8235,6 +8242,36 @@ function mountCalculatorWidget(container, opts = {}) {
 
   container.querySelectorAll('[data-calc-mode]').forEach((b) => {
     b.addEventListener('click', () => setSciMode(b.dataset.calcMode === 'sci'));
+  });
+  const memoryStatus = container.querySelector('[data-memory-status]');
+  const readMemory = () => STATE.calcMemory ?? 0;
+  const showMemory = () => {
+    if (memoryStatus) memoryStatus.textContent = `${isTe ? 'మెమరీ' : 'Memory'} ${readMemory()}`;
+  };
+  showMemory();
+  container.querySelectorAll('[data-memory]').forEach(button => {
+    button.onclick = () => {
+      const operation = button.dataset.memory;
+      if (operation === 'clear') STATE.calcMemory = 0;
+      else if (operation === 'recall') {
+        const value = String(readMemory());
+        if (/[+−×÷(]$/.test(STATE.calcExpr)) STATE.calcExpr += `(${value})`;
+        else STATE.calcExpr = value;
+        STATE.calcLastExpr = '';
+        update();
+      } else {
+        try {
+          const value = STATE.calcExpr ? safeEvaluateMath(STATE.calcExpr) : Number(STATE.calcResult);
+          const next = readMemory() + (operation === 'subtract' ? -value : value);
+          if (!Number.isFinite(next)) throw new Error();
+          STATE.calcMemory = next;
+        } catch {
+          if (memoryStatus) memoryStatus.textContent = isTe ? 'ముందుగా సరైన లెక్క చేయండి.' : 'Enter a valid calculation first.';
+          return;
+        }
+      }
+      showMemory();
+    };
   });
   container.querySelector('[data-scroll-below="1"]')?.addEventListener('click', () => {
     document.getElementById('bento-home-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -9046,31 +9083,48 @@ function renderCalorieTool(container, isTe) {
 
 
 function renderConverterTool(container, isTe) {
+  const t = (en, te) => isTe ? te : en;
+  const region = window.AGRO_RATES_CONFIG?.unitConstants;
+  const units = {
+    land: { label: ['Telangana land', 'తెలంగాణ భూమి'], values: {
+      'Gajalu (Sq. Yards)': 9, Gunthas: (region?.gunthaSqYd ?? 121) * 9,
+      Acres: region?.acreSqFt ?? 43560, Cents: (region?.centSqYd ?? 48.4) * 9, 'Sq. Feet': 1
+    } },
+    area: { label: ['Metric area', 'మెట్రిక్ విస్తీర్ణం'], values: { 'm²': 1, 'km²': 1e6, 'hectares': 10000, 'sq ft': 0.09290304 } },
+    weight: { label: ['Weight and farm quantities', 'బరువు, పంట పరిమాణాలు'], values: {
+      'Kilogram (KG)': 1000, Gram: 1, Tola: region?.tolaGrams ?? 11.6638038, Quintal: 100000, 'Tonne': 1e6
+    } },
+    length: { label: ['Length', 'పొడవు'], values: { Feet: 0.3048, Inch: 0.0254, Meter: 1, Yard: 0.9144, Kilometer: 1000 } },
+    volume: { label: ['Volume', 'ఘనపరిమాణం'], values: { Liters: 1, Milliliters: 0.001, 'm³': 1000, 'US gal': 3.785411784 } },
+    temperature: { label: ['Temperature', 'ఉష్ణోగ్రత'], values: { '°C': [1, 0], '°F': [5 / 9, -160 / 9], K: [1, -273.15] } },
+    speed: { label: ['Speed', 'వేగం'], values: { 'km/h': 1 / 3.6, 'm/s': 1, mph: 0.44704 } },
+    time: { label: ['Time', 'సమయం'], values: { seconds: 1, minutes: 60, hours: 3600, days: 86400 } },
+    pressure: { label: ['Pressure', 'పీడనం'], values: { Pa: 1, kPa: 1000, bar: 100000, atm: 101325, psi: 6894.757293 } },
+    energy: { label: ['Energy', 'శక్తి'], values: { J: 1, kJ: 1000, Wh: 3600, kWh: 3600000 } },
+    power: { label: ['Power', 'పవర్'], values: { W: 1, kW: 1000, 'mechanical hp': 745.6998716 } },
+    data: { label: ['Data storage', 'డేటా నిల్వ'], values: { bytes: 1, kB: 1000, MB: 1e6, GB: 1e9, KiB: 1024, MiB: 1048576, GiB: 1073741824 } }
+  };
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
-        <h3>${isTe ? '🔄 కొలతల మార్పిడి (Unit Converter)' : '🔄 Universal Unit Converter'}</h3>
-        <p>${isTe ? 'భూమి (గజాలు, గుంటలు, ఎకరాలు), బరువు, పొడవు మరియు ద్రవాలు.' : 'Convert Land, Weight, Length, and Liquid Volume units instantly.'}</p>
+        <h3>${t('Conversion center', 'కొలతల మార్పిడి')}</h3>
+        <p>${t('Switch between measurement systems and Telugu land units.', 'మెట్రిక్, ఇతర కొలతలు, తెలంగాణ భూ ప్రమాణాల మధ్య మార్చండి.')}</p>
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Category:</label><select id="uc-c" class="select-control"><option value="land">Land (Gajalu, Gunthas, Acres)</option><option value="weight">Weight (KG, Grams, Tola)</option><option value="length">Length (Feet, Meter, Inch)</option></select></div>
-        <div class="form-group"><label>From:</label><select id="uc-f" class="select-control"></select></div>
-        <div class="form-group"><label>To:</label><select id="uc-t" class="select-control"></select></div>
+        <div class="form-group"><label for="uc-c">${t('Category', 'వర్గం')}</label><select id="uc-c" class="select-control">${Object.entries(units).map(([id, group]) => `<option value="${id}">${t(...group.label)}</option>`).join('')}</select></div>
+        <div class="form-group"><label for="uc-f">${t('From', 'నుంచి')}</label><select id="uc-f" class="select-control"></select></div>
+        <div class="form-group"><label for="uc-t">${t('To', 'కు')}</label><select id="uc-t" class="select-control"></select></div>
       </div>
-      <div class="form-group" style="margin-top:0.75rem;"><label>Value:</label><input type="number" id="uc-v" class="form-control" value="10"></div>
-      <div class="output-card" style="margin-top:1rem;">
-        <span class="output-hero-label">Converted Result</span>
-        <span class="output-hero-val" id="uc-res">0</span>
+      <div class="form-group" style="margin-top:0.75rem;"><label for="uc-v">${t('Value', 'విలువ')}</label><input type="number" step="any" id="uc-v" class="form-control" value="10"></div>
+      <div class="output-card" id="uc-output" style="margin-top:1rem;">
+        <span class="output-hero-label">${t('Converted result', 'మార్పిడి ఫలితం')}</span>
+        <span class="output-hero-val" id="uc-res" role="status">0</span>
+        <p id="uc-note"></p>
       </div>
+      <div class="studio-conversion-links"><a class="btn-export-pill" href="/#/currency">${t('Currency converter', 'కరెన్సీ మార్పిడి')}</a><a class="btn-export-pill" href="/#/words">${t('Number to words', 'అంకెలు అక్షరాల్లో')}</a></div>
     </div>
   `;
-
-  const UNITS = {
-    land: { 'Gajalu (Sq. Yards)': 9, 'Gunthas': 1089, 'Acres': 43560, 'Cents': 435.6, 'Sq. Feet': 1 },
-    weight: { 'Kilogram (KG)': 1000, 'Gram': 1, 'Tola': 11.6638, 'Quintal': 100000 },
-    length: { 'Feet': 1, 'Inch': 0.0833333, 'Meter': 3.28084, 'Yard': 3 }
-  };
 
   const catSel = document.getElementById('uc-c');
   const fromSel = document.getElementById('uc-f');
@@ -9079,7 +9133,7 @@ function renderConverterTool(container, isTe) {
   const resOut = document.getElementById('uc-res');
 
   function populate() {
-    const list = Object.keys(UNITS[catSel.value] || {});
+    const list = Object.keys(units[catSel.value].values);
     fromSel.innerHTML = list.map(u => `<option value="${u}">${u}</option>`).join('');
     toSel.innerHTML = list.map(u => `<option value="${u}">${u}</option>`).join('');
     if (list.length > 1) toSel.selectedIndex = 1;
@@ -9087,14 +9141,17 @@ function renderConverterTool(container, isTe) {
   }
 
   function convert() {
-    const map = UNITS[catSel.value] || UNITS.land;
-    const fromVal = fromSel.value || Object.keys(map)[0];
-    const toVal = toSel.value || Object.keys(map)[1] || fromVal;
-    const val = parseFloat(valIn.value) || 0;
-    const fromFactor = map[fromVal] || 1;
-    const toFactor = map[toVal] || 1;
-    const ans = (val * fromFactor) / toFactor;
-    resOut.textContent = `${parseFloat(ans.toFixed(4))} ${toVal}`;
+    const map = units[catSel.value].values;
+    const [fromFactor, fromOffset = 0] = [].concat(map[fromSel.value]);
+    const [toFactor, toOffset = 0] = [].concat(map[toSel.value]);
+    const base = valIn.valueAsNumber * fromFactor + fromOffset;
+    const converted = (base - toOffset) / toFactor;
+    const valid = Number.isFinite(converted) && (catSel.value !== 'temperature' || base >= -273.15 - 1e-9);
+    document.getElementById('uc-output').dataset.resultValid = String(valid);
+    resOut.textContent = valid ? `${Number(converted.toPrecision(10))} ${toSel.value}` : '—';
+    document.getElementById('uc-note').textContent = !valid ? t('Enter a number within the supported range.', 'సరైన సంఖ్యను నమోదు చేయండి.')
+      : catSel.value === 'land' ? t('Telangana example: 1 acre = 40 guntas. Local customary units may differ.', 'తెలంగాణ కొలత: 1 ఎకరం = 40 గుంటలు. స్థానిక కొలతలు మారవచ్చు.')
+      : catSel.value === 'data' ? t('kB, MB and GB are decimal. KiB, MiB and GiB are binary.', 'kB, MB, GB దశాంశ ప్రమాణాలు. KiB, MiB, GiB ద్విమాంశ ప్రమాణాలు.') : '';
   }
 
   catSel.addEventListener('change', populate);

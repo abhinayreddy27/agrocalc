@@ -140,6 +140,10 @@ try {
     'pd-rate': '2461', 'pd-expenses': '0' };
   // (120 kg – 1.74 kg of sacks) × 0.98 = 115.8948 kg = 1.158948 quintals.
   interact('paddy', window.renderPaddyTool, paddyWeight, 'btn-run-paddy', 'pd-qnt', '1.16 Qnt (115.89 kg)');
+  interact('converter', window.renderConverterTool, { 'uc-c': 'temperature', 'uc-f': '°F', 'uc-t': '°C', 'uc-v': '212' }, null, 'uc-res', '100 °C');
+  interact('converter', window.renderConverterTool, { 'uc-c': 'energy', 'uc-f': 'kWh', 'uc-t': 'kJ', 'uc-v': '2' }, null, 'uc-res', '7200 kJ');
+  interact('converter', window.renderConverterTool, { 'uc-c': 'data', 'uc-f': 'MiB', 'uc-t': 'bytes', 'uc-v': '1' }, null, 'uc-res', '1048576 bytes');
+  interact('converter', window.renderConverterTool, { 'uc-c': 'temperature', 'uc-f': 'K', 'uc-t': '°C', 'uc-v': '-1' }, null, 'uc-res', '—');
   console.log(`✓ ${[...evidence.values()].flat().length} independent checks across ${evidence.size} calculator implementations`);
 } finally {
   dom.window.close();

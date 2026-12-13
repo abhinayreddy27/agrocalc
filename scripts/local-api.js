@@ -54,6 +54,8 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS news (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS content (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS feedback (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS local_audit (recorded_at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS local_feature (name TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS farm (owner TEXT NOT NULL, profile TEXT NOT NULL, payload TEXT NOT NULL,
       updated TEXT NOT NULL, PRIMARY KEY (owner, profile));
   `);
@@ -79,6 +81,14 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
   const listContent = db.prepare('SELECT payload FROM content ORDER BY rowid DESC LIMIT 200');
   const listFeedback = db.prepare('SELECT payload FROM feedback ORDER BY rowid DESC LIMIT 200');
   const removeNews = db.prepare('DELETE FROM news WHERE id=?');
+  const findFeedback = db.prepare('SELECT payload FROM feedback WHERE id=?');
+  const updateFeedback = db.prepare('UPDATE feedback SET payload=? WHERE id=?');
+  const addAudit = db.prepare('INSERT INTO local_audit VALUES (?, ?, ?)');
+  const listAudit = db.prepare('SELECT recorded_at, actor, action FROM local_audit ORDER BY rowid DESC LIMIT 100');
+  const getFeature = db.prepare('SELECT enabled FROM local_feature WHERE name=?');
+  const updateFeature = db.prepare('INSERT INTO local_feature VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET enabled=excluded.enabled');
+  const audit = (actor, action) => addAudit.run(new Date(now()).toISOString(), actor, action);
+  const weatherEnabled = () => getFeature.get('weather')?.enabled !== 0;
   const items = (query) => query.all().map(({ payload }) => JSON.parse(payload));
 
   function sessionFor(request) {
@@ -100,7 +110,7 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
     if (!read && request.headers.get('origin') !== origin) return deny(403, 'Same-origin request required.');
 
     if (read && route === '/api/weather') {
-      return weather({ request, env: { WEATHERAPI_KEY: env.WEATHERAPI_KEY } });
+      return weather({ request, env: { WEATHERAPI_KEY: weatherEnabled() ? env.WEATHERAPI_KEY : undefined } });
     }
     if (read && ['/api/bullion/latest', '/api/bullion/history', '/api/mandi', '/api/rates'].includes(route)) {
       return Response.json({ ok: false, status: 'disabled', records: [], rates: null,
@@ -136,12 +146,16 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
       const token = randomBytes(32).toString('hex');
       const exp = now() + SESSION_TTL;
       sessions.set(digest(token).toString('hex'), { role: name, exp });
+      audit(name, 'Signed in');
       return Response.json({ ok: true, role: name }, { headers: {
         'Set-Cookie': `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_TTL / 1000}`
       } });
     }
     if (method === 'POST' && route === '/api/admin/logout') {
-      if (session) sessions.delete(session.key);
+      if (session) {
+        sessions.delete(session.key);
+        audit(session.role, 'Signed out');
+      }
       return Response.json({ ok: true }, { headers: {
         'Set-Cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`
       } });
@@ -163,7 +177,28 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
       return deny(route === '/api/farm' ? 401 : 403, 'Local staff sign-in required.');
     }
     if (read && route === '/api/admin/health') {
-      return Response.json({ ok: true, environment: { 'Local SQLite': true, 'WeatherAPI configured': Boolean(env.WEATHERAPI_KEY) }, recentLogs: [] });
+      return Response.json({ ok: true, environment: { 'Local SQLite': true, 'WeatherAPI configured': Boolean(env.WEATHERAPI_KEY?.trim()) },
+        features: { weatherEnabled: weatherEnabled() }, recentLogs: [], audit: session.role === 'admin' ? listAudit.all() : [] });
+    }
+    if (method === 'POST' && route === '/api/admin/features') {
+      if (session.role !== 'admin') return deny(403, 'Administrator access required.');
+      const { data, failure } = await readBody(request);
+      if (failure) return failure;
+      if (data.feature !== 'weather' || typeof data.enabled !== 'boolean') return deny(400, 'Invalid feature setting.');
+      updateFeature.run('weather', Number(data.enabled));
+      audit(session.role, data.enabled ? 'Allowed local weather' : 'Paused local weather');
+      return Response.json({ ok: true });
+    }
+    if (method === 'PATCH' && route === '/api/feedback') {
+      const { data, failure } = await readBody(request);
+      if (failure) return failure;
+      const id = text(data.id, 36);
+      if (!['new', 'resolved'].includes(data.status)) return deny(400, 'Invalid feedback status.');
+      const previous = findFeedback.get(id);
+      if (!previous) return deny(404, 'Feedback not found.');
+      updateFeedback.run(JSON.stringify({ ...JSON.parse(previous.payload), status: data.status }), id);
+      audit(session.role, data.status === 'resolved' ? 'Resolved feedback' : 'Reopened feedback');
+      return Response.json({ ok: true });
     }
     if (route.startsWith('/api/admin/bullion/')) return deny(503, 'Bullion integrations are disabled.');
     if (read && route === '/api/admin/content') return Response.json({ ok: true, items: items(listContent) });
@@ -172,6 +207,7 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
     if (method === 'DELETE' && route === '/api/admin/news') {
       if (session.role !== 'admin') return deny(403, 'Administrator access required.');
       const removed = removeNews.run(url.searchParams.get('id') || '');
+      if (removed.changes) audit(session.role, 'Removed a news article');
       return removed.changes ? Response.json({ ok: true }) : deny(404, 'Article not found.');
     }
 
@@ -189,6 +225,7 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
       const id = randomUUID();
       insertNews.run(id, JSON.stringify({ id, title, content, sub: content, category: data.category,
         tag: text(data.tag, 40), video_url: videoUrl, official_url: officialUrl, created_at: new Date(now()).toISOString() }));
+      audit(session.role, 'Published a news article');
       return Response.json({ ok: true, pushAuthorized: false }, { status: 201 });
     }
 
@@ -202,6 +239,7 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
       }
       const id = randomUUID();
       insertContent.run(id, JSON.stringify({ id, title, item_type: data.itemType, payload: data.payload, enabled: false }));
+      audit(session.role, 'Saved an inactive reference record');
       return Response.json({ ok: true }, { status: 201 });
     }
 
@@ -225,6 +263,7 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
       for (const group of groups) snapshot[group] = data[group] ?? [];
       const syncedAt = new Date(now()).toISOString();
       saveFarm.run(session.role, profile.id, JSON.stringify(snapshot), syncedAt);
+      audit(session.role, 'Saved a farm snapshot');
       return Response.json({ ok: true, dbConnected: true, syncedAt });
     }
     return deny(404, 'Local integration unavailable.');

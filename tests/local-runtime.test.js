@@ -65,14 +65,25 @@ async function checkLocalPreview() {
     const admin = await login('admin', adminPassword);
     const editor = await login('editor', editorPassword);
     const healthy = await status('/api/admin/health', 200, { cookie: admin });
-    assert.equal((await healthy.json()).environment['Local SQLite'], true);
+    const health = await healthy.json();
+    assert.equal(health.environment['Local SQLite'], true);
+    assert.ok(health.audit.some(entry => entry.actor === 'admin' && entry.action === 'Signed in'));
+    assert.deepEqual((await (await status('/api/admin/health', 200, { cookie: editor })).json()).audit, []);
+    await status('/api/admin/features', 403, { method: 'POST', cookie: editor, body: { feature: 'weather', enabled: false } });
+    await status('/api/admin/features', 200, { method: 'POST', cookie: admin, body: { feature: 'weather', enabled: false } });
+    assert.equal((await (await status('/api/admin/health', 200, { cookie: admin })).json()).features.weatherEnabled, false);
+    await status('/api/admin/features', 200, { method: 'POST', cookie: admin, body: { feature: 'weather', enabled: true } });
     await status('/api/admin/bullion/sync', 503, { cookie: admin, method: 'POST' });
     await status('/api/admin/content', 403, { cookie: editor, method: 'POST', body: {} });
     await status('/api/admin/content', 201, { cookie: admin, method: 'POST', body: { itemType: 'calculator', title: 'Fixture', payload: { note: 1 } } });
     assert.equal((await (await status('/api/admin/content', 200, { cookie: admin })).json()).items[0].enabled, false);
     await status('/api/feedback', 201, { method: 'POST', body: { name: 'Fixture', message: 'Validate local storage' } });
     await status('/api/feedback', 403);
-    assert.equal((await (await status('/api/feedback', 200, { cookie: editor })).json()).items.length, 1);
+    const [feedback] = (await (await status('/api/feedback', 200, { cookie: editor })).json()).items;
+    assert.equal(feedback.status, 'new');
+    await status('/api/feedback', 403, { method: 'PATCH', body: { id: feedback.id, status: 'resolved' } });
+    await status('/api/feedback', 200, { method: 'PATCH', cookie: editor, body: { id: feedback.id, status: 'resolved' } });
+    assert.equal((await (await status('/api/feedback', 200, { cookie: admin })).json()).items[0].status, 'resolved');
 
     const article = { title: 'Fixture bulletin', content: 'Local only', category: 'weather', officialUrl: 'https://example.invalid/' };
     await status('/api/admin/news', 400, { cookie: editor, method: 'POST', body: { ...article, officialUrl: 'javascript:alert(1)' } });

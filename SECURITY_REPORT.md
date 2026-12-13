@@ -22,3 +22,6 @@ The latest npm audit reported zero known advisories. Active credentials and priv
 
 The RC4 package was tested on localhost with a disposable staff account. Chromium verified CSP, nosniff and noindex headers, a 403 response for anonymous staff-content access, and literal rendering of markup-like characters in a staff news title. The serverless and SQLite suites also passed role enforcement, cross-origin write rejection, session expiry, throttling and account-scoped farm backups. These checks do not extend to hosted infrastructure or establish complete XSS coverage.
 
+## Local redesign
+
+Local staff activity logs record timestamp, role and a fixed action name. The endpoint only returns the audit list to an administrator. Feedback status updates require authentication and a same-origin request. The local WeatherAPI availability switch requires the administrator role and does not reveal or replace the server secret. It cannot enable bullion or other restricted providers. Tests use temporary accounts and databases.

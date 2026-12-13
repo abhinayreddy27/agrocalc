@@ -11,7 +11,7 @@ const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 
-const navigation = '<nav aria-label="Site"><a href="/">AgroCalc</a><a href="/calculators/">Calculators</a><a href="/gold-silver-rates">Gold and silver</a></nav>';
+const navigation = '<nav aria-label="Site"><a href="/"><img src="/icons/logo.png" width="36" height="36" alt="">AgroCalc</a><a href="/calculators/">Calculators</a><a href="/gold-silver-rates">Gold and silver</a></nav>';
 const policies = '<nav aria-label="Site information"><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/contact/">Contact</a></nav>';
 const urls = ['/', '/gold-silver-rates'];
 
@@ -46,8 +46,9 @@ function page(route, title, description, content) {
   <meta property="og:image" content="${origin}/screenshots/screenshot-wide.png">
   <link rel="icon" href="/icons/favicon.png">
   <link rel="stylesheet" href="/css/workspace.css?v=58">
+  <link rel="stylesheet" href="/css/studio.css?v=2">
 ${route === '/calculators/' ? '  <link rel="stylesheet" href="/css/directory.css?v=1"><script defer src="/js/directory.js?v=1"></script>\n' : ''}</head>
-<body class="agro-workspace">
+<body class="agro-workspace studio-public">
   <a class="workspace-action agro-skip-link" href="#main">Skip to content</a>
   <div class="public-page">
     <header>${navigation.replace(`href="${route}"`, `href="${route}" aria-current="page"`)}</header>

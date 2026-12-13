@@ -10,6 +10,7 @@ const required = [
   'public/index.html',
   'public/gold-silver-rates.html',
   'public/css/tokens.css',
+  'public/css/studio.css',
   'public/style.css',
   'public/app.js',
   'public/sw.js',

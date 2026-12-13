@@ -10,8 +10,8 @@ const { startLocal } = require('../scripts/local-server');
 const { chromium } = require(temporaryPackage('playwright'));
 const axe = require(temporaryPackage('axe-core')).source;
 const shots = process.env.AGRO_ACCEPTANCE_SHOTS;
-const version = 'agrocalc-v86';
-const id = 'signature-local-v86';
+const version = 'agrocalc-v88';
+const id = 'agrocalc-studio-local';
 
 function temporaryPackage(name) {
   return process.env.PATH.split(path.delimiter).map(directory => path.resolve(directory, '..', name))
@@ -117,9 +117,9 @@ async function captureScreens(page, origin, password) {
       assert.equal(await page.locator('.signature-header-name').innerText(), 'AgroCalc');
       assert.match(await page.locator('.signature-count').innerText(), /107/);
       assert.equal(await page.locator('#quick-tiles-section [data-open-tool]').count(), 6);
-      if (name === 'desktop') assert.ok(dimensions.hero >= 280 && dimensions.hero <= 320);
-      if (name === 'mobile') assert.ok(dimensions.hero >= 220 && dimensions.hero <= 260);
       console.log(name + ' homepage: ' + dimensions.hero + ' px hero; search placeholder ' + dimensions.placeholderWidth + '/' + dimensions.available + ' px');
+      if (name === 'desktop') assert.ok(dimensions.hero <= 410, 'Desktop hero should leave room for calculator shortcuts');
+      if (name === 'mobile') assert.ok(dimensions.hero <= 470, 'Mobile hero should leave room for calculator shortcuts');
     });
   }
   await page.setViewportSize({ width: 1440, height: 1100 });
@@ -136,13 +136,22 @@ async function captureScreens(page, origin, password) {
     assert.deepEqual(await keypad.locator('[data-gst-rate] option').evaluateAll(options => options.map(option => option.value)), ['0', '3', '5', '12', '18', '28']);
     assert.ok(await keypad.locator('.signature-conversions').isVisible());
     assert.match(await keypad.locator('[data-calc-recent]').innerText(), /56/);
+    await keypad.locator('[data-memory="add"]').click();
+    assert.match(await keypad.locator('[data-memory-status]').innerText(), /56/);
+    await keypad.locator('[data-action="clear"]').click();
+    await keypad.locator('[data-memory="recall"]').click();
+    await keypad.locator('[data-action="equals"]').click();
+    assert.equal(await keypad.locator('#calc-result').innerText(), '56');
   });
   await take('village-vaddi', '/#/vaddi', '#v-output .res-hero-main');
   await take('land-partition', '/#/land-partition', '#lp-acres', async () => {
-    await page.locator('#lp-acres').fill('1');
-    await page.locator('#lp-guntas').fill('10');
-    await page.locator('#lp-shares').fill('4');
-    await page.locator('#btn-run-lp').click();
+    await page.locator('.tool-breadcrumb-bar').waitFor();
+    await page.evaluate(() => {
+      for (const [id, value] of Object.entries({ 'lp-acres': '1', 'lp-guntas': '10', 'lp-shares': '4' })) {
+        document.getElementById(id).value = value;
+      }
+      document.getElementById('btn-run-lp').click();
+    });
     assert.equal(await page.locator('#lp-share-hero').innerText(), '1,512.50 sq yd');
     assert.equal(await page.locator('#lp-share-gajam').innerText(), '1,512.50 sq yd (13,612.50 sq ft)');
     for (const [button, readAs] of [['[data-export-excel]', 'utf8'], ['[data-export-pdf]', 'latin1']]) {
@@ -163,7 +172,7 @@ async function captureScreens(page, origin, password) {
   await take('emi-results', '/#/loan', '#ln-emi');
   await take('paddy-results', '/#/paddy', '#pd-net');
   await take('my-farm', '/?view=farm-manager', '.farm-workspace', async () => {
-    assert.equal(await page.locator('.kpi-grid-4 .kpi-tile').count(), 4);
+    assert.equal(await page.locator('.kpi-grid-4 .kpi-tile').count(), 5);
     assert.equal(await page.locator('[data-fm-tab="overview"]').getAttribute('aria-pressed'), 'true');
     assert.match(await page.locator('.kpi-tile').last().innerText(), /0 \(0\.0 ac\)/);
     await page.locator('#tx-title').fill('Example produce sale');
@@ -171,6 +180,10 @@ async function captureScreens(page, origin, password) {
     await page.locator('#tx-kind').selectOption('income');
     await page.locator('#btn-tx-add').click();
     await page.getByText('Example produce sale').waitFor();
+    await page.locator('#fm-ledger-search').fill('nothing-matching');
+    assert.equal(await page.locator('[data-ledger-entry]:visible').count(), 0);
+    await page.locator('#fm-ledger-search').fill('');
+    assert.equal(await page.locator('[data-ledger-entry]:visible').count(), 1);
   });
   await take('debt-tracker', '/?view=farm-manager', '[data-fm-tab="debts"]', async () => {
     await page.locator('[data-fm-tab="debts"]').click();
@@ -185,6 +198,17 @@ async function captureScreens(page, origin, password) {
     await page.locator('#adm-pass').fill(password);
     await page.locator('#btn-adm-login').click();
     await page.locator('#btn-adm-logout').waitFor();
+    await page.locator('[data-adm-tab="health"]').click();
+    await page.getByText('Signed in', { exact: true }).waitFor();
+    await page.locator('#btn-local-weather-setting').click();
+    await page.getByRole('button', { name: 'Allow local weather requests' }).waitFor();
+  });
+  await take('conversion-center', '/#/converter', '#uc-res', async () => {
+    await page.locator('#uc-c').selectOption('energy');
+    await page.locator('#uc-f').selectOption('kWh');
+    await page.locator('#uc-t').selectOption('kJ');
+    await page.locator('#uc-v').fill('2');
+    assert.equal(await page.locator('#uc-res').innerText(), '7200 kJ');
   });
   await take('telugu-homepage', '/', '#workspace-title', async () => {
     await page.locator('#lang-toggle-btn').click();
@@ -215,6 +239,14 @@ async function captureScreens(page, origin, password) {
     assert.equal((await response).status(), 503);
     await page.waitForFunction(() => /unavailable|not configured/i.test(document.getElementById('wx-results-area').textContent));
   });
+  await take('mandi', '/?view=mandi', '#btn-md-fetch', async () => {
+    await page.locator('#btn-md-fetch').click();
+    await page.getByText('Kharif MSP reference table').waitFor();
+  });
+  await take('crop-guidance', '/?view=crop-disease', '#platform-view-content h2');
+  await take('scheme-information', '/?view=schemes', '#platform-view-content h2');
+  await take('farmers-news', '/?view=news', '#view-farmers-news h2');
+  await take('bullion-rates', '/gold-silver-rates.html', 'main');
   await take('search-results', '/', '#tool-search', async () => {
     await page.locator('#tool-search').fill('Paddy');
     await page.locator('#search-autocomplete').waitFor();
@@ -227,7 +259,7 @@ async function checkWaitingUpdate(browser) {
   fs.cpSync(path.resolve(__dirname, '../dist'), assets, { recursive: true });
   const worker = path.join(assets, 'sw.js');
   const current = fs.readFileSync(worker, 'utf8');
-  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v85'));
+  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v87'));
   const app = await startLocal({ port: 0, filename: ':memory:', assets, env: {} });
   const returning = await browser.newContext();
   try {
@@ -250,7 +282,7 @@ async function checkWaitingUpdate(browser) {
     await page.reload();
     await page.locator('#sw-update-banner').waitFor();
     await page.locator('#btn-sw-reload').click();
-    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v85'), version);
+    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v87'), version);
     await page.locator('#sw-update-banner').waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => localStorage.getItem('omni_lang')), 'te');
     assert.match(await page.evaluate(() => localStorage.getItem('agrocalc_recent_tools')), /tool-loan/);

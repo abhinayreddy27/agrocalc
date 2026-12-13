@@ -298,6 +298,16 @@
     const totalIncome = txs.filter((t) => t.kind === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
     const totalExpense = txs.filter((t) => t.kind === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
     const netBalance = totalIncome - totalExpense;
+    const outstanding = state.debts.filter(debt => debt.profileId === profile.id)
+      .reduce((sum, debt) => sum + debtOutstandingPaise(debt), 0) / 100;
+    const crops = new Map(farms.map(farm => [farm.id, farm.crop]));
+    const cropTotals = new Map();
+    for (const transaction of visibleTransactions) {
+      const crop = crops.get(transaction.farmId) || t('General ledger', 'సాధారణ ఖాతా');
+      const totals = cropTotals.get(crop) || { income: 0, expense: 0 };
+      totals[transaction.kind === 'income' ? 'income' : 'expense'] += Number(transaction.amount) || 0;
+      cropTotals.set(crop, totals);
+    }
     const dueTasks = tasks.filter((t) => t.status === 'pending' && t.dueDate <= addDaysIso(new Date().toISOString().slice(0, 10), 3));
 
     container.innerHTML = `
@@ -486,6 +496,7 @@
           <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం ఆదాయం' : 'Total Income'}</div><div class="kpi-tile-val">₹${ledgerAmount(totalIncome)}</div></div>
           <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం ఖర్చులు' : 'Total Expenses'}</div><div class="kpi-tile-val">₹${ledgerAmount(totalExpense)}</div></div>
           <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'నికర లాభం / బ్యాలెన్స్' : 'Net Farm Balance'}</div><div class="kpi-tile-val">${netBalance >= 0 ? '₹' : '-₹'}${ledgerAmount(Math.abs(netBalance))}</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${t('Outstanding principal', 'బాకీ అసలు')}</div><div class="kpi-tile-val">₹${ledgerAmount(outstanding)}</div></div>
           <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'నమోదైన పొలాలు' : 'Registered Farms'}</div><div class="kpi-tile-val">${registered.length} (${registered.reduce((a, b) => a + Number(b.areaAcres || 0), 0).toFixed(1)} ac)</div></div>
         </div>
 
@@ -530,18 +541,24 @@
         <div class="platform-card">
           <h4>${isTe ? 'ఆదాయ వ్యయ విశ్లేషణ' : 'Income vs Expense Overview'}</h4>
           ${renderIncomeExpenseChart(totalIncome, totalExpense, t)}
+          <div class="studio-ledger-tools">
           <label class="farm-filter" for="fm-farm-filter">${t('Filter by farm', 'పొలం వారీగా చూడండి')}
             <select id="fm-farm-filter" class="select-control">
               <option value="">${t('All entries', 'అన్ని నమోదులు')}</option>
               ${farms.map(f => `<option value="${f.id}" ${farmFilter === f.id ? 'selected' : ''}>${farmLabel(f)}</option>`).join('')}
             </select>
           </label>
+          <label for="fm-ledger-search">${t('Search transactions', 'లావాదేవీలను వెతకండి')}
+            <input class="form-control" type="search" id="fm-ledger-search" placeholder="${t('Description, category or date', 'వివరాలు, వర్గం లేదా తేదీ')}">
+          </label>
+          </div>
+          <p id="fm-ledger-status" role="status"></p>
           <div class="data-table-wrap" tabindex="0" role="region" aria-label="${t('Transactions', 'లావాదేవీలు')}">
             <table class="agro-table">
               <thead><tr><th>${t('Date', 'తేదీ')}</th><th>${t('Type', 'రకం')}</th><th>${t('Category', 'వర్గం')}</th><th>${t('Description', 'వివరాలు')}</th><th>${t('Amount', 'మొత్తం')}</th><th>${t('Actions', 'చర్యలు')}</th></tr></thead>
               <tbody>
                 ${visibleTransactions.length ? visibleTransactions.map((tx) => `
-                  <tr>
+                  <tr data-ledger-entry>
                     <td>${global.escapeHtml(tx.date)}</td>
                     <td><span class="status-pill ${tx.kind === 'income' ? 'live' : 'unavailable'}">${tx.kind === 'income' ? t('Income', 'ఆదాయం') : t('Expense', 'ఖర్చు')}</span></td>
                     <td>${global.escapeHtml(tx.category)}</td>
@@ -554,12 +571,26 @@
             </table>
           </div>
         </div>
+        <div class="platform-card">
+          <h4>${t('Crop financial summary', 'పంట వారీ ఆదాయ వ్యయాలు')}</h4>
+          ${cropTotals.size ? `<div class="data-table-wrap" tabindex="0" role="region" aria-label="${t('Crop financial summary', 'పంట వారీ ఆదాయ వ్యయాలు')}"><table class="agro-table">
+            <thead><tr><th scope="col">${t('Crop', 'పంట')}</th><th scope="col">${t('Income', 'ఆదాయం')}</th><th scope="col">${t('Expenses', 'ఖర్చులు')}</th><th scope="col">${t('Balance', 'మిగులు')}</th></tr></thead>
+            <tbody>${[...cropTotals].map(([crop, total]) => `<tr><th scope="row">${global.escapeHtml(crop)}</th><td>₹${ledgerAmount(total.income)}</td><td>₹${ledgerAmount(total.expense)}</td><td>₹${ledgerAmount(total.income - total.expense)}</td></tr>`).join('')}</tbody>
+          </table></div>` : `<p>${t('Record income or an expense to see a summary.', 'సారాంశం కోసం ఆదాయం లేదా ఖర్చు నమోదు చేయండి.')}</p>`}
+        </div>
       `;
 
       document.getElementById('fm-farm-filter').onchange = (event) => {
         farmFilter = event.target.value;
         renderFarmManagerView(container);
         document.getElementById('fm-farm-filter').focus();
+      };
+      document.getElementById('fm-ledger-search').oninput = event => {
+        const query = event.target.value.toLowerCase().trim();
+        const rows = [...body.querySelectorAll('[data-ledger-entry]')];
+        rows.forEach(row => { row.hidden = query && !row.textContent.toLowerCase().includes(query); });
+        document.getElementById('fm-ledger-status').textContent = query && !rows.some(row => !row.hidden)
+          ? t('No transactions match your search.', 'మీ శోధనకు లావాదేవీలు దొరకలేదు.') : '';
       };
       document.getElementById('farm-entry-form').onsubmit = (event) => {
         event.preventDefault();
