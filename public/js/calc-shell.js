@@ -1665,7 +1665,14 @@
     hookLanguageAndToolShell();
     initKeyboardShortcuts();
     syncHomeCompactMode();
-    if (dashboard?.classList.contains('view-active')) setActiveNav('home');
+    const openToolId = global.STATE?.currentTool;
+    if (openToolId) setActiveNav(openToolId === 'tool-calc' ? 'calc' : 'all-tools');
+    else if (dashboard?.classList.contains('view-active')) setActiveNav('home');
+    else if (document.querySelector('#view-farmers-news.view-active')) setActiveNav('news');
+    else if (document.querySelector('#view-platform.view-active')) {
+      const view = /^#\/?admin$/i.test(global.location.hash) ? 'admin' : new URLSearchParams(global.location.search).get('view');
+      if (view) setActiveNav(view);
+    }
 
     document.getElementById('btn-hero-explore')?.addEventListener('click', () => openCategoryView('all'));
     document.getElementById('btn-top-dashboard')?.addEventListener('click', () => {

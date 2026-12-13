@@ -62,7 +62,7 @@ module.exports = function verifyRemaining(window, use, check) {
   run('gold-loan', 'GoldLoan', loan, 'btn-run-gl', 'gl-max-loan', '₹44,955');
 
   // 40 guntas divided between two heirs gives 2,420 square yards each.
-  run('land-partition', 'LandPartition', { 'lp-acres': 1, 'lp-guntas': 0, 'lp-shares': 2 }, 'btn-run-lp', 'lp-share-gajam', '2,420 Gajalu (21,780 sq ft)');
+  run('land-partition', 'LandPartition', { 'lp-acres': 1, 'lp-guntas': 0, 'lp-shares': 2 }, 'btn-run-lp', 'lp-share-gajam', '2,420.00 sq yd (21,780.00 sq ft)');
 
   // 4,840 sq yd × 75% / 200 sq yd allows 18 complete plots.
   const land = { 'ly-acres': 1, 'ly-guntas': 0, 'ly-plotsize': 200, 'ly-roads': 20, 'ly-parks': 5, 'ly-util': 0 };
@@ -208,7 +208,7 @@ module.exports = function verifyRemaining(window, use, check) {
   run('gold-chit', 'GoldChit', { 'gc-inst': 1250, 'gc-months': 12, 'gc-gold-rate': 65000 },
     'btn-run-gold-chit', 'gc-weight', '2.50 Grams (~0.21 Tolas)');
   run('land-partition', 'LandPartition', { 'lp-acres': 0, 'lp-guntas': 1, 'lp-shares': 2 }, 'btn-run-lp',
-    'lp-share-gajam', '61 Gajalu (544.5 sq ft)');
+    'lp-share-gajam', '60.50 sq yd (544.50 sq ft)');
   run('grocery', 'Grocery', { 'gr-rate-kg': 80, 'gr-buy-g': 0 }, null, '#gr-output .res-hero-main', '₹ 0');
   run('post-office', 'PostOfficeRD', { 'po-amt': 100 }, 'btn-run-pord', 'po-invested', '₹6,000');
   run('ssy', 'Ssy', { 'ssy-amt': 150000, 'ssy-age': 1 }, 'btn-run-ssy', 'ssy-invested', '₹22,50,000');

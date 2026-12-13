@@ -2441,7 +2441,8 @@ function renderPaddyTool(container, isTe) {
     document.getElementById('pd-tare-kg').textContent = tareKg.toFixed(2) + ' kg';
     document.getElementById('pd-moist-kg').textContent = (afterTareKg - netKg).toFixed(2) + ' kg';
     document.getElementById('pd-net').textContent = formatCurrency(netPayment);
-    document.getElementById('pd-qnt').textContent = `${netQuintals.toFixed(2)} Qnt (${netKg.toFixed(0)} KG)`;
+    const netWeight = `${netQuintals.toFixed(2)} Qnt (${netKg.toFixed(2)} kg)`;
+    document.getElementById('pd-qnt').textContent = netWeight;
     document.getElementById('pd-gross').textContent = formatCurrency(grossRevenue);
     document.getElementById('pd-exp-out').textContent = formatCurrency(expenses);
     document.getElementById('pd-rice').textContent = `${riceYield.toFixed(2)} Qnt`;
@@ -2451,7 +2452,7 @@ function renderPaddyTool(container, isTe) {
       `-----------------------------------\n` +
       `Total Bags: ${bags} (${bagKg} KG bags)\n` +
       `Gross weight: ${grossKg.toFixed(2)} kg | Tare: ${tareKg.toFixed(2)} kg | Moisture cut: ${(afterTareKg - netKg).toFixed(2)} kg\n` +
-      `Net Billable Weight: ${netQuintals.toFixed(2)} Quintals (${netKg.toFixed(0)} KG)\n` +
+      `Net Billable Weight: ${netWeight}\n` +
       `MSP Rate: ₹${rate.toLocaleString()} / Quintal\n` +
       `Gross MSP Value: ${formatCurrency(grossRevenue)}\n` +
       `Expenses (Hamali/Transport): -${formatCurrency(expenses)}\n` +
@@ -13413,6 +13414,10 @@ function renderLandPartitionTool(container, isTe) {
             <span class="breakdown-val" id="lp-share-gajam">0 Gajalu</span>
           </div>
           <div class="breakdown-item">
+            <span class="breakdown-label">${isTe ? 'వాటా (ఎకరాలు, గుంటలు)' : 'Per Share (Acres and Guntas)'}</span>
+            <span class="breakdown-val" id="lp-share-acres-guntas"></span>
+          </div>
+          <div class="breakdown-item">
             <span class="breakdown-label">${isTe ? 'రోడ్డు ముఖభాగం (Frontage)' : 'Road Frontage / Share'}</span>
             <span class="breakdown-val" id="lp-share-front">0 Feet</span>
           </div>
@@ -13463,21 +13468,34 @@ function renderLandPartitionTool(container, isTe) {
     const compensation = diff / 2;
     const extraGajam = bkRate > 0 ? (compensation / bkRate) : 0;
 
-    const shareAcresPart = Math.floor(shareGuntas / acreGuntas);
-    const shareGuntasPart = (shareGuntas % acreGuntas).toFixed(1);
+    const decimal = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const roundedShareGuntas = Math.round(shareGuntas * 100) / 100;
+    const shareAcresPart = Math.floor(roundedShareGuntas / acreGuntas);
+    const shareGuntasPart = decimal.format(roundedShareGuntas % acreGuntas);
+    const mixedShare = `${shareAcresPart} ac ${shareGuntasPart} guntas`;
+    const shareYards = `${decimal.format(shareGajam)} sq yd`;
+    const shareArea = `${shareYards} (${decimal.format(shareGajam * 9)} sq ft)`;
+    const totalArea = `${acres} ac ${guntas} guntas (${decimal.format(totalGajam)} sq yd)`;
+    const frontage = `${decimal.format(shareFrontage)} ft`;
+    const frontAmount = `₹${decimal.format(frontVal)}`;
+    const backAmount = `₹${decimal.format(backVal)}`;
+    const cashAmount = `₹${decimal.format(compensation)}`;
+    const compensationText = bkRate > 0 && compensation > 0
+      ? `${cashAmount} (or +${decimal.format(extraGajam)} sq yd to back share)` : cashAmount;
 
-    document.getElementById('lp-share-hero').textContent = `${shareAcresPart} Ac ${shareGuntasPart} Gts (${Math.round(shareGajam)} Gajalu)`;
-    document.getElementById('lp-tot-land').textContent = `${acres} Ac ${guntas} Gts (${Math.round(totalGajam).toLocaleString()} Gajalu)`;
-    document.getElementById('lp-share-gajam').textContent = `${Math.round(shareGajam).toLocaleString()} Gajalu (${(shareGajam * 9).toLocaleString()} sq ft)`;
-    document.getElementById('lp-share-front').textContent = `${shareFrontage.toFixed(1)} Feet Road Facing`;
-    document.getElementById('lp-fr-val').textContent = formatCurrency(frontVal);
-    document.getElementById('lp-bk-val').textContent = formatCurrency(backVal);
-    document.getElementById('lp-comp-cash').textContent = `${formatCurrency(compensation)} (or +${Math.round(extraGajam)} Gajalu back plot)`;
+    document.getElementById('lp-share-hero').textContent = shareYards;
+    document.getElementById('lp-tot-land').textContent = totalArea;
+    document.getElementById('lp-share-gajam').textContent = shareArea;
+    document.getElementById('lp-share-acres-guntas').textContent = mixedShare;
+    document.getElementById('lp-share-front').textContent = frontage;
+    document.getElementById('lp-fr-val').textContent = frontAmount;
+    document.getElementById('lp-bk-val').textContent = backAmount;
+    document.getElementById('lp-comp-cash').textContent = compensationText;
     document.getElementById('lp-output').style.display = 'flex';
 
-    saveHistory(`Land Partition: ${acres}A ${guntas}G / ${shares} Shares`, `Per share: ${shareGuntas.toFixed(1)} Guntas (${Math.round(shareGajam)} Gajalu)`);
+    saveHistory(`Land Partition: ${acres}A ${guntas}G / ${shares} Shares`, `Per share: ${shareArea}`);
 
-    const summary = `👨‍👩‍👦 Joint Land Partition:\nTotal Land: ${acres} Acres ${guntas} Guntas (${totalGajam.toLocaleString()} Gajalu)\nDivided among: ${shares} Shares\n👉 Each Share Area: ${shareAcresPart} Ac ${shareGuntasPart} Guntas (${Math.round(shareGajam)} Gajalu)\nRoad Frontage: ${shareFrontage.toFixed(1)} Feet per share\nCompensation (Front vs Back): Front owner pays ${formatCurrency(compensation)} cash to Back owner.`;
+    const summary = `Joint Land Partition\nTotal land: ${totalArea}\nShares: ${shares}\nPer share: ${shareArea} · ${mixedShare}\nRoad frontage per share: ${frontage}\nFront share value: ${frontAmount}\nBack share value: ${backAmount}\nCompensation to back share: ${compensationText}`;
     document.getElementById('lp-copy').onclick = () => copyText(summary);
     document.getElementById('lp-share').onclick = () => shareWhatsApp(summary);
   });

@@ -96,3 +96,13 @@ npm run dev:local
 - The app saves staff articles, feedback, inactive content records and authenticated farm snapshots in `.agrocalc-local/agrocalc.sqlite`. Save a farm snapshot, download it from Farm Manager, then use normal **Import Backup** in a separate browser profile to test recovery. Browser data is scoped to the exact origin. Use the app export and restore controls to transfer existing records from another port.
 - To roll back locally, stop the server, retain `.env.local`, and back up the closed SQLite database and app data. Rebuild and restart the previous known-good source in its own checkout. Keep the current SQLite backup available for this local version. The localhost server is for owner review and is bound to loopback.
 - Hosted deployment is paused. The earlier preview and production procedures apply only after fresh owner authorization. Keep hosted staff and farm synchronization disabled until a separate identity and ownership backend passes staging tests. Record the currently active production deployment before any future release so it can be restored independently of the local SQLite database.
+
+For local configuration, copy `.env.example` to `.env.local` and edit it on your computer. Fill in only the features you want to enable:
+
+```dotenv
+WEATHERAPI_KEY=
+AGRO_LOCAL_ADMIN_PASSWORD=
+AGRO_LOCAL_EDITOR_PASSWORD=
+```
+
+SQLite creates its file automatically on first startup. Use **My Farm → Export JSON** to back up device records, including debts and payments. Use **Import JSON/CSV** with the JSON backup to restore the full set. For a local database snapshot, sign in as staff first, then use **Save local snapshot** and **Download database backup**. For a full SQLite backup, stop the local server before copying the database and store the copy privately. Browser favorites, history and settings have a separate export in Settings.

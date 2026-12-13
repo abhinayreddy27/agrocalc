@@ -10,8 +10,8 @@ const { startLocal } = require('../scripts/local-server');
 const { chromium } = require(temporaryPackage('playwright'));
 const axe = require(temporaryPackage('axe-core')).source;
 const shots = process.env.AGRO_ACCEPTANCE_SHOTS;
-const version = 'agrocalc-v84';
-const id = 'signature-local-v84';
+const version = 'agrocalc-v86';
+const id = 'signature-local-v86';
 
 function temporaryPackage(name) {
   return process.env.PATH.split(path.delimiter).map(directory => path.resolve(directory, '..', name))
@@ -87,14 +87,39 @@ async function captureScreens(page, origin, password) {
     if (ready) await page.locator(ready).first().waitFor();
     if (action) await action();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.join(shots, name + '.jpg'), type: 'jpeg', quality: 86, animations: 'disabled', fullPage: name === 'my-farm' });
+  };
+  const homepageMetrics = () => page.evaluate(() => {
+    const input = document.querySelector('#signature-home-search input');
+    const style = getComputedStyle(input);
+    const context = document.createElement('canvas').getContext('2d');
+    context.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+    return {
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      placeholderWidth: Math.ceil(context.measureText(input.placeholder).width),
+      available: Math.floor(input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)),
+      hero: Math.round(document.querySelector('.signature-hero').getBoundingClientRect().height)
+    };
+  });
+  const setTheme = async theme => {
+    await page.locator('#btn-settings-open').click();
+    await page.locator('[data-theme-choice="' + theme + '"]').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
   };
   for (const [name, width, height] of [['desktop',1440,900],['mobile',390,844],['tablet',768,1024]]) {
     await page.setViewportSize({ width, height });
     await take(name + '-homepage', '/', '#workspace-title', async () => {
-      const dimensions = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
-      assert.ok(dimensions[0] <= dimensions[1], name + ' homepage overflow');
+      const dimensions = await homepageMetrics();
+      assert.equal(dimensions.overflow, false, name + ' homepage overflow');
+      assert.ok(dimensions.placeholderWidth <= dimensions.available, name + ' search placeholder clips');
+      assert.equal(await page.locator('.signature-header-name').innerText(), 'AgroCalc');
+      assert.match(await page.locator('.signature-count').innerText(), /107/);
       assert.equal(await page.locator('#quick-tiles-section [data-open-tool]').count(), 6);
+      if (name === 'desktop') assert.ok(dimensions.hero >= 280 && dimensions.hero <= 320);
+      if (name === 'mobile') assert.ok(dimensions.hero >= 220 && dimensions.hero <= 260);
+      console.log(name + ' homepage: ' + dimensions.hero + ' px hero; search placeholder ' + dimensions.placeholderWidth + '/' + dimensions.available + ' px');
     });
   }
   await page.setViewportSize({ width: 1440, height: 1100 });
@@ -106,10 +131,40 @@ async function captureScreens(page, origin, password) {
     await page.keyboard.type('7*8');
     await page.keyboard.press('Enter');
     assert.equal(await keypad.locator('#calc-result').innerText(), '56');
+    assert.equal(await keypad.locator('#calc-expression').innerText(), '7 × 8');
+    assert.equal(await page.locator('.app-sidebar [data-open="tool-calc"]').getAttribute('aria-current'), 'page');
+    assert.deepEqual(await keypad.locator('[data-gst-rate] option').evaluateAll(options => options.map(option => option.value)), ['0', '3', '5', '12', '18', '28']);
+    assert.ok(await keypad.locator('.signature-conversions').isVisible());
+    assert.match(await keypad.locator('[data-calc-recent]').innerText(), /56/);
+  });
+  await take('village-vaddi', '/#/vaddi', '#v-output .res-hero-main');
+  await take('land-partition', '/#/land-partition', '#lp-acres', async () => {
+    await page.locator('#lp-acres').fill('1');
+    await page.locator('#lp-guntas').fill('10');
+    await page.locator('#lp-shares').fill('4');
+    await page.locator('#btn-run-lp').click();
+    assert.equal(await page.locator('#lp-share-hero').innerText(), '1,512.50 sq yd');
+    assert.equal(await page.locator('#lp-share-gajam').innerText(), '1,512.50 sq yd (13,612.50 sq ft)');
+    for (const [button, readAs] of [['[data-export-excel]', 'utf8'], ['[data-export-pdf]', 'latin1']]) {
+      const download = page.waitForEvent('download');
+      await page.locator(button).click();
+      assert.match(fs.readFileSync(await (await download).path(), readAs), /1,512\.50 sq yd/);
+    }
+    const share = await page.evaluate(() => {
+      let url;
+      const open = window.open;
+      window.open = value => { url = value; };
+      try { document.getElementById('lp-share').click(); } finally { window.open = open; }
+      return new URL(url).searchParams.get('text');
+    });
+    assert.match(share, /1,512\.50 sq yd \(13,612\.50 sq ft\)/);
+    console.log('Land Partition precision matches screen, PDF, Excel and WhatsApp share payload');
   });
   await take('emi-results', '/#/loan', '#ln-emi');
   await take('paddy-results', '/#/paddy', '#pd-net');
   await take('my-farm', '/?view=farm-manager', '.farm-workspace', async () => {
+    assert.equal(await page.locator('.kpi-grid-4 .kpi-tile').count(), 4);
+    assert.equal(await page.locator('[data-fm-tab="overview"]').getAttribute('aria-pressed'), 'true');
     assert.match(await page.locator('.kpi-tile').last().innerText(), /0 \(0\.0 ac\)/);
     await page.locator('#tx-title').fill('Example produce sale');
     await page.locator('#tx-amount').fill('1250.50');
@@ -134,13 +189,25 @@ async function captureScreens(page, origin, password) {
   await take('telugu-homepage', '/', '#workspace-title', async () => {
     await page.locator('#lang-toggle-btn').click();
     await page.waitForFunction(() => document.documentElement.lang === 'te');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const dimensions = await homepageMetrics();
+    assert.equal(dimensions.overflow, false);
+    assert.ok(dimensions.placeholderWidth <= dimensions.available, 'Telugu search placeholder clips');
   });
-  await take('dark-mode', '/', '#workspace-title', async () => {
-    await page.locator('#lang-toggle-btn').click();
-    await page.locator('#btn-settings-open').click();
-    await page.locator('[data-theme-choice="dark"]').click();
-    await page.keyboard.press('Escape');
-  });
+  await page.locator('#lang-toggle-btn').click();
+  for (const theme of ['dark', 'amoled', 'sunlight']) {
+    await take(theme + '-mode', '/', '#workspace-title', async () => {
+      await setTheme(theme);
+      const mobile = await homepageMetrics();
+      assert.equal(mobile.overflow, false, theme + ' mobile overflow');
+      assert.ok(mobile.placeholderWidth <= mobile.available, theme + ' mobile search placeholder clips');
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      assert.equal((await homepageMetrics()).overflow, false, theme + ' desktop overflow');
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  await setTheme('light');
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await take('weather-unavailable', '/?view=weather', '#wx-village-input', async () => {
     await page.locator('#wx-village-input').fill('Suryapet');
     const response = page.waitForResponse(item => item.url().includes('/api/weather'));
@@ -160,7 +227,7 @@ async function checkWaitingUpdate(browser) {
   fs.cpSync(path.resolve(__dirname, '../dist'), assets, { recursive: true });
   const worker = path.join(assets, 'sw.js');
   const current = fs.readFileSync(worker, 'utf8');
-  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v83'));
+  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v85'));
   const app = await startLocal({ port: 0, filename: ':memory:', assets, env: {} });
   const returning = await browser.newContext();
   try {
@@ -183,7 +250,7 @@ async function checkWaitingUpdate(browser) {
     await page.reload();
     await page.locator('#sw-update-banner').waitFor();
     await page.locator('#btn-sw-reload').click();
-    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v83'), version);
+    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v85'), version);
     await page.locator('#sw-update-banner').waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => localStorage.getItem('omni_lang')), 'te');
     assert.match(await page.evaluate(() => localStorage.getItem('agrocalc_recent_tools')), /tool-loan/);
@@ -255,7 +322,22 @@ async function checkWaitingUpdate(browser) {
     await page.addScriptTag({ content: axe });
     const issues = await page.evaluate(async () => (await axe.run()).violations.map(issue => issue.id));
     console.log('Directory Telugu search passed; axe violations: ' + JSON.stringify(issues));
-    await captureScreens(page, app.origin, password);
+    if (shots) {
+      const screenshotContext = await browser.newContext();
+      try {
+        await screenshotContext.route('https://open.er-api.com/v6/latest/USD', route => route.abort());
+        const screenshotPage = await screenshotContext.newPage();
+        screenshotPage.setDefaultTimeout(10000);
+        await screenshotPage.goto(app.origin);
+        assert.equal(await screenshotPage.locator('meta[name="agrocalc-build"]').getAttribute('content'), id);
+        await screenshotPage.waitForFunction(() => !!navigator.serviceWorker.controller);
+        assert.equal(await screenshotPage.locator('#sw-update-banner').isVisible(), false);
+        console.log('Screenshot context: fresh profile on ' + app.origin + ' with ' + id);
+        await captureScreens(screenshotPage, app.origin, password);
+      } finally {
+        await screenshotContext.close();
+      }
+    }
     const telugu = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await telugu.addInitScript(() => localStorage.setItem('omni_lang', 'te'));
     try {

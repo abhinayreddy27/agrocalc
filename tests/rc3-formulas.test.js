@@ -130,11 +130,16 @@ try {
   interact('dharani', window.renderDharaniTool, { ...land, 'dh-val': '0' }, 'btn-run-dh', 'dh-output', 'Hidden');
   interact('dharani', window.renderDharaniTool, { ...land, 'dh-val': '-1' }, 'btn-run-dh', 'dh-output', 'Hidden');
   const partition = { 'lp-acres': '1', 'lp-guntas': '10', 'lp-shares': '4', 'lp-road': '0', 'lp-fr-rate': '0', 'lp-bk-rate': '0' };
-  interact('land-partition', window.renderLandPartitionTool, partition, 'btn-run-lp', 'lp-share-gajam', '1,513 Gajalu (13,612.5 sq ft)');
+  interact('land-partition', window.renderLandPartitionTool, partition, 'btn-run-lp', 'lp-share-gajam', '1,512.50 sq yd (13,612.50 sq ft)');
+  interact('land-partition', window.renderLandPartitionTool, { ...partition, 'lp-fr-rate': '2.5', 'lp-bk-rate': '2' }, 'btn-run-lp', 'lp-comp-cash', '₹378.13 (or +189.06 sq yd to back share)');
   interact('land-partition', window.renderLandPartitionTool, { ...partition, 'lp-shares': '0' }, 'btn-run-lp', 'lp-output', 'Hidden');
   interact('land-partition', window.renderLandPartitionTool, { ...partition, 'lp-shares': '2.5' }, 'btn-run-lp', 'lp-output', 'Hidden');
   interact('land-partition', window.renderLandPartitionTool, { ...partition, 'lp-acres': '1e308' }, 'btn-run-lp', 'lp-output', 'Hidden');
   interact('layout', window.renderLayoutTool, { 'ly-acres': '1e308', 'ly-guntas': '0' }, 'btn-run-ly', 'ly-output', 'Hidden');
+  const paddyWeight = { 'pd-bags': '3', 'pd-weight': '40', 'pd-tare': '580', 'pd-moisture': '2',
+    'pd-rate': '2461', 'pd-expenses': '0' };
+  // (120 kg – 1.74 kg of sacks) × 0.98 = 115.8948 kg = 1.158948 quintals.
+  interact('paddy', window.renderPaddyTool, paddyWeight, 'btn-run-paddy', 'pd-qnt', '1.16 Qnt (115.89 kg)');
   console.log(`✓ ${[...evidence.values()].flat().length} independent checks across ${evidence.size} calculator implementations`);
 } finally {
   dom.window.close();
