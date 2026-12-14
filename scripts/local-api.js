@@ -3,6 +3,7 @@
 const { createHash, randomBytes, randomUUID, timingSafeEqual } = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const { onRequestGet: weather } = require('../functions/api/weather.ts');
+const { createIbjaRetailReader } = require('./ibja-retail');
 
 const COOKIE = 'agro_local_staff';
 const SESSION_TTL = 4 * 60 * 60 * 1000;
@@ -48,6 +49,7 @@ async function readBody(request) {
 }
 
 function localApi({ filename, origin, env = process.env, now = Date.now }) {
+  const readIbjaRetail = createIbjaRetailReader({ now });
   const db = new DatabaseSync(filename);
   db.exec(`
     PRAGMA journal_mode=WAL;
@@ -111,6 +113,10 @@ function localApi({ filename, origin, env = process.env, now = Date.now }) {
 
     if (read && route === '/api/weather') {
       return weather({ request, env: { WEATHERAPI_KEY: weatherEnabled() ? env.WEATHERAPI_KEY : undefined } });
+    }
+    if (read && route === '/api/bullion/retail' && env.AGRO_LOCAL_IBJA_RETAIL === '1') {
+      const quote = await readIbjaRetail();
+      return Response.json(quote, { status: quote.ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
     }
     if (read && ['/api/bullion/latest', '/api/bullion/history', '/api/mandi', '/api/rates'].includes(route)) {
       return Response.json({ ok: false, status: 'disabled', records: [], rates: null,

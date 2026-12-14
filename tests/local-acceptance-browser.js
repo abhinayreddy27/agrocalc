@@ -10,8 +10,8 @@ const { startLocal } = require('../scripts/local-server');
 const { chromium } = require(temporaryPackage('playwright'));
 const axe = require(temporaryPackage('axe-core')).source;
 const shots = process.env.AGRO_ACCEPTANCE_SHOTS;
-const version = 'agrocalc-v88';
-const id = 'agrocalc-studio-local';
+const version = 'agrocalc-v98';
+const id = 'agrocalc-compact-local';
 
 function temporaryPackage(name) {
   return process.env.PATH.split(path.delimiter).map(directory => path.resolve(directory, '..', name))
@@ -213,7 +213,10 @@ async function captureScreens(page, origin, password) {
   await take('telugu-homepage', '/', '#workspace-title', async () => {
     await page.locator('#lang-toggle-btn').click();
     await page.waitForFunction(() => document.documentElement.lang === 'te');
+    assert.ok((await page.locator('.calculator-first-home').boundingBox()).height <= 160);
     await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok((await page.locator('.calculator-first-home').boundingBox()).height <= 185);
+    assert.equal(await page.locator('.studio-field-photo').count(), 0);
     const dimensions = await homepageMetrics();
     assert.equal(dimensions.overflow, false);
     assert.ok(dimensions.placeholderWidth <= dimensions.available, 'Telugu search placeholder clips');
@@ -259,7 +262,7 @@ async function checkWaitingUpdate(browser) {
   fs.cpSync(path.resolve(__dirname, '../dist'), assets, { recursive: true });
   const worker = path.join(assets, 'sw.js');
   const current = fs.readFileSync(worker, 'utf8');
-  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v87'));
+  fs.writeFileSync(worker, current.replace(version, 'agrocalc-v97'));
   const app = await startLocal({ port: 0, filename: ':memory:', assets, env: {} });
   const returning = await browser.newContext();
   try {
@@ -282,7 +285,7 @@ async function checkWaitingUpdate(browser) {
     await page.reload();
     await page.locator('#sw-update-banner').waitFor();
     await page.locator('#btn-sw-reload').click();
-    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v87'), version);
+    await page.waitForFunction(async version => (await caches.keys()).includes(version) && !(await caches.keys()).includes('agrocalc-v97'), version);
     await page.locator('#sw-update-banner').waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => localStorage.getItem('omni_lang')), 'te');
     assert.match(await page.evaluate(() => localStorage.getItem('agrocalc_recent_tools')), /tool-loan/);
@@ -301,7 +304,9 @@ async function checkWaitingUpdate(browser) {
   const password = randomBytes(30).toString('hex');
   const app = await startLocal({ port: Number(process.env.AGRO_ACCEPTANCE_PORT || 4222), filename: ':memory:',
     env: { AGRO_LOCAL_ADMIN_PASSWORD: password } });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({
+    args: ['--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND']
+  });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   let fxCalls = 0;
   await context.route('https://open.er-api.com/v6/latest/USD', async route => {
@@ -320,6 +325,54 @@ async function checkWaitingUpdate(browser) {
     assert.equal(await page.locator('#sw-update-banner').isVisible(), false);
     console.log('Clean browser: ' + id + ' at ' + app.origin + ' with ' + version);
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('omni_live_rates') || '{}').forexRates?.INR === 84);
+    const fxLabel = await page.locator('#cm-usd-time').innerText();
+    assert.match(fxLabel, /Next check \d{2}:\d{2}:\d{2}/);
+    await page.waitForFunction((label) => document.getElementById('cm-usd-time').textContent !== label, fxLabel);
+    assert.equal(fxCalls, 1, 'The countdown should run without another provider request');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.bottom-nav [data-nav="tools"]').click();
+    await page.locator('#directory-title').waitFor();
+    assert.equal(await page.locator('.signature-hero').isVisible(), false);
+    assert.equal(await page.locator('#category-tools-view .dir-result-count').innerText(), '107 calculators');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    const directoryInput = page.locator('#dir-search-input');
+    await page.keyboard.press('/');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'dir-search-input');
+    await directoryInput.fill('వడ్డీ vaddi');
+    await page.locator('#category-tools-view [data-open="tool-vaddi"]').waitFor();
+    await directoryInput.fill('no-such-tool-123');
+    await page.getByText('No matching calculators found.').waitFor();
+    await page.locator('#btn-reset-dir-filters').click();
+    assert.equal(await directoryInput.inputValue(), '');
+    await page.locator('#category-tools-view [data-cat-chip="land"]').click();
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.catChip), 'land');
+    await page.locator('#category-tools-view [data-open="tool-land-partition"]').click();
+    await page.waitForURL('**/#/land-partition');
+    await page.keyboard.press('Escape');
+    await page.locator('#directory-title').waitFor();
+    assert.equal(await page.locator('#category-tools-view [data-cat-chip="land"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('.bottom-nav [data-nav="home"]').click();
+    await page.locator('.signature-hero').waitFor();
+    assert.equal(await page.locator('#directory-title').isVisible(), false);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    console.log('Mobile directory, mixed-language search, filter reset, keyboard focus and back navigation passed');
+    await page.goto(app.origin + '/?tool=vaddi');
+    await page.locator('#v-start').fill('');
+    assert.equal(await page.locator('#v-output .res-hero-main').count(), 0);
+    await page.getByText('Enter both the start and settlement dates.').waitFor();
+    await page.locator('#v-mode').selectOption('direct');
+    assert.equal(await page.locator('#v-add-repay').isDisabled(), true);
+    await page.locator('#v-m-direct').fill('-1');
+    await page.locator('#v-m-direct').press('Tab');
+    assert.match(await page.locator('#v-output').innerText(), /Months and days must be zero or greater/);
+    await page.goto(app.origin + '/gold-silver-rates.html');
+    await page.getByRole('link', { name: 'Enter a local quote' }).waitFor();
+    await page.locator('#jc-rate').fill('50000');
+    assert.match(await page.locator('#jc-output').innerText(), /55,105/);
+    await page.locator('#lang-toggle-btn').click();
+    await page.getByText('మీరు నమోదు చేసిన ధర', { exact: true }).waitFor();
+    assert.equal(await page.locator('#jc-rate').inputValue(), '50000');
+    await page.locator('#lang-toggle-btn').click();
     await page.goto(app.origin + '/#/currency');
     await page.locator('#cr-v').fill('2');
     await page.locator('#btn-run-cr').click();
@@ -327,6 +380,15 @@ async function checkWaitingUpdate(browser) {
     await page.reload();
     await page.locator('#cr-res').waitFor();
     assert.equal(fxCalls, 1, 'FX cache should avoid refetching the dataset before the provider update');
+    await page.getByText('Currency search and shortcuts', { exact: true }).click();
+    await page.locator('#cr-search').fill('Japan');
+    await page.locator('.currency-more .preset-pill').filter({ hasText: 'USD' }).click();
+    assert.equal(await page.locator('#cr-from').inputValue(), 'USD');
+    assert.equal(await page.locator('#cr-to').inputValue(), 'INR');
+    assert.equal(await page.locator('#cr-search').inputValue(), '');
+    await page.locator('#btn-swap-curr').click();
+    assert.equal(await page.locator('#cr-from').inputValue(), 'INR');
+    assert.equal(await page.locator('#cr-to').inputValue(), 'USD');
     await page.goto(app.origin + '/?view=mandi');
     await page.locator('#btn-md-fetch').click();
     await page.getByText('Kharif MSP reference table').waitFor();

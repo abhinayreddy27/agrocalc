@@ -679,8 +679,32 @@ function initLiveRatesEngine() {
   });
 
   setInterval(() => {
-    if (navigator.onLine) fetchLiveRates(false);
+    if (!document.hidden && navigator.onLine) fetchLiveRates(false);
   }, 5 * 60 * 1000);
+  setInterval(() => {
+    if (document.hidden) return;
+    updateRateFreshness();
+    if (navigator.onLine && LIVE_RATES.forexRefreshAt && Date.now() >= LIVE_RATES.forexRefreshAt) {
+      fetchLiveRates(false);
+    }
+  }, 1000);
+}
+
+function updateRateFreshness() {
+  const usdTime = document.getElementById('cm-usd-time');
+  const published = Date.parse(LIVE_RATES.forexUpdatedAt);
+  if (!usdTime || !LIVE_RATES.usd_inr || !Number.isFinite(published)) return;
+  const isTe = STATE.lang === 'te';
+  const date = new Date(published).toLocaleString(isTe ? 'te-IN' : 'en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'medium' });
+  const remaining = Math.ceil((LIVE_RATES.forexRefreshAt - Date.now()) / 1000);
+  const countdown = remaining > 0 && navigator.onLine
+    ? ' · ' + (isTe ? 'తదుపరి తనిఖీ' : 'Next check') + ' ' + [
+      Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60
+    ].map((value) => String(value).padStart(2, '0')).join(':')
+    : '';
+  const isCached = LIVE_RATES.forexStatus !== 'live';
+  const prefix = isCached ? (isTe ? 'సేవ్ చేసిన ధర' : 'Cached rate') : (isTe ? 'ప్రచురణ' : 'Published');
+  usdTime.textContent = prefix + ' ' + date + ' IST' + countdown;
 }
 
 function updateLiveRatesUI() {
@@ -695,7 +719,7 @@ function updateLiveRatesUI() {
   const sourceText = document.getElementById('live-source-text');
 
   const isForexLive = LIVE_RATES.forexStatus === 'live';
-  const isForexCached = LIVE_RATES.forexStatus === 'cached' && Boolean(LIVE_RATES.usd_inr);
+  const isForexCached = ['cached', 'offline'].includes(LIVE_RATES.forexStatus) && Boolean(LIVE_RATES.forexUpdatedAt);
   const isBullionVerified = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live';
   const isBullionCached = LIVE_RATES.bullionStatus === 'cached' && Boolean(LIVE_RATES.gold_24k_10g);
   const isBullionLive = isBullionVerified || isBullionCached;
@@ -749,6 +773,7 @@ function updateLiveRatesUI() {
     if (cmUsdTime) {
       cmUsdTime.textContent = isForexCached ? 'Cached exchange rate'
         : isForexLive ? LIVE_RATES.forexSource : 'Exchange rate unavailable';
+      updateRateFreshness();
     }
 
     const showMandi = (quote, cached = false) => {
@@ -758,15 +783,19 @@ function updateLiveRatesUI() {
         : 'Market quote unavailable';
     };
     const cachedMandi = cache.mandiQuote?.date && cache.mandiQuote?.value ? cache.mandiQuote : null;
-    showMandi(cachedMandi, true);
-    if (cmWeatherVal) {
+    if (!cmMandiVal?.dataset.ready) {
+      showMandi(cachedMandi, true);
+      if (cmMandiVal) cmMandiVal.dataset.ready = '1';
+    }
+    if (cmWeatherVal && !cmWeatherVal.dataset.ready) {
       cmWeatherVal.textContent = '—';
       if (cmWeatherTime) cmWeatherTime.textContent = 'Weather unavailable';
+      cmWeatherVal.dataset.ready = '1';
     }
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
 
-    if (LIVE_RATES.isOnline && !syncCurrencyMarketCards.__fetchingExtra && typeof fetch === 'function') {
-      syncCurrencyMarketCards.__fetchingExtra = true;
+    if (LIVE_RATES.isOnline && Date.now() >= (LIVE_RATES.marketCardsRefreshAt || 0) && typeof fetch === 'function') {
+      LIVE_RATES.marketCardsRefreshAt = Date.now() + 15 * 60 * 1000;
       let weatherCity = 'Hyderabad';
       let savedWeatherTemp = null;
       let savedWeatherTs = null;
@@ -785,22 +814,9 @@ function updateLiveRatesUI() {
           cmWeatherVal.textContent = savedWeatherTemp;
           if (cmWeatherTime) cmWeatherTime.textContent = `${weatherCity} • Cached • ${fmtAgo(savedWeatherTs)}`;
         } else {
-          cmWeatherVal.textContent = 'Weather unavailable, tap to retry';
+          cmWeatherVal.textContent = 'Weather unavailable';
           cmWeatherVal.style.fontSize = '0.88rem';
           if (cmWeatherTime) cmWeatherTime.textContent = weatherCity;
-          const cardBtn = cmWeatherVal.closest('button');
-          if (cardBtn && !cardBtn.dataset.retryWired) {
-            cardBtn.dataset.retryWired = '1';
-            cardBtn.addEventListener('click', (ev) => {
-              if (cmWeatherVal.textContent.includes('unavailable')) {
-                ev.stopImmediatePropagation();
-                syncCurrencyMarketCards.__fetchingExtra = false;
-                cmWeatherVal.style.fontSize = '';
-                cmWeatherVal.innerHTML = '<span class="skeleton-pill"></span>';
-                updateLiveStatusBanner();
-              }
-            }, true);
-          }
         }
       };
 
@@ -813,7 +829,11 @@ function updateLiveRatesUI() {
             cmWeatherVal.style.fontSize = '';
             cmWeatherVal.textContent = val;
           }
-          if (cmWeatherTime) cmWeatherTime.textContent = [locName, w.source].filter(Boolean).join(' • ');
+          const observedAt = Date.parse(w.lastUpdated);
+          const time = Number.isFinite(observedAt)
+            ? new Date(observedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'medium' }) + ' IST'
+            : null;
+          if (cmWeatherTime) cmWeatherTime.textContent = [locName, time, w.source].filter(Boolean).join(' • ');
         } else {
           showWeatherFallback();
         }
@@ -822,6 +842,7 @@ function updateLiveRatesUI() {
       });
 
       fetch('/api/mandi?state=Telangana&limit=5', { signal: AbortSignal.timeout(6000) }).then((r) => r.ok ? r.json() : null).then((m) => {
+        showMandi(cachedMandi, true);
         if (!m?.ok || m.status !== 'live' || !Array.isArray(m.records)) return;
         const top = m.records.find((record) => Number.isFinite(Number(record.modalPrice))
           && Number(record.modalPrice) > 0 && record.market && record.arrivalDate && record.commodity);
@@ -960,6 +981,14 @@ async function fetchWithTimeoutAndRetry(url, timeoutMs = 6000, retries = 1) {
 
 async function fetchLiveRates(manual = false) {
   if (typeof document === 'undefined' || !document) return;
+  if (fetchLiveRates.pending) return fetchLiveRates.pending;
+  const pending = refreshLiveRates(manual);
+  fetchLiveRates.pending = pending;
+  try { await pending; }
+  finally { fetchLiveRates.pending = null; }
+}
+
+async function refreshLiveRates(manual) {
   const refreshBtn = document.getElementById('btn-refresh-rates');
   const inToolRefreshBtn = document.getElementById('btn-hyd-refresh');
   const refreshMsg = document.getElementById('hyd-refresh-msg');
@@ -973,7 +1002,8 @@ async function fetchLiveRates(manual = false) {
     // Query bullion status and IBJA independently of the browser-owned FX feed.
     const [ratesOutcome, ibjaOutcome] = await Promise.allSettled([
       fetchWithTimeoutAndRetry('/api/rates', 6000, 1),
-      fetchWithTimeoutAndRetry('/api/bullion/latest', 6000, 1)
+      window.AgroBullion?.fetchLatestBullion() ||
+        fetchWithTimeoutAndRetry('/api/bullion/latest', 6000, 1).then((response) => response.json())
     ]);
 
     if (ratesOutcome.status === 'fulfilled' && ratesOutcome.value.ok) {
@@ -989,8 +1019,8 @@ async function fetchLiveRates(manual = false) {
     }
 
     // Prefer official verified IBJA feed when present in Postgres
-    if (ibjaOutcome.status === 'fulfilled' && ibjaOutcome.value.ok) {
-      const ibja = await ibjaOutcome.value.json();
+    if (ibjaOutcome.status === 'fulfilled') {
+      const ibja = ibjaOutcome.value;
       if (ibja && ibja.ok && Array.isArray(ibja.rates) && ibja.rates.length > 0) {
         const findR = (m, p) => ibja.rates.find((r) => r.metal === m && r.purity === p && r.session === ibja.activeSession && r.verified) ||
           ibja.rates.find((r) => r.metal === m && r.purity === p && r.verified);
@@ -1012,6 +1042,8 @@ async function fetchLiveRates(manual = false) {
 
     // Fetch the FX dataset directly, without redistributing it from an AgroCalc endpoint.
     if (Date.now() >= (LIVE_RATES.forexRefreshAt || 0)) {
+      // Back off after a failed request even when the page is checking the clock every second.
+      LIVE_RATES.forexRefreshAt = Date.now() + 5 * 60 * 1000;
       const res = await fetchWithTimeoutAndRetry('https://open.er-api.com/v6/latest/USD', 6000, 0);
       if (res.ok) {
         const data = await res.json();
@@ -1043,7 +1075,9 @@ async function fetchLiveRates(manual = false) {
           updated = true;
         }
       } else if (res.status === 429) {
-        LIVE_RATES.forexRefreshAt = Date.now() + 20 * 60 * 1000;
+        const retryAfter = res.headers.get('Retry-After');
+        const retryAt = /^\d+$/.test(retryAfter || '') ? Date.now() + Number(retryAfter) * 1000 : Date.parse(retryAfter);
+        LIVE_RATES.forexRefreshAt = Math.max(Date.now() + 20 * 60 * 1000, retryAt || 0);
       }
     } else if (LIVE_RATES.forexRates && LIVE_RATES.forexUpdatedAt) {
       LIVE_RATES.forexStatus = 'cached';
@@ -1418,7 +1452,7 @@ function initToolNavigation() {
     document.querySelectorAll('.bottom-nav .nav-item').forEach(i => i.classList.remove('active'));
     const homeNav = document.querySelector('.bottom-nav [data-nav="home"]');
     if (homeNav) homeNav.classList.add('active');
-    window.AgroShell?.setActiveNav('home');
+    window.AgroShell?.setActiveNav(homeView?.classList.contains('is-directory-mode') ? 'all-tools' : 'home');
 
     // Restore region pill
     document.querySelectorAll('#region-nav .region-pill').forEach(p => {
@@ -1455,9 +1489,7 @@ function initToolNavigation() {
       const target = item.dataset.nav;
 
       if (target === 'home') {
-        const catView = document.getElementById('category-tools-view');
-        if (catView) catView.style.display = 'none';
-        goHome();
+        brandBtn?.click();
       } else if (target === 'tools') {
         goHome();
         if (window.AgroShell?.openCategoryView) window.AgroShell.openCategoryView('all');
@@ -1594,6 +1626,7 @@ function initSearch() {
         sec.style.display = 'block';
       }
     });
+    if (!q) updateFavoritesShelf();
 
     if (noResEl) {
       if (q && matchCount === 0) {
@@ -1614,14 +1647,16 @@ function initSearch() {
     searchInput.focus();
   });
 
-  // Desktop keyboard shortcut: Press '/' or 'Ctrl+K' to quickly search (unless in tool-calc)
+  // Use the search field belonging to the current screen.
   document.addEventListener('keydown', (e) => {
     if (STATE.currentTool === 'tool-calc') return; // Do not intercept division '/' in calculator
-    if ((e.key === '/' || (e.ctrlKey && e.key.toLowerCase() === 'k')) && document.activeElement !== searchInput) {
+    const directorySearch = document.querySelector('#view-dashboard.view-active.is-directory-mode #dir-search-input');
+    const target = directorySearch || searchInput;
+    if ((e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) && document.activeElement !== target) {
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
       e.preventDefault();
-      searchInput.focus();
-      searchInput.select();
+      target.focus();
+      target.select();
     }
   });
 
@@ -1963,33 +1998,30 @@ function renderToolContent(toolId, container, catBadge) {
 // 1. VILLAGE MONTHLY INTEREST (VADDI)
 function renderVaddiTool(container, isTe) {
   container.innerHTML = `
-    <div class="tool-detail-card">
+    <div class="tool-detail-card vaddi-workspace">
       <div class="tool-detail-header">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <h3 style="margin:0;">${isTe ? '🌾 గ్రామీణ వడ్డీ లెక్కింపు (Village Monthly Interest - Vaddi)' : '🌾 Village / Monthly Interest (Vaddi)'}</h3>
-          <span class="tool-tag-pill badge-warn" style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
-        </div>
+        <h3>${isTe ? 'గ్రామీణ నెలవారీ వడ్డీ' : 'Village Monthly Interest (Vaddi)'}</h3>
         <p>${isTe ? 'రూపాయి, రూపాయిన్నర, రెండు రూపాయలు (₹1, ₹1.50, ₹2, ₹3, ₹5) నెలవారీ వడ్డీ క్యాలెండర్ తేదీలు లేదా నెలలు/రోజులతో లెక్కించండి.' : 'Indian monthly interest (₹1, ₹1.50, ₹2, ₹3, ₹5 per ₹100/month) with date-to-date and months/days calculation.'}</p>
       </div>
 
-      <!-- Quick Preset Pills Matching calulatorabhi.netlify.app -->
-      <div class="preset-row" style="margin-top:0.75rem;">
-        <button type="button" class="preset-pill" id="v-rate-100">₹ 1.00 Rate</button>
-        <button type="button" class="preset-pill" id="v-rate-150">₹ 1.50 Rate</button>
-        <button type="button" class="preset-pill active" id="v-rate-200">₹ 2.00 Rate (Common)</button>
-        <button type="button" class="preset-pill" id="v-rate-300">₹ 3.00 Rate</button>
-        <button type="button" class="preset-pill" id="v-amt-50k">₹ 50,000</button>
-        <button type="button" class="preset-pill" id="v-amt-1l">₹ 1,00,000</button>
-      </div>
-
-      <div class="form-grid-2" style="margin-top:1rem;">
+      <div class="form-grid-2 vaddi-primary-fields">
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'అసలు మొత్తం (PRINCIPAL AMOUNT ₹):' : 'PRINCIPAL AMOUNT (₹)'}</label>
+          <label for="v-p">${isTe ? 'అసలు మొత్తం (₹)' : 'Principal amount (₹)'}</label>
           <input type="number" id="v-p" class="form-control" value="50000">
+          <div class="preset-row">
+            <button type="button" class="preset-pill" id="v-amt-50k" data-vaddi-value="50000">₹ 50,000</button>
+            <button type="button" class="preset-pill" id="v-amt-1l" data-vaddi-value="100000">₹ 1,00,000</button>
+          </div>
         </div>
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'నెల వడ్డీ రేటు (MONTHLY RATE PER ₹100 ₹):' : 'MONTHLY RATE PER ₹100 (₹)'}</label>
+          <label for="v-r">${isTe ? '₹100కు నెల వడ్డీ (₹)' : 'Monthly interest per ₹100 (₹)'}</label>
           <input type="number" step="0.25" id="v-r" class="form-control" value="2">
+          <div class="preset-row">
+            <button type="button" class="preset-pill" id="v-rate-100" data-vaddi-value="1">₹ 1.00</button>
+            <button type="button" class="preset-pill" id="v-rate-150" data-vaddi-value="1.5">₹ 1.50</button>
+            <button type="button" class="preset-pill" id="v-rate-200" data-vaddi-value="2">₹ 2.00</button>
+            <button type="button" class="preset-pill" id="v-rate-300" data-vaddi-value="3">₹ 3.00</button>
+          </div>
         </div>
       </div>
 
@@ -1997,8 +2029,8 @@ function renderVaddiTool(container, isTe) {
         <div class="form-group">
           <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'లెక్కింపు విధానం (CALCULATION MODE):' : 'CALCULATION MODE'}</label>
           <select id="v-mode" class="select-control">
-            <option value="calendar" selected>Date to Date (Calendar)</option>
-            <option value="direct">Direct Months & Days</option>
+            <option value="calendar" selected>${isTe ? 'తేదీల ప్రకారం' : 'From start and end dates'}</option>
+            <option value="direct">${isTe ? 'నెలలు మరియు రోజులు' : 'Enter months and days'}</option>
           </select>
         </div>
         <div class="form-group">
@@ -2008,15 +2040,6 @@ function renderVaddiTool(container, isTe) {
             <option value="compound">${isTe ? 'చక్రవడ్డీ - వార్షికం (Annual Chakravaddi)' : 'Annual Compound (Chakravaddi)'}</option>
           </select>
         </div>
-      </div>
-
-      <!-- Partial Repayment Ledger -->
-      <div class="surface-subtle" style="padding:10px 12px; margin-bottom:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <strong style="font-size:0.84rem;">📒 ${isTe ? 'మధ్యంతర చెల్లింపుల లెడ్జర్ (Partial Repayments)' : 'Partial Repayment Ledger (Optional)'}</strong>
-          <button type="button" class="btn-text-action" id="v-add-repay" style="min-height:32px; padding:4px 10px; font-size:0.78rem;">+ ${isTe ? 'చెల్లింపు జోడించు' : 'Add Payment'}</button>
-        </div>
-        <div id="v-repay-list" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
       </div>
 
       <!-- Calendar Date Mode -->
@@ -2043,7 +2066,13 @@ function renderVaddiTool(container, isTe) {
         </div>
       </div>
 
-      <div id="v-output" style="margin-top:1.25rem;"></div>
+      <div id="v-repayment-section" class="surface-subtle">
+        <strong>${isTe ? 'మధ్యంతర చెల్లింపులు' : 'Partial repayments'}</strong>
+        <p id="v-repay-note">${isTe ? 'తేదీలతో సాధారణ వడ్డీ లెక్కింపులో చెల్లింపులు జోడించవచ్చు.' : 'Payments can be added in simple interest with start and end dates.'}</p>
+        <button type="button" class="btn-text-action" id="v-add-repay" aria-describedby="v-repay-note">+ ${isTe ? 'చెల్లింపు జోడించు' : 'Add payment'}</button>
+        <div id="v-repay-list"></div>
+      </div>
+      <div id="v-output"></div>
     </div>
   `;
 
@@ -2052,6 +2081,17 @@ function renderVaddiTool(container, isTe) {
     const r = parseFloat(document.getElementById('v-r').value) || 0;
     const mode = document.getElementById('v-mode').value;
     const outCard = document.getElementById('v-output');
+    const intType = document.getElementById('v-int-type')?.value || 'simple';
+    const canApplyRepayments = mode === 'calendar' && intType === 'simple';
+    document.getElementById('v-add-repay').disabled = !canApplyRepayments;
+    document.getElementById('v-repay-list').hidden = !canApplyRepayments;
+    container.querySelectorAll('[data-vaddi-value]').forEach((button) => {
+      const value = button.id.startsWith('v-rate-') ? r : P;
+      const selected = Number(button.dataset.vaddiValue) === value;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    outCard.dataset.resultValid = 'false';
     if (!outCard) return;
 
     if (P < 0 || r < 0) {
@@ -2066,7 +2106,10 @@ function renderVaddiTool(container, isTe) {
     if (mode === 'calendar') {
       const sVal = document.getElementById('v-start').value;
       const eVal = document.getElementById('v-end').value;
-      if (!sVal || !eVal) return;
+      if (!sVal || !eVal) {
+        outCard.innerHTML = `<p class="worksheet-validation" role="status">${isTe ? 'రెండు తేదీలను నమోదు చేయండి.' : 'Enter both the start and settlement dates.'}</p>`;
+        return;
+      }
 
       const d1 = new Date(sVal);
       const d2 = new Date(eVal);
@@ -2099,10 +2142,13 @@ function renderVaddiTool(container, isTe) {
     } else {
       months = parseFloat(document.getElementById('v-m-direct').value) || 0;
       days = parseFloat(document.getElementById('v-d-direct').value) || 0;
+      if (months < 0 || days < 0) {
+        outCard.innerHTML = `<p class="worksheet-validation" role="status">${isTe ? 'నెలలు మరియు రోజులు సున్నా కంటే తక్కువ ఉండకూడదు.' : 'Months and days must be zero or greater.'}</p>`;
+        return;
+      }
       totalDays = Math.round((months * 30) + days);
     }
 
-    const intType = document.getElementById('v-int-type')?.value || 'simple';
     const oneMonthInt = Math.round(P * (r / 100));
     const oneDayInt = Math.round(oneMonthInt / 30);
     const totalMonthsExact = months + (days / 30);
@@ -2127,7 +2173,7 @@ function renderVaddiTool(container, isTe) {
     })).filter((x) => x.amt > 0);
     let totalRepaid = 0;
     let ledgerHtml = '';
-    if (repayRows.length > 0 && mode === 'calendar') {
+    if (repayRows.length > 0 && canApplyRepayments) {
       const startDt = new Date(document.getElementById('v-start').value);
       const endDt = new Date(document.getElementById('v-end').value);
       repayRows.sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -2176,8 +2222,10 @@ function renderVaddiTool(container, isTe) {
 
     const timePeriodText = `${months} Months, ${days} Days (${totalDays} Total Days)`;
 
+    outCard.dataset.resultValid = 'true';
     outCard.innerHTML = `
       <div class="res-hero-box">
+        <div class="output-hero-label">${isTe ? 'చెల్లించాల్సిన మొత్తం' : 'Total payable'}</div>
         <div class="res-hero-main">₹ ${grandTotal.toLocaleString('en-IN')}</div>
         <div class="res-hero-sub">Principal ₹ ${P.toLocaleString('en-IN')} • Total Interest ₹ ${totalInterest.toLocaleString('en-IN')}</div>
       </div>
@@ -2262,16 +2310,16 @@ function renderVaddiTool(container, isTe) {
     addRepayBtn.addEventListener('click', () => {
       const row = document.createElement('div');
       row.className = 'v-repay-row';
-      row.style.cssText = 'display:flex; gap:6px; align-items:center; flex-wrap:wrap;';
       const defDate = document.getElementById('v-end')?.value || new Date().toISOString().slice(0, 10);
       row.innerHTML = `
-        <input type="date" class="form-control v-repay-date" value="${defDate}" style="flex:1; min-width:130px; min-height:38px;">
-        <input type="number" class="form-control v-repay-amt" placeholder="Amount ₹" min="0" inputmode="decimal" style="flex:1; min-width:110px; min-height:38px;">
-        <button type="button" class="btn-text-action v-repay-del" style="min-height:38px; padding:4px 10px;">✕</button>
+        <input type="date" class="form-control v-repay-date" value="${defDate}" aria-label="${isTe ? 'చెల్లింపు తేదీ' : 'Payment date'}">
+        <input type="number" class="form-control v-repay-amt" placeholder="₹" min="0" inputmode="decimal" aria-label="${isTe ? 'చెల్లింపు మొత్తం' : 'Payment amount in rupees'}">
+        <button type="button" class="btn-text-action v-repay-del" aria-label="${isTe ? 'చెల్లింపు తీసివేయండి' : 'Remove payment'}">✕</button>
       `;
       row.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', update));
       row.querySelector('.v-repay-del')?.addEventListener('click', () => { row.remove(); update(); });
       repayList.appendChild(row);
+      row.querySelector('.v-repay-date').focus();
     });
   }
 
@@ -2664,49 +2712,42 @@ function renderKataTool(container, isTe) {
 // 3. TRACTOR, JCB & HARVESTER RENT (TIME & PRICE)
 function renderTractorTool(container, isTe) {
   container.innerHTML = `
-    <div class="tool-detail-card">
+    <div class="tool-detail-card tractor-workspace">
       <div class="tool-detail-header">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <h3 style="margin:0;">${isTe ? '🚜 ట్రాక్టర్, జేసీబీ & హార్వెస్టర్ అద్దె (సమయం & ధర)' : '🚜 Tractor, JCB & Harvester Rent (Time & Price)'}</h3>
-          <span class="tool-tag-pill badge-warn" style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
-        </div>
+        <h3>${isTe ? 'ట్రాక్టర్, జేసీబీ, హార్వెస్టర్ అద్దె' : 'Tractor, JCB & Harvester Rent'}</h3>
         <p>${isTe ? 'ప్రారంభ సమయం నుండి ముగింపు సమయం వరకు (ఉదా. 02:20 నుండి 04:15), గంట రేటు, బ్రేక్ తగ్గింపులు మరియు డీజిల్ లెక్కించండి.' : 'Calculate tractor, JCB, harvester, and thresher rent from start time (e.g. 2:20) to end time (4:15), hourly rate, break deductions, and diesel.'}</p>
       </div>
 
-      <!-- Quick Preset Pills Matching calulatorabhi.netlify.app -->
-      <div class="preset-row" style="margin-top:0.75rem;">
-        <button type="button" class="preset-pill active" id="tr-quick-sample">⚡ 2:20 to 4:15 (1h 55m)</button>
-        <button type="button" class="preset-pill" id="tr-quick-trac">🚜 Tractor (₹ 1,000/hr)</button>
-        <button type="button" class="preset-pill" id="tr-quick-jcb">🚜 JCB (₹ 1,400/hr)</button>
-        <button type="button" class="preset-pill" id="tr-quick-harv">🌾 Harvester (₹ 2,400/hr)</button>
-        <button type="button" class="preset-pill" id="tr-quick-trol">🛺 Trolley (₹ 800/hr)</button>
-        <button type="button" class="preset-pill" id="tr-quick-brk">⏱️ 15m Break</button>
-      </div>
-
-      <div class="form-grid-2" style="margin-top:1rem;">
+      <div class="form-grid-2 tractor-fields">
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'యంత్రం రకం (MACHINERY PRESET):' : 'MACHINERY PRESET'}</label>
+          <label for="tr-mach">${isTe ? 'యంత్రం రకం' : 'Machinery type'}</label>
           <select id="tr-mach" class="select-control">
-            <option value="TRACTOR ROT" data-rate="1000" selected>Tractor Ploughing / Rotavator (₹ 1,000/hr)</option>
-            <option value="JCB EXC" data-rate="1400">JCB Excavator (₹ 1,400/hr)</option>
-            <option value="HARVESTER" data-rate="2400">Paddy Harvester Combine (₹ 2,400/hr)</option>
-            <option value="TROLLEY" data-rate="800">Tractor Trolley Transport (₹ 800/hr)</option>
-            <option value="CUSTOM" data-rate="1000">Custom Machinery Rate</option>
+            <option value="TRACTOR ROT" data-rate="1000" selected>${isTe ? 'ట్రాక్టర్ / రోటావేటర్' : 'Tractor / Rotavator'}</option>
+            <option value="JCB EXC" data-rate="1400">${isTe ? 'జేసీబీ' : 'JCB Excavator'}</option>
+            <option value="HARVESTER" data-rate="2400">${isTe ? 'వరి హార్వెస్టర్' : 'Paddy Harvester'}</option>
+            <option value="TROLLEY" data-rate="800">${isTe ? 'ట్రాక్టర్ ట్రాలీ' : 'Tractor Trolley'}</option>
+            <option value="CUSTOM">${isTe ? 'ఇతర యంత్రం' : 'Other machinery'}</option>
           </select>
         </div>
 
-        <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'గంట అద్దె రేటు (MACHINERY RATE PER HOUR ₹/HR):' : 'MACHINERY RATE PER HOUR (₹/HR)'}</label>
+        <div class="form-group" id="tr-hourly-charge">
+          <label for="tr-rate">${isTe ? 'గంట అద్దె (₹)' : 'Hourly rent (₹)'}</label>
           <input type="number" id="tr-rate" class="form-control" value="1000">
         </div>
+      </div>
+      <div class="preset-row tractor-preset-row">
+        <button type="button" class="preset-pill" id="tr-quick-trac">${isTe ? 'ట్రాక్టర్' : 'Tractor'}</button>
+        <button type="button" class="preset-pill" id="tr-quick-jcb">${isTe ? 'జేసీబీ' : 'JCB'}</button>
+        <button type="button" class="preset-pill" id="tr-quick-harv">${isTe ? 'హార్వెస్టర్' : 'Harvester'}</button>
+        <button type="button" class="preset-pill" id="tr-quick-trol">${isTe ? 'ట్రాలీ' : 'Trolley'}</button>
       </div>
 
       <div class="form-group">
         <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'అద్దె లెక్కింపు విధానం (RENTAL CALCULATION MODE):' : 'RENTAL CALCULATION MODE'}</label>
         <select id="tr-mode" class="select-control">
-          <option value="time" selected>Start Time to End Time (e.g. 2:20 to 4:15)</option>
-          <option value="direct">Direct Worked Hours & Minutes</option>
-          <option value="area">Land Area (Acres & Gunthas)</option>
+          <option value="time" selected>${isTe ? 'ప్రారంభ, ముగింపు సమయాలు' : 'Start and end times'}</option>
+          <option value="direct">${isTe ? 'పని చేసిన గంటలు, నిమిషాలు' : 'Worked hours and minutes'}</option>
+          <option value="area">${isTe ? 'భూమి విస్తీర్ణం (ఎకరాలు, గుంటలు)' : 'Land area (acres and gunthas)'}</option>
         </select>
       </div>
 
@@ -2724,6 +2765,10 @@ function renderTractorTool(container, isTe) {
           <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'విరామం / నిలిచిపోయిన సమయం (BREAK MINUTES):' : 'BREAK / BREAKDOWN STOPPAGE (MINUTES)'}</label>
           <input type="number" id="tr-break" class="form-control" value="0">
         </div>
+      </div>
+      <div id="tr-time-presets" class="preset-row tractor-preset-row">
+        <button type="button" class="preset-pill" id="tr-quick-sample">${isTe ? 'ఉదాహరణ 02:20–04:15' : 'Example 02:20–04:15'}</button>
+        <button type="button" class="preset-pill" id="tr-quick-brk">${isTe ? '15 నిమిషాల విరామం' : '15-minute break'}</button>
       </div>
 
       <!-- Direct Mode Fields -->
@@ -2777,26 +2822,39 @@ function renderTractorTool(container, isTe) {
     </div>
   `;
 
-  // Parse HH:MM or decimal
+  // Accept HH:MM and the local H.MM notation. A bare hour has zero minutes.
   function parseTimeMinutes(str) {
-    if (!str) return 0;
-    const parts = str.toString().trim().split(/[:.]/);
-    if (parts.length === 1) {
-      return parseFloat(parts[0]) * 60;
-    }
-    const h = parseInt(parts[0], 10) || 0;
-    const m = parseInt(parts[1], 10) || 0;
-    return (h * 60) + m;
+    const parts = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(str.trim());
+    if (!parts) return null;
+    const hours = Number(parts[1]);
+    const minutes = Number(parts[2] || 0);
+    return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
   }
 
   function update() {
     const machSelect = document.getElementById('tr-mach');
-    const machName = machSelect.options[machSelect.selectedIndex].value;
+    const machName = machSelect.selectedOptions[0]?.textContent || '';
     const rate = parseFloat(document.getElementById('tr-rate').value) || 0;
     const mode = document.getElementById('tr-mode').value;
     const dieselMode = document.getElementById('tr-diesel-mode').value;
     const dieselDeduct = dieselMode === 'customer' ? (parseFloat(document.getElementById('tr-diesel-cost').value) || 0) : 0;
     const batta = parseFloat(document.getElementById('tr-batta').value) || 0;
+    const outCard = document.getElementById('tr-output');
+    const warn = (message) => {
+      outCard.dataset.resultValid = 'false';
+      const notice = document.createElement('p');
+      notice.className = 'worksheet-validation';
+      notice.setAttribute('role', 'status');
+      notice.textContent = message;
+      outCard.replaceChildren(notice);
+    };
+    document.getElementById('tr-hourly-charge').hidden = mode === 'area';
+    document.getElementById('tr-time-presets').hidden = mode !== 'time';
+    document.getElementById('tr-diesel-cost').disabled = dieselMode !== 'customer';
+    if ((mode !== 'area' && rate < 0) || dieselDeduct < 0 || batta < 0) {
+      warn(isTe ? 'రేటు, డీజిల్ ఖర్చు, బత్తా సున్నా కంటే తక్కువ ఉండకూడదు.' : 'Rate, diesel deduction, and driver allowance must be zero or greater.');
+      return;
+    }
 
     let workedMins = 0;
     let sTime = '--';
@@ -2805,13 +2863,21 @@ function renderTractorTool(container, isTe) {
     let timeLabel = '';
 
     if (mode === 'time') {
-      sTime = document.getElementById('tr-start-time').value.trim() || '02:20';
-      eTime = document.getElementById('tr-end-time').value.trim() || '04:15';
+      sTime = document.getElementById('tr-start-time').value.trim();
+      eTime = document.getElementById('tr-end-time').value.trim();
       const breakMins = parseFloat(document.getElementById('tr-break').value) || 0;
 
-      let sm = parseTimeMinutes(sTime);
+      const sm = parseTimeMinutes(sTime);
       let em = parseTimeMinutes(eTime);
+      if (sm === null || em === null) {
+        warn(isTe ? 'ప్రారంభ, ముగింపు సమయాలను 24 గంటల పద్ధతిలో ఇవ్వండి (ఉదా. 14:20).' : 'Enter valid 24-hour start and end times (for example, 14:20).');
+        return;
+      }
       if (em < sm) em += 24 * 60; // Next day wrap
+      if (breakMins < 0 || breakMins > em - sm) {
+        warn(isTe ? 'విరామం పని సమయం కంటే ఎక్కువగా లేదా సున్నా కంటే తక్కువగా ఉండకూడదు.' : 'Break minutes must be between zero and the elapsed time.');
+        return;
+      }
       workedMins = Math.max(0, (em - sm) - breakMins);
 
       const hPart = Math.floor(workedMins / 60);
@@ -2822,6 +2888,10 @@ function renderTractorTool(container, isTe) {
     } else if (mode === 'direct') {
       const h = parseFloat(document.getElementById('tr-h').value) || 0;
       const m = parseFloat(document.getElementById('tr-m').value) || 0;
+      if (h < 0 || m < 0) {
+        warn(isTe ? 'పని గంటలు, నిమిషాలు సున్నా కంటే తక్కువ ఉండకూడదు.' : 'Worked hours and minutes must be zero or greater.');
+        return;
+      }
       workedMins = (h * 60) + m;
       const decHrs = workedMins / 60;
       grossRent = Math.round(decHrs * rate);
@@ -2832,6 +2902,10 @@ function renderTractorTool(container, isTe) {
       const acres = parseFloat(document.getElementById('tr-acres').value) || 0;
       const gunthas = parseFloat(document.getElementById('tr-gunthas').value) || 0;
       const rateAcre = parseFloat(document.getElementById('tr-rate-acre').value) || 0;
+      if (acres < 0 || gunthas < 0 || rateAcre < 0) {
+        warn(isTe ? 'విస్తీర్ణం, ఎకరా రేటు సున్నా కంటే తక్కువ ఉండకూడదు.' : 'Area and rate per acre must be zero or greater.');
+        return;
+      }
       const totalAcres = acres + (gunthas / 40);
       grossRent = Math.round(totalAcres * rateAcre);
       timeLabel = `${acres} Acres, ${gunthas} Gunthas (${totalAcres.toFixed(2)} Total Acres)`;
@@ -2841,8 +2915,7 @@ function renderTractorTool(container, isTe) {
 
     const netPayable = Math.max(0, Math.round(grossRent - dieselDeduct + batta));
 
-    const outCard = document.getElementById('tr-output');
-    if (!outCard) return;
+    outCard.dataset.resultValid = 'true';
 
     let subText = '';
     if (mode === 'time') {
@@ -11474,15 +11547,69 @@ function renderCurrencyTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
-        <h3>${isTe ? '💱 గ్లోబల్ కరెన్సీ ఎక్స్ఛేంజ్ & 160+ దేశాల లైవ్ రేట్లు' : '💱 Global Currency Converter (160+ World Currencies)'}</h3>
-        <p>${isTe ? 'సింగపూర్ డాలర్ (SGD), INR, USD, EUR, GBP, AED, SAR, KWD తదితర 160+ దేశాల కరెన్సీల మధ్య లైవ్ మిడ్-మార్కెట్ రేట్లతో తక్షణ 2-వే మార్పిడి & కస్టమ్ రేట్ ఎడిట్.' : 'Live interbank mid-market exchange rates with instant two-way currency conversion across SGD, INR, USD, EUR, GBP, AED, SAR, and 160+ world currencies with custom rate editing.'}</p>
+        <h3>${isTe ? 'కరెన్సీ మార్పిడి' : 'Currency converter'}</h3>
+        <p>${isTe ? 'ప్రదాత రోజువారీ రేటును ఉపయోగించండి లేదా మీ బ్యాంకు రేటును నమోదు చేయండి.' : 'Convert with a daily ExchangeRate-API quote or enter your bank’s rate.'}</p>
       </div>
 
+      <!-- Currency Pair Selector with 1-Tap Swap -->
+      <div class="curr-pair-grid">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="cr-from"><strong>${isTe ? 'నుండి' : 'From'}</strong></label>
+          <select id="cr-from" class="select-control">
+            ${renderOptions('SGD')}
+          </select>
+        </div>
+
+        <div class="curr-swap-wrapper">
+          <button type="button" class="btn-swap-curr" id="btn-swap-curr" aria-label="${isTe ? 'కరెన్సీలను పరస్పరం మార్చు' : 'Swap currencies'}"><span aria-hidden="true">⇄</span></button>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="cr-to"><strong>${isTe ? 'కు' : 'To'}</strong></label>
+          <select id="cr-to" class="select-control">
+            ${renderOptions('INR')}
+          </select>
+        </div>
+      </div>
+
+      <!-- Amount Input & Quick Preset Pills -->
+      <div class="form-grid-2" style="margin-top: 1rem;">
+        <div class="form-group">
+          <label for="cr-v">${isTe ? 'మొత్తం (Amount):' : 'Amount / Value:'}</label>
+          <input type="number" step="any" id="cr-v" class="form-control" value="1.00">
+          <div class="preset-row">
+            <button type="button" class="preset-pill active" onclick="setPreset('cr-v', '1', this)">1</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '10', this)">10</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '50', this)">50</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '100', this)">100</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '500', this)">500</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '1000', this)">1,000</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '5000', this)">5,000</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '10000', this)">10,000</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label for="cr-custom" style="margin-bottom:0;">${isTe ? 'మీ రేటు (ఐచ్ఛికం)' : 'Custom rate (optional)'}</label>
+            <button type="button" id="btn-cr-reset-rate" style="background:none; border:none; color:var(--primary-color); font-size:0.75rem; font-weight:600; cursor:pointer; text-decoration:underline;">
+              ${isTe ? 'ప్రదాత రేటు వాడు' : 'Use provider rate'}
+            </button>
+          </div>
+          <input type="number" step="0.0001" id="cr-custom" class="form-control" placeholder="${isTe ? 'మీ మార్పిడి రేటు' : 'Enter a quoted rate'}">
+          <small style="color:var(--text-muted); font-size:0.75rem; display:block; margin-top:0.35rem;">
+            ${isTe ? 'మీ బ్యాంక్, రెమిటెన్స్ (ఉదా. 63.80) లేదా మనీ ఛేంజర్ కౌంటర్ రేటును నేరుగా మార్చవచ్చు.' : 'Optional: Specify custom remittance rate (e.g. 63.80) or bank counter rate.'}
+          </small>
+        </div>
+      </div>
+
+      <details class="currency-more">
+        <summary>${isTe ? 'కరెన్సీ శోధన, షార్ట్‌కట్‌లు' : 'Currency search and shortcuts'}</summary>
       <!-- Quick Country / Currency Search Bar -->
       <div class="form-group" style="margin-bottom: 0.85rem;">
-        <label><strong>🔍 ${isTe ? 'దేశం లేదా కరెన్సీ శోధించండి (Search Country / Currency):' : 'Search Any Country, Currency or ISO Code:'}</strong></label>
+        <label for="cr-search"><strong> ${isTe ? 'దేశం లేదా కరెన్సీ శోధించండి (Search Country / Currency):' : 'Search Any Country, Currency or ISO Code:'}</strong></label>
         <div style="position:relative;">
-          <input type="text" id="cr-search" class="form-control" placeholder="Type country or currency (e.g. Singapore, Japan, Euro, Dubai, Canada, Kuwait, Nepal, SGD, USD)..." autocomplete="off" style="padding-left:2.2rem;">
+          <input type="text" id="cr-search" class="form-control" placeholder="e.g. Singapore, USD, or Euro" autocomplete="off" style="padding-left:2.2rem;">
           <span style="position:absolute; left:0.75rem; top:50%; transform:translateY(-50%); font-size:1rem; opacity:0.6;">🔍</span>
         </div>
       </div>
@@ -11508,66 +11635,16 @@ function renderCurrencyTool(container, isTe) {
         </div>
       </div>
 
-      <!-- Currency Pair Selector with 1-Tap Swap -->
-      <div class="curr-pair-grid">
-        <div class="form-group" style="margin-bottom:0;">
-          <label><strong>${isTe ? 'నుండి (From Currency):' : 'From Currency:'}</strong></label>
-          <select id="cr-from" class="select-control">
-            ${renderOptions('SGD')}
-          </select>
-        </div>
+      </details>
 
-        <div class="curr-swap-wrapper">
-          <button type="button" class="btn-swap-curr" id="btn-swap-curr" title="${isTe ? 'కరెన్సీలను పరస్పరం మార్చు' : 'Swap From & To Currencies'}">⇄</button>
-        </div>
-
-        <div class="form-group" style="margin-bottom:0;">
-          <label><strong>${isTe ? 'కు (To Currency):' : 'To Currency:'}</strong></label>
-          <select id="cr-to" class="select-control">
-            ${renderOptions('INR')}
-          </select>
-        </div>
-      </div>
-
-      <!-- Amount Input & Quick Preset Pills -->
-      <div class="form-grid-2" style="margin-top: 1rem;">
-        <div class="form-group">
-          <label>${isTe ? 'మొత్తం (Amount):' : 'Amount / Value:'}</label>
-          <input type="number" step="any" id="cr-v" class="form-control" value="1.00">
-          <div class="preset-row">
-            <button type="button" class="preset-pill active" onclick="setPreset('cr-v', '1', this)">1</button>
-            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '10', this)">10</button>
-            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '50', this)">50</button>
-            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '100', this)">100</button>
-            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '500', this)">500</button>
-            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '1000', this)">1,000</button>
-            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '5000', this)">5,000</button>
-            <button type="button" class="preset-pill" onclick="setPreset('cr-v', '10000', this)">10,000</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label style="margin-bottom:0;">${isTe ? 'కస్టమ్ రేటు ఎడిట్ (Custom Edit Rate):' : 'Custom Edit Rate (Optional):'}</label>
-            <button type="button" id="btn-cr-reset-rate" style="background:none; border:none; color:var(--primary-color); font-size:0.75rem; font-weight:600; cursor:pointer; text-decoration:underline;">
-              ${isTe ? 'లైవ్ రీసెట్' : 'Reset to Live'}
-            </button>
-          </div>
-          <input type="number" step="0.0001" id="cr-custom" class="form-control" placeholder="${isTe ? 'మీ మార్పిడి రేటు' : 'Enter a quoted rate'}">
-          <small style="color:var(--text-muted); font-size:0.75rem; display:block; margin-top:0.35rem;">
-            ${isTe ? 'మీ బ్యాంక్, రెమిటెన్స్ (ఉదా. 63.80) లేదా మనీ ఛేంజర్ కౌంటర్ రేటును నేరుగా మార్చవచ్చు.' : 'Optional: Specify custom remittance rate (e.g. 63.80) or bank counter rate.'}
-          </small>
-        </div>
-      </div>
-
-      <button class="btn-calc-large" id="btn-run-cr"><span>⚡</span> ${isTe ? 'కరెన్సీ మార్చు & రేటు లెక్కించు' : 'Convert Currency & View Live Forex'}</button>
+      <button class="btn-calc-large" id="btn-run-cr"><span>⚡</span> ${isTe ? 'కరెన్సీ మార్చు & రేటు లెక్కించు' : 'Convert'}</button>
 
       <!-- Live Results Card -->
       <div class="output-card" id="cr-output" style="display:flex; flex-direction:column; gap:1rem; margin-top:1.25rem;">
         <div class="output-hero">
           <span class="output-hero-label" id="cr-hero-label">${isTe ? 'మార్పిడి ఫలితం (Converted Amount)' : 'Converted Amount'}</span>
           <span class="output-hero-val" id="cr-res">—</span>
-          <div style="font-size:0.95rem; font-weight:600; color:var(--text-muted); margin-top:0.35rem;" id="cr-hero-sub">
+          <div id="cr-hero-sub">
             —
           </div>
         </div>
@@ -11594,7 +11671,7 @@ function renderCurrencyTool(container, isTe) {
         <!-- Mid-Market Tag -->
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; padding:0.5rem 0.75rem; background:rgba(34, 197, 94, 0.08); border:1px solid rgba(34, 197, 94, 0.2); border-radius:8px;">
           <span class="curr-midmarket-badge">
-            <strong id="cr-midmarket-txt">${isTe ? 'మార్పిడి రేటు మూలం' : 'Exchange rate source'}</strong>
+            <strong id="cr-midmarket-txt"><a href="https://www.exchangerate-api.com">${isTe ? 'ExchangeRate-API రోజువారీ రేట్లు' : 'Daily rates by ExchangeRate-API'}</a></strong>
           </span>
           <span style="font-size:0.75rem; color:var(--text-muted);" id="cr-midmarket-sub">
             ${isTe ? 'బ్యాంకు రేట్లు, రుసుములు మారవచ్చు.' : 'Your bank’s rate and fees may differ.'}
@@ -11632,8 +11709,9 @@ function renderCurrencyTool(container, isTe) {
 
   // Global helper for quick pair buttons
   window.setCurrencyPair = (fromC, toC) => {
-    if (fromSelect) fromSelect.value = fromC;
-    if (toSelect) toSelect.value = toC;
+    if (searchInput) searchInput.value = '';
+    fromSelect.innerHTML = renderOptions(fromC);
+    toSelect.innerHTML = renderOptions(toC);
     if (customInput) customInput.value = '';
     recalculate();
   };
@@ -11745,10 +11823,7 @@ function renderCurrencyTool(container, isTe) {
     swapBtn.addEventListener('click', () => {
       const curFrom = fromSelect.value;
       const curTo = toSelect.value;
-      fromSelect.value = curTo;
-      toSelect.value = curFrom;
-      if (customInput) customInput.value = '';
-      recalculate();
+      window.setCurrencyPair(curTo, curFrom);
     });
   }
 
@@ -14507,7 +14582,8 @@ function updateFavoritesShelf() {
       remStar.type = 'button';
       remStar.className = 'card-fav-btn is-fav';
       remStar.innerHTML = '★';
-      remStar.title = 'Remove from Favorites';
+      remStar.title = STATE.lang === 'te' ? 'ఇష్టమైన వాటి నుండి తీసివేయండి' : 'Remove from favorites';
+      remStar.setAttribute('aria-label', remStar.title);
       remStar.onclick = (e) => {
         e.stopPropagation();
         toggleFavorite(toolId);

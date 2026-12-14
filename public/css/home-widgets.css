@@ -1,0 +1,405 @@
+/* Homepage services, rates and calculator discovery. */
+.signature-app .bento-home-grid > * { min-width: 0; }
+.signature-app .app-services-card { padding: clamp(10px, 2vw, 18px); }
+.signature-app .app-service-tile {
+  min-width: 0;
+  background: var(--studio-wash);
+  border-color: var(--studio-rule);
+}
+.signature-app .app-service-lbl { color: var(--studio-ink); }
+.signature-app .app-service-tile:hover { border-color: var(--studio-accent); }
+
+#homepage-bullion-section .rates-hero-card {
+  background: var(--studio-paper);
+  border-color: var(--studio-rule);
+  border-block-start-color: var(--studio-accent);
+  padding: clamp(12px, 2.4vw, 20px);
+}
+#homepage-bullion-section .rates-metrics-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#homepage-bullion-section .rate-metric-tile {
+  background: var(--studio-wash);
+  border-color: var(--studio-rule);
+  color: var(--studio-ink);
+  padding: clamp(8px, 1.5vw, 13px);
+  overflow-wrap: anywhere;
+}
+#homepage-bullion-section .rate-metric-value {
+  color: var(--studio-ink);
+  font-size: clamp(.95rem, 2.8vw, 1.35rem);
+  font-variant-numeric: tabular-nums;
+}
+#homepage-bullion-section :is(.rate-metric-label, .rates-hero-meta) { color: var(--studio-muted); }
+#homepage-bullion-section .rates-cta-btn {
+  min-height: 44px;
+  background: var(--studio-accent);
+  color: var(--studio-on-accent);
+}
+#homepage-bullion-section .rates-tip-collapsible { margin-block-start: 10px; }
+#homepage-bullion-section summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--studio-accent);
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+#home-farmer-gold-tip { color: var(--studio-muted); font-size: .875rem; }
+
+#ask-agrocalc-card .ask-chat-bubbles,
+#section-split-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#ask-agrocalc-card .ask-bubble-bot { flex-basis: 100%; }
+#ask-agrocalc-card .ask-input-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 8px;
+  margin-block: 12px 6px;
+}
+#ask-agrocalc-card .ask-pill-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  border: 1px solid var(--studio-rule);
+  border-radius: 9px;
+  font: inherit;
+  font-size: max(16px, .92rem);
+}
+#ask-agrocalc-card .ask-pill-input::placeholder { color: var(--studio-muted); opacity: 1; }
+#ask-agrocalc-card .ask-send-btn {
+  min-height: 44px;
+  background: var(--studio-accent);
+  color: var(--studio-on-accent);
+  border: 1px solid var(--studio-accent);
+  border-radius: 9px;
+  font: inherit;
+  cursor: pointer;
+}
+#ask-agrocalc-card :is(.ask-footnote, .ask-bubble-bot) { color: var(--studio-muted); font-size: .875rem; }
+#section-split-bar { margin-block: 16px; scroll-margin-block-start: 110px; }
+#section-split-bar .split-tab,
+#ask-agrocalc-card .ask-bubble-user,
+#favorites-section .card-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--studio-rule);
+  border-radius: 9px;
+  background: var(--studio-wash);
+  color: var(--studio-ink);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+#section-split-bar .split-tab[aria-pressed="true"] {
+  background: var(--studio-accent);
+  border-color: var(--studio-accent);
+  color: var(--studio-on-accent);
+}
+#section-split-bar [data-svg-icon] { display: inline-flex; }
+#section-split-bar svg { width: 1rem; height: 1rem; }
+#ask-agrocalc-card .ask-bubble-user { max-width: 100%; text-align: start; overflow-wrap: anywhere; }
+#favorites-section .cat-header { display: flex; align-items: center; gap: 10px; margin-block-end: 12px; }
+#favorites-section .cat-title { font: 700 1.1rem/1.4 var(--studio-heading); }
+#favorites-section .cat-desc { color: var(--studio-muted); font-size: .875rem; }
+#favorites-section .tools-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+#favorites-section .card-fav-btn { min-width: 44px; flex-shrink: 0; color: var(--studio-accent); }
+.signature-app :is(#ask-agrocalc-card, #section-split-bar, #favorites-section, #app-services-dock, #homepage-bullion-section)
+  :is(button, input, a, summary):focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
+}
+
+#homepage-bullion-section .rate-metric-value { margin-block-start: auto; }
+
+.standalone-bullion .header-main-bar,
+.standalone-bullion .header-actions,
+.standalone-bullion .bullion-range-pills,
+.standalone-bullion .bullion-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.standalone-bullion .header-main-bar { justify-content: space-between; }
+.standalone-bullion .header-actions { min-width: 0; flex-shrink: 1; }
+.standalone-bullion .bullion-page-hero { display: grid; gap: 8px; }
+.standalone-bullion .bullion-alert-box {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--warn-border);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+.standalone-bullion .bullion-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.standalone-bullion .ibja-pulse-wrap,
+.standalone-bullion .platform-card { margin-block: 16px; }
+.standalone-bullion :is(.bullion-meta-note, .bullion-empty-chart) { color: var(--studio-muted); font-size: .875rem; }
+
+/* Keep calculator browsing in its own screen with a single search field. */
+.signature-app #view-dashboard.is-directory-mode > :not(#section-split-bar, #category-tools-view),
+.signature-app:has(#view-dashboard.view-active.is-directory-mode) #signature-header-search {
+  display: none !important;
+}
+.signature-app:has(#view-dashboard.view-active.is-directory-mode) .header-right-controls { flex: 0 1 auto; }
+.signature-app .dir-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.signature-app #directory-title {
+  margin: 0;
+  font-family: var(--studio-heading);
+  font-size: clamp(1.5rem, 1rem + 2vw, 2.45rem);
+}
+.signature-app .dir-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 8px;
+}
+.signature-app .dir-search-row label { grid-column: 1 / -1; color: var(--studio-muted); font-weight: 650; }
+.signature-app #dir-search-input { width: 100%; min-width: 0; }
+.signature-app .dir-search-row button { min-height: 44px; }
+.signature-app .dir-search-row [aria-pressed="true"] { color: var(--studio-accent); border-color: var(--studio-accent); }
+.signature-app .dir-result-count { margin: 0; color: var(--studio-muted); font-size: .875rem; }
+.signature-app #category-tools-view .card-fav-btn {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  border: 1px solid var(--studio-rule);
+  border-radius: 9px;
+  background: var(--studio-wash);
+  color: var(--studio-accent);
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .signature-app .dir-search-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .signature-app #dir-search-input { grid-column: 1 / -1; }
+}
+
+.standalone-bullion .bullion-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.standalone-bullion .bullion-alert-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.standalone-bullion #jc-rate { scroll-margin-block-start: 120px; }
+.signature-app .vaddi-primary-fields { margin-block: 12px 0; }
+.signature-app .vaddi-primary-fields .preset-row { margin-block: 6px 0; }
+.signature-app .vaddi-workspace :is(.preset-pill, .btn-text-action) { min-height: 44px; }
+.signature-app #v-repayment-section { padding: 12px; margin-block-start: 12px; border-radius: 12px; }
+.signature-app #v-repay-note { color: var(--studio-muted); font-size: .85rem; margin-block: 4px 8px; }
+.signature-app #v-repay-list { display: grid; gap: 8px; margin-block-start: 8px; }
+.signature-app .v-repay-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 44px;
+  gap: 6px;
+}
+.signature-app .v-repay-row input { width: 100%; min-width: 0; }
+.signature-app .tool-action-trio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.signature-app .tool-action-trio button {
+  min-height: 44px;
+  padding: 7px 11px;
+  border: 1px solid var(--studio-rule);
+  border-radius: 9px;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.signature-app .tool-action-trio .btn-action-save {
+  background: var(--studio-accent);
+  border-color: var(--studio-accent);
+  color: var(--studio-on-accent);
+}
+.signature-app .tool-action-trio button:focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
+}
+.signature-app .tractor-fields { margin-block-start: 12px; }
+.signature-app .tractor-preset-row { margin-block: 6px 14px; }
+.signature-app .tractor-workspace .preset-pill { min-height: 44px; }
+.signature-app .tractor-workspace input:disabled { opacity: .65; cursor: not-allowed; }
+
+.standalone-bullion .retail-quote-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.standalone-bullion .retail-quote-head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--studio-accent);
+  text-decoration: underline;
+}
+.standalone-bullion .retail-quote-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 8px;
+  margin-block: 12px;
+}
+.standalone-bullion .retail-quote-grid > div {
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--studio-wash);
+  border: 1px solid var(--studio-rule);
+  border-radius: 10px;
+}
+.standalone-bullion .retail-quote-grid dd {
+  margin: 0;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.standalone-bullion #ibja-retail-quote p { color: var(--studio-muted); font-size: .875rem; }
+
+.signature-app .calculator-first-home {
+  display: block;
+  min-height: 0;
+  margin-block: 16px;
+  border: 1px solid var(--studio-rule);
+  border-radius: 16px;
+  color: var(--studio-ink);
+  background: var(--studio-paper);
+}
+.signature-app .calculator-first-home .signature-hero-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 9px 18px;
+  padding: clamp(13px, 2vw, 22px);
+}
+.signature-app .calculator-first-home h1,
+html[lang="te"] .signature-app .calculator-first-home h1 {
+  grid-column: 1 / -1;
+  max-width: none;
+  font-size: clamp(1.35rem, 1rem + 1.4vw, 2.1rem);
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-wrap: wrap;
+}
+.signature-app .calculator-first-home #signature-home-search { width: 100%; max-width: none; }
+.signature-app .calculator-first-home #signature-home-search .search-box { background: var(--studio-wash); min-height: 48px; }
+.signature-app .calculator-first-home #signature-home-search .search-box:focus-within { outline-color: var(--studio-accent); }
+.signature-app .calculator-first-home .signature-hero-actions { margin: 0; gap: 6px 12px; }
+.signature-app .calculator-first-home .signature-hero-actions a {
+  background: var(--studio-accent);
+  color: var(--studio-on-accent);
+}
+.signature-app .calculator-first-home .signature-hero-actions button { color: var(--studio-accent); }
+.signature-app .calculator-first-home ~ .signature-discovery { gap: 14px; }
+.signature-app .signature-discovery .signature-section { padding: clamp(11px, 1.5vw, 17px); }
+.signature-app .signature-discovery .section-head-title { font-size: clamp(1rem, .9rem + .45vw, 1.22rem); }
+.signature-app .signature-popular .quick-tile-card {
+  flex-direction: row;
+  justify-content: flex-start;
+  min-height: 52px;
+  padding-inline: 7px;
+  gap: 5px;
+}
+.signature-app .signature-popular .quick-tile-icon { width: 28px; height: 28px; flex: none; }
+.signature-app .signature-popular .quick-tile-icon svg { width: 17px; height: 17px; }
+.signature-app .signature-categories .cat-nav-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 60px;
+}
+.signature-app .signature-categories .cat-nav-icon { flex: 0 0 auto; }
+.signature-app .signature-categories :is(.cat-nav-title,.cat-nav-count) { display: block; overflow-wrap: anywhere; }
+.signature-app .currency-more {
+  border: 1px solid var(--studio-rule);
+  border-radius: 10px;
+  padding: 0 11px;
+  margin-block: 12px;
+}
+.signature-app .currency-more summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
+.signature-app #cr-hero-sub {
+  color: var(--studio-panel-ink);
+  font-size: .95rem;
+  font-weight: 600;
+  margin-block-start: .35rem;
+  overflow-wrap: anywhere;
+}
+.signature-app .curr-pair-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+}
+.signature-app .btn-swap-curr {
+  width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--studio-rule);
+  border-radius: 10px;
+  background: var(--studio-wash);
+  color: var(--studio-accent);
+  font: 750 1.25rem/1 var(--studio-heading);
+  cursor: pointer;
+}
+.signature-app .curr-denom-title { font-weight: 700; margin-block-end: 8px; }
+.signature-app .curr-denom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 7px;
+}
+.signature-app .curr-denom-cell {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--studio-rule);
+  border-radius: 8px;
+  background: var(--studio-paper);
+  font-size: .825rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .signature-app .calculator-first-home .signature-hero-content { grid-template-columns: minmax(0, 1fr); }
+  .signature-app .calculator-first-home .signature-hero-actions { gap: 5px 10px; }
+}
+@media (max-width: 375px) {
+  .signature-app .signature-popular .quick-tile-card { flex-direction: column; justify-content: center; text-align: center; }
+}

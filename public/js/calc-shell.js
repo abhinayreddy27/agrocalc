@@ -291,6 +291,7 @@
         title: titleEl ? titleEl.textContent.trim() : id,
         desc: descEl ? descEl.textContent.trim() : '',
         region: region === 'telangana' || region === 'intl' ? region : 'india',
+        searchText: global.AgroCore?.getCardSearchBlob(card) || card.textContent,
         category: getToolCategory(id),
         iconName: getToolIconName(id)
       });
@@ -401,7 +402,7 @@
       ids = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]');
     } catch { ids = []; }
     if (!Array.isArray(ids) || ids.length === 0) {
-      sec.style.display = 'none';
+      sec.hidden = true;
       sec.innerHTML = '';
       return;
     }
@@ -410,7 +411,7 @@
     const items = ids.slice(0, 3).map((id) => byId[id]).filter(Boolean);
     if (items.length === 0) {
       const lang = getLang();
-      sec.style.display = 'block';
+      sec.hidden = false;
       sec.innerHTML = `
         <div class="section-head-row">
           <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి' : 'Recently Used'}</h3>
@@ -427,7 +428,7 @@
     }
     const lang = getLang();
     const esc = global.escapeHtml || ((s) => s);
-    sec.style.display = 'block';
+    sec.hidden = false;
     sec.innerHTML = `
       <div class="section-head-row">
         <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి' : 'Recently Used'}</h3>
@@ -548,11 +549,13 @@
 
   let activeRegionFilter = 'all';
   let activeCatFilter = 'all';
+  let activeModuleFilter = 'all';
   let activeSortAz = false;
   let dirSearchQuery = '';
   let dirPageLimit = 18;
 
-  function openCategoryView(catId) {
+  function openCategoryView(catId, moduleFilter = null) {
+    activeModuleFilter = moduleFilter || 'all';
     activeCatFilter = catId || 'all';
     dirPageLimit = 18;
     const dash = document.getElementById('view-dashboard');
@@ -565,13 +568,15 @@
     if (!view) return;
     renderCategoryToolsView();
     view.style.display = 'block';
-    if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+    global.scrollTo?.({ top: 0, behavior: 'instant' });
+    view.querySelector('#directory-title')?.focus({ preventScroll: true });
   }
 
   function renderCategoryToolsView() {
     const view = document.getElementById('category-tools-view');
     if (!view) return;
     const lang = getLang();
+    const isTe = lang === 'te';
     const tools = getAllToolEntries();
     let favIds = [];
     let recentIds = [];
@@ -582,7 +587,16 @@
     } catch {}
     try { recentIds = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]'); } catch {}
 
+    document.querySelectorAll('#section-split-bar [data-split]').forEach((button) => {
+      const selected = document.getElementById('view-dashboard')?.classList.contains('is-directory-mode') && button.dataset.split === activeModuleFilter;
+      button.setAttribute('aria-pressed', String(selected));
+    });
+
     let filtered = tools.slice();
+    const farmerTools = global.AgroCore?.FARMER_TOOL_IDS;
+    if (farmerTools && activeModuleFilter !== 'all') {
+      filtered = filtered.filter((tool) => farmerTools.has(tool.id) === (activeModuleFilter === 'farmer'));
+    }
     if (activeRegionFilter !== 'all') {
       filtered = filtered.filter((t) => t.region === activeRegionFilter);
     }
@@ -598,7 +612,8 @@
 
     if (dirSearchQuery.trim()) {
       const q = dirSearchQuery.toLowerCase().trim();
-      filtered = filtered.filter((t) => `${t.title} ${t.desc} ${t.id}`.toLowerCase().includes(q));
+      const matches = global.AgroCore?.matchesSearch || ((text, query) => text.toLowerCase().includes(query));
+      filtered = filtered.filter((t) => matches(t.searchText, q));
     }
 
     if (activeSortAz) filtered.sort((a, b) => a.title.localeCompare(b.title));
@@ -608,14 +623,14 @@
       { id: 'telangana', label: lang === 'te' ? 'తెలంగాణ & రైతు' : 'Telangana & Farm' },
       { id: 'india', label: lang === 'te' ? 'భారతదేశం' : 'All-India' },
       { id: 'intl', label: lang === 'te' ? 'యూనివర్సల్' : 'Universal' }
-    ].map((r) => `<button type="button" class="dir-region-tab ${activeRegionFilter === r.id ? 'active' : ''}" data-region-tab="${r.id}">${r.label}</button>`).join('');
+    ].map((r) => `<button type="button" class="dir-region-tab ${activeRegionFilter === r.id ? 'active' : ''}" aria-pressed="${activeRegionFilter === r.id}" data-region-tab="${r.id}">${r.label}</button>`).join('');
 
     const chipsHtml = [
       { id: 'all', label: lang === 'te' ? 'అన్ని విభాగాలు' : 'All Categories' },
       { id: 'favorites', label: lang === 'te' ? 'ఇష్టమైనవి' : 'Favourites' },
       { id: 'recent', label: lang === 'te' ? 'ఇటీవలి' : 'Recently Used' },
       ...CATEGORIES.map((c) => ({ id: c.id, label: lang === 'te' ? c.te : c.en }))
-    ].map((c) => `<button type="button" class="cat-filter-chip ${activeCatFilter === c.id ? 'active' : ''}" data-cat-chip="${c.id}">${c.label}</button>`).join('');
+    ].map((c) => `<button type="button" class="cat-filter-chip ${activeCatFilter === c.id ? 'active' : ''}" aria-pressed="${activeCatFilter === c.id}" data-cat-chip="${c.id}">${c.label}</button>`).join('');
 
     const visibleSlice = filtered.slice(0, dirPageLimit);
     const favSet = new Set(favIds);
@@ -639,16 +654,19 @@
     const hasMore = filtered.length > dirPageLimit;
     view.innerHTML = `
       <div class="cat-view-toolbar">
-        <div class="cat-view-top" style="flex-wrap:wrap; gap:0.65rem;">
-          <button type="button" class="btn-text-action dir-home-back" id="btn-close-cat-view">← ${lang === 'te' ? 'హోమ్' : 'Home'}</button>
-          <div class="dir-region-tabs" role="tablist" aria-label="Region scope">${regionTabsHtml}</div>
-          <div style="display:flex;gap:0.5rem;align-items:center;margin-left:auto;flex-wrap:wrap;">
-            <input type="text" id="dir-search-input" class="form-control" style="max-width:240px; min-height:40px !important; padding:0.35rem 0.75rem;" value="${global.escapeHtml ? global.escapeHtml(dirSearchQuery) : dirSearchQuery}" placeholder="${lang === 'te' ? 'డైరెక్టరీలో వెతకండి...' : 'Filter directory...'}">
-            <span style="font-size:0.84rem;font-weight:700;color:var(--text-muted);">${filtered.length} ${lang === 'te' ? 'టూల్స్' : 'calculators'}</span>
-            <button type="button" class="btn-text-action" id="btn-toggle-az">${activeSortAz ? 'A–Z ✓' : 'Sort A–Z'}</button>
-          </div>
+        <div class="dir-heading-row">
+          <h1 id="directory-title" tabindex="-1">${isTe ? 'కాలిక్యులేటర్లు' : 'Calculators'}</h1>
+          <button type="button" class="btn-text-action dir-home-back" id="btn-close-cat-view">← ${isTe ? 'హోమ్' : 'Home'}</button>
         </div>
-        <div class="cat-filter-chips">${chipsHtml}</div>
+        <div class="dir-search-row">
+          <label for="dir-search-input">${isTe ? 'కాలిక్యులేటర్లను వెతకండి' : 'Search calculators'}</label>
+          <input type="search" id="dir-search-input" class="form-control" autocomplete="off" value="${global.escapeHtml(dirSearchQuery)}" placeholder="${isTe ? 'ఉదా: వడ్డీ' : 'e.g. Vaddi or వడ్డీ'}">
+          <button type="button" class="btn-text-action" id="btn-toggle-az" aria-pressed="${activeSortAz}">${isTe ? 'పేరు ప్రకారం' : 'Sort A–Z'}</button>
+          <button type="button" class="btn-text-action" id="btn-reset-dir-filters">${isTe ? 'ఫిల్టర్లు తీసివేయండి' : 'Clear filters'}</button>
+        </div>
+        <div class="dir-region-tabs" role="group" aria-label="${isTe ? 'ప్రాంతం' : 'Region'}">${regionTabsHtml}</div>
+        <div class="cat-filter-chips" role="group" aria-label="${isTe ? 'విభాగం' : 'Category'}">${chipsHtml}</div>
+        <p class="dir-result-count" role="status">${filtered.length} ${isTe ? 'కాలిక్యులేటర్లు' : (filtered.length === 1 ? 'calculator' : 'calculators')}</p>
       </div>
       <div class="tools-grid">${cardsHtml}</div>
       ${hasMore ? `<div style="display:flex;justify-content:center;margin-top:1rem;"><button type="button" class="btn-text-action" id="btn-dir-load-more">${lang === 'te' ? `మరిన్ని చూడండి (${filtered.length - dirPageLimit} మిగిలి ఉన్నాయి)` : `Show More (${filtered.length - dirPageLimit} remaining)`}</button></div>` : ''}
@@ -662,14 +680,31 @@
         activeRegionFilter = tab.getAttribute('data-region-tab') || 'all';
         dirPageLimit = 18;
         renderCategoryToolsView();
+        view.querySelector('.dir-region-tab[aria-pressed="true"]')?.focus({ preventScroll: true });
       });
     });
-    document.getElementById('dir-search-input')?.addEventListener('input', (e) => {
-      dirSearchQuery = e.target.value || '';
+    const updateQuery = (event) => {
+      const input = event.target;
+      if (event.isComposing || dirSearchQuery === input.value) return;
+      dirSearchQuery = input.value;
+      const selection = [input.selectionStart, input.selectionEnd];
       dirPageLimit = 18;
       renderCategoryToolsView();
       const inp = document.getElementById('dir-search-input');
-      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      inp?.focus({ preventScroll: true });
+      inp?.setSelectionRange(...selection);
+    };
+    document.getElementById('dir-search-input')?.addEventListener('input', updateQuery);
+    document.getElementById('dir-search-input')?.addEventListener('compositionend', updateQuery);
+    document.getElementById('btn-reset-dir-filters')?.addEventListener('click', () => {
+      dirSearchQuery = '';
+      activeModuleFilter = 'all';
+      activeRegionFilter = 'all';
+      activeCatFilter = 'all';
+      activeSortAz = false;
+      dirPageLimit = 18;
+      renderCategoryToolsView();
+      view.querySelector('#dir-search-input')?.focus();
     });
     document.getElementById('dir-search-input')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -682,18 +717,22 @@
       }
     });
     document.getElementById('btn-dir-load-more')?.addEventListener('click', () => {
+      const nextIndex = dirPageLimit;
       dirPageLimit += 18;
       renderCategoryToolsView();
+      view.querySelectorAll('.tool-card[data-tool]')[nextIndex]?.focus();
     });
     document.getElementById('btn-toggle-az')?.addEventListener('click', () => {
       activeSortAz = !activeSortAz;
       renderCategoryToolsView();
+      view.querySelector('#btn-toggle-az')?.focus({ preventScroll: true });
     });
     view.querySelectorAll('[data-cat-chip]').forEach((chip) => {
       chip.addEventListener('click', () => {
         activeCatFilter = chip.getAttribute('data-cat-chip');
         dirPageLimit = 18;
         renderCategoryToolsView();
+        view.querySelector('.cat-filter-chip[aria-pressed="true"]')?.focus({ preventScroll: true });
       });
     });
     view.querySelectorAll('[data-fav-toggle]').forEach((star) => {
@@ -703,13 +742,14 @@
         if (tid && typeof global.toggleFavorite === 'function') {
           global.toggleFavorite(tid);
           renderCategoryToolsView();
+          const updated = Array.from(view.querySelectorAll('[data-fav-toggle]')).find((button) => button.dataset.favToggle === tid);
+          (updated || view.querySelector('#dir-search-input'))?.focus({ preventScroll: true });
         }
       });
     });
     view.querySelectorAll('.tool-card[data-tool]').forEach((card) => {
-      card.addEventListener('click', () => global.openTool && global.openTool(card.getAttribute('data-tool')));
       card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target === card && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           global.openTool && global.openTool(card.getAttribute('data-tool'));
         }
@@ -989,6 +1029,22 @@
       }
     };
 
+    document.querySelectorAll('#section-split-bar [data-split]').forEach((button) => {
+      button.addEventListener('click', () => {
+        activeRegionFilter = 'all';
+        dirSearchQuery = '';
+        openCategoryView('all', button.dataset.split);
+      });
+    });
+
+    const askInput = document.getElementById('ask-agro-input');
+    if (askInput) {
+      const syncAskPlaceholder = () => {
+        askInput.placeholder = getLang() === 'te' ? 'ఉదా: 2 రూపాయల వడ్డీ' : 'e.g. 2 rupees vaddi';
+      };
+      syncAskPlaceholder();
+      new MutationObserver(syncAskPlaceholder).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    }
     document.getElementById('ask-agro-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       parseAndPrefillAsk(document.getElementById('ask-agro-input')?.value);
@@ -1541,6 +1597,7 @@
         renderQuickTiles();
         renderRecentTools();
         renderCategoryCards();
+        if (document.querySelector('#view-dashboard.is-directory-mode')) renderCategoryToolsView();
         injectShellIcons();
         return res;
       };
@@ -1583,15 +1640,12 @@
   function initKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) || '';
-      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
-        e.preventDefault();
-        document.getElementById('tool-search')?.focus();
-      } else if (e.key === 'Escape') {
+      if (e.key === 'Escape') {
         if (closeSettings()) return;
         const onb = document.getElementById('onboarding-modal');
         if (onb && onb.style.display !== 'none') { onb.style.display = 'none'; return; }
         if (global.STATE?.currentTool) {
-          document.getElementById('btn-back-dashboard')?.click();
+          document.getElementById('btn-back-home')?.click();
         }
       } else if (e.key === 'Enter' && tag === 'INPUT' && e.target.closest('#tool-view-content')) {
         const calcBtn = document.querySelector('#tool-view-content .btn-calc-large, #tool-view-content .btn-primary');
@@ -1609,7 +1663,14 @@
     if (searchInput && !searchInput.dataset.compactBound) {
       searchInput.dataset.compactBound = '1';
       searchInput.addEventListener('input', () => {
-        dash.classList.toggle('is-searching', searchInput.value.trim().length > 0);
+        const searching = searchInput.value.trim().length > 0;
+        dash.classList.toggle('is-searching', searching);
+        if (searching && dash.classList.contains('is-directory-mode')) {
+          dash.classList.remove('is-directory-mode');
+          document.getElementById('category-tools-view').style.display = 'none';
+          document.querySelectorAll('#section-split-bar [data-split]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+          setActiveNav('all-tools');
+        }
       });
     }
 
@@ -1631,6 +1692,9 @@
       dash.classList.remove('is-searching', 'is-directory-mode');
       activeRegionFilter = 'all';
       activeCatFilter = 'all';
+      activeModuleFilter = 'all';
+      dirSearchQuery = '';
+      document.querySelectorAll('#section-split-bar [data-split]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
       dirPageLimit = 18;
       setActiveNav('home');
       const catView = document.getElementById('category-tools-view');
@@ -1649,8 +1713,13 @@
     if (search && dashboard && homeSearch && headerSearch) {
       const syncSearchDock = () => {
         if (!dashboard.isConnected) return;
-        const target = dashboard.classList.contains('view-hidden') ? headerSearch : homeSearch;
-        if (search.parentElement !== target) target.appendChild(search);
+        const dockInHeader = dashboard.classList.contains('view-hidden') || dashboard.classList.contains('is-directory-mode');
+        const target = dockInHeader ? headerSearch : homeSearch;
+        if (search.parentElement !== target) {
+          const focused = search.contains(document.activeElement) ? document.activeElement : null;
+          target.appendChild(search);
+          focused?.focus({ preventScroll: true });
+        }
       };
       new MutationObserver(syncSearchDock).observe(dashboard, { attributes: true, attributeFilter: ['class'] });
       syncSearchDock();

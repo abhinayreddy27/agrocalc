@@ -1,14 +1,12 @@
-# Missing features
+# Feature status for local review
 
-| Priority | Candidate | Existing equivalent or gap |
-| --- | --- | --- |
-| P0 | Dated and attributable market data | Mandi, forex, weather and bullion modules exist. Consistent stale-state semantics are incomplete. |
-| P0 | Policy and agricultural evidence | Several calculators use embedded policy assumptions requiring current sources. |
-| P1 | Farm debt and repayments | Existing EMI and farm ledger. Review whether the ledger can link loans, payments and crop seasons. |
-| P1 | Published calculator URLs | Catalog and formula panels exist inside the application shell. |
-| P1 | Telangana market comparison | Mandi and retail price comparison exist as separate workflows. |
-| P2 | Farm backup and sharing | Review existing offline storage, report export and data migration behavior before adding formats. |
-| P3 | Expanded education and technology | CGPA, statistics, storage, download time and scientific tools already provide coverage. Review demand before adding more. |
+| Area | Current status |
+| --- | --- |
+| Calculators and public directory | The catalog has 107 capabilities in 14 unified mode groups, and the public directory lists 107 calculator pages. The homepage now opens working All, Farmer and Universal directory views. |
+| Farm and debt records | My Farm, debt repayment, local storage, PDF/CSV and backup/restore already exist. The local staff workspace supports a SQLite snapshot. Hosted staff access and cross-device synchronization remain disabled. |
+| Ask AgroCalc and voice | Ask AgroCalc recognises supported phrases and opens or prefills matching tools. Other queries go to search. Voice depends on browser support, a microphone and permissions. Physical-device Telugu dictation remains unverified in this pass. |
+| Weather | Current conditions and forecasts use the server-side WEATHERAPI_KEY. The app needs a configured key and weather enabled in local settings. This layout pass used provider fixtures. |
+| Market prices | Live Mandi and IBJA data are disabled in the local runtime. Recheck provider access and display rights before activation. Market reference information and manual jewellery rates remain usable. |
+| Launch verification | Hosted checks, full assistive-technology testing and remaining policy-sensitive assumptions are tracked in the existing deployment, accessibility and calculation reports. |
 
-Seed, irrigation, machinery labour, crop profit, solar, electricity, vehicles, construction, banking, land and bullion already have catalog entries. See [calculator inventory](PROJECT_INVENTORY.md).
-
+See [calculator validation](CALCULATION_VALIDATION.md), [API configuration](API_DOCUMENTATION.md), [accessibility](ACCESSIBILITY_REPORT.md) and [test results](TEST_REPORT.md).

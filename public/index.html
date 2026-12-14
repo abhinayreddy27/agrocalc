@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="agrocalc-build" content="agrocalc-studio-local">
+  <meta name="agrocalc-build" content="agrocalc-compact-local">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#087C50">
   <meta name="description" content="AgroCalc 2.0 - India's All-in-One Kisan & Universal Calculator Platform: 107 offline calculators, live mandi prices, village weather, farm manager, crop disease guide & government schemes in English and Telugu.">
@@ -25,7 +25,8 @@
   <link rel="stylesheet" href="style.css?v=72">
   <link rel="stylesheet" href="css/workspace.css?v=58">
   <link rel="stylesheet" href="css/signature.css?v=70">
-  <link rel="stylesheet" href="css/studio.css?v=2">
+  <link rel="stylesheet" href="css/studio.css?v=3">
+  <link rel="stylesheet" href="css/home-widgets.css?v=8">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -69,7 +70,7 @@
         </button>
       </div>
       <nav class="sidebar-nav" aria-label="Workspace sections">
-        <div class="sidebar-section-label" data-en="WORKSPACE" data-te="ప్రధాన విభాగాలు">WORKSPACE</div>
+        <div class="sidebar-section-label" data-en="Workspace" data-te="ప్రధాన విభాగాలు">Workspace</div>
         <button type="button" class="sidebar-link active" data-side-nav="home" aria-label="Home" title="Home">
           <span class="side-icon" data-svg-icon="home"></span>
           <span class="side-label" data-en="Home" data-te="హోమ్">Home</span>
@@ -83,7 +84,7 @@
           <span class="side-icon" data-svg-icon="gem"></span>
           <span class="side-label" data-en="IBJA Rates" data-te="బంగారం ధరలు">IBJA Rates</span>
         </a>
-        <div class="sidebar-section-label" data-en="AGRI PLATFORM" data-te="వ్యవసాయ సేవలు">AGRI PLATFORM</div>
+        <div class="sidebar-section-label" data-en="Farm services" data-te="వ్యవసాయ సేవలు">Farm services</div>
         <button type="button" class="sidebar-link" data-side-nav="weather" aria-label="Village Weather" title="Village Weather">
           <span class="side-icon" data-svg-icon="weather"></span>
           <span class="side-label" data-en="Weather" data-te="వాతావరణం">Weather</span>
@@ -201,23 +202,15 @@
       <!-- VIEW 1: HOME DASHBOARD (ORGANIZED BY 3 REGIONS) -->
       <!-- ======================================================== -->
       <div id="view-dashboard" class="view-active">
-        <section class="signature-hero" aria-labelledby="workspace-title">
+        <section class="signature-hero calculator-first-home" aria-labelledby="workspace-title">
           <div class="signature-hero-content">
-            <h1 id="workspace-title" data-en="Farm, land &amp; money calculations" data-te="పొలం, భూమి, డబ్బు లెక్కలు">Farm, land &amp; money calculations</h1>
-            <p data-en="Find tools for crop sales, land measurements, loans and everyday expenses." data-te="పంట అమ్మకాలు, భూమి కొలతలు, రుణాలు, రోజువారీ ఖర్చుల లెక్కలు.">Find tools for crop sales, land measurements, loans and everyday expenses.</p>
+            <h1 id="workspace-title" data-en="AgroCalc calculators" data-te="ఆగ్రోక్యాల్క్ కాలిక్యులేటర్లు">AgroCalc calculators</h1>
             <div id="signature-home-search"></div>
             <div class="signature-hero-actions">
-              <a href="./calculators/" data-en="Browse the directory" data-te="కాలిక్యులేటర్ల జాబితా">Browse the directory</a>
-              <button type="button" data-open="tool-calc"><span data-svg-icon="calc" aria-hidden="true"></span><span data-en="Open calculator" data-te="కాలిక్యులేటర్ తెరవండి">Open calculator</span></button>
+              <a href="./calculators/" data-en="All calculators" data-te="అన్ని కాలిక్యులేటర్లు">All calculators</a>
+              <button type="button" data-open="tool-calc"><span data-svg-icon="calc" aria-hidden="true"></span><span data-en="Open keypad" data-te="కీప్యాడ్ తెరవండి">Open keypad</span></button>
             </div>
           </div>
-          <aside class="studio-field-panel" aria-labelledby="studio-field-title">
-            <h2 id="studio-field-title" data-en="Farm desk" data-te="వ్యవసాయ విభాగం">Farm desk</h2>
-            <button type="button" data-platform="farm-manager"><span data-svg-icon="farm" aria-hidden="true"></span><span data-en="My Farm" data-te="నా పొలం">My Farm</span><span aria-hidden="true">↗</span></button>
-            <button type="button" data-platform="weather"><span data-svg-icon="weather" aria-hidden="true"></span><span data-en="Village weather" data-te="గ్రామ వాతావరణం">Village weather</span><span aria-hidden="true">↗</span></button>
-            <button type="button" data-platform="mandi"><span data-svg-icon="wheat" aria-hidden="true"></span><span data-en="Market prices" data-te="మండి ధరలు">Market prices</span><span aria-hidden="true">↗</span></button>
-            <button type="button" data-open="tool-converter"><span data-svg-icon="convert" aria-hidden="true"></span><span data-en="Conversion center" data-te="కొలతల మార్పిడి">Conversion center</span><span aria-hidden="true">↗</span></button>
-          </aside>
         </section>
 
         <div class="signature-discovery">
@@ -277,10 +270,62 @@
           <section class="home-main-calc-section" id="home-main-calculator-section" aria-label="Main Normal and Scientific Calculator"></section>
         </details>
 
-        <!-- 12-Column Home Bento Grid (Gold/Silver, Currency, Services, Weather, Mandi, Tools) -->
+        <!-- Farm services, assistant and market references -->
         <div class="bento-home-grid" id="bento-home-grid">
 
-          <!-- ROW 1: Rates Card (12 cols) + Currency & Market 4-Card Row (12 cols) -->
+          <section class="bento-card bento-span-12 app-services-card" id="app-services-dock" aria-label="AgroCalc App Services">
+            <div class="bento-card-head">
+              <span class="bento-icon-circle" data-svg-icon="farm" aria-hidden="true"></span>
+              <h2 class="bento-serif-title" data-en="Farm services" data-te="వ్యవసాయ సేవలు">Farm services</h2>
+            </div>
+            <div class="services-dock-grid">
+              <button type="button" class="app-service-tile svc-weather" data-platform="weather">
+                <span class="app-service-icon" data-svg-icon="weather"></span>
+                <span class="app-service-lbl" data-en="Village Weather" data-te="వాతావరణం">Village Weather</span>
+              </button>
+              <button type="button" class="app-service-tile svc-mandi" data-platform="mandi">
+                <span class="app-service-icon" data-svg-icon="wheat"></span>
+                <span class="app-service-lbl" data-en="Mandi Prices" data-te="మండి ధరలు">Mandi Prices</span>
+              </button>
+              <button type="button" class="app-service-tile svc-farm" data-platform="farm-manager">
+                <span class="app-service-icon" data-svg-icon="farm"></span>
+                <span class="app-service-lbl" data-en="My Farm" data-te="నా వ్యవసాయం">My Farm</span>
+              </button>
+              <button type="button" class="app-service-tile svc-disease" data-platform="crop-disease">
+                <span class="app-service-icon" data-svg-icon="leaf"></span>
+                <span class="app-service-lbl" data-en="Crop Disease" data-te="పంట రోగాలు">Crop Disease</span>
+              </button>
+              <button type="button" class="app-service-tile svc-scheme" data-platform="schemes">
+                <span class="app-service-icon" data-svg-icon="landmark"></span>
+                <span class="app-service-lbl" data-en="Scheme Check" data-te="పథకాలు">Scheme Check</span>
+              </button>
+              <button type="button" class="app-service-tile svc-news" data-open-news="1">
+                <span class="app-service-icon" data-svg-icon="news"></span>
+                <span class="app-service-lbl" data-en="Farmers News" data-te="రైతు వార్తలు">Farmers News</span>
+              </button>
+            </div>
+          </section>
+
+          <section id="recent-tools-section" class="bento-card bento-span-4 recent-bento-card" hidden aria-label="Recently used calculators"></section>
+
+          <section class="bento-card bento-span-5 ask-agro-card" id="ask-agrocalc-card" aria-label="Ask AgroCalc Assistant">
+            <div class="bento-card-head">
+              <span class="bento-icon-circle" data-svg-icon="sparkles"></span>
+              <h2 class="bento-serif-title" data-en="Ask AgroCalc" data-te="ఆగ్రోక్యాల్క్‌ను అడగండి">Ask AgroCalc</h2>
+            </div>
+            <div class="ask-chat-bubbles" id="ask-chat-bubbles">
+              <div class="ask-bubble ask-bubble-bot" data-en="Try a calculation in your own words." data-te="మీ ప్రశ్న టైప్ చేయండి, సంబంధిత కాలిక్యులేటర్ తెరుచుకుంటుంది:">Try a calculation in your own words.</div>
+              <button type="button" class="ask-bubble ask-bubble-user" data-ask-sample="50000 ki 2 rupees vaddi 8 months">"50000 ki 2 rupees vaddi 8 months"</button>
+              <button type="button" class="ask-bubble ask-bubble-user" data-ask-sample="10 guntha ela gajalu">"10 guntha ela gajalu"</button>
+            </div>
+            <form class="ask-input-form" id="ask-agro-form">
+              <input type="text" id="ask-agro-input" class="ask-pill-input" placeholder="e.g. 2 rupees vaddi" aria-label="Ask AgroCalc to open and prefill a calculator">
+              <button type="submit" class="ask-send-btn" aria-label="Open matching calculator"><span aria-hidden="true">→</span></button>
+            </form>
+            <div id="ask-agro-status" role="status"></div>
+            <p class="ask-footnote" data-en="AgroCalc can make mistakes. Please double-check results." data-te="దయచేసి ఫలితాలను ఒకసారి సరిచూసుకోండి.">AgroCalc can make mistakes. Please double-check results.</p>
+          </section>
+
           <section id="homepage-bullion-section" class="bento-span-12" aria-label="Official IBJA Gold and Silver Rates"></section>
 
           <section class="bento-card bento-span-12 currency-bento-card" id="currency-market-card" aria-label="Currency and Local Markets">
@@ -325,60 +370,6 @@
             <span style="display:none;" id="txt-refresh-label">Refresh</span>
           </section>
 
-          <!-- ROW 1b: App Services Launcher Dock -->
-          <section class="bento-card bento-span-12 app-services-card" id="app-services-dock" aria-label="AgroCalc App Services">
-            <div class="app-services-grid">
-              <button type="button" class="app-service-tile svc-weather" data-platform="weather">
-                <span class="app-service-icon" data-svg-icon="weather"></span>
-                <span class="app-service-lbl" data-en="Village Weather" data-te="వాతావరణం">Village Weather</span>
-              </button>
-              <button type="button" class="app-service-tile svc-mandi" data-platform="mandi">
-                <span class="app-service-icon" data-svg-icon="wheat"></span>
-                <span class="app-service-lbl" data-en="Mandi Prices" data-te="మండి ధరలు">Mandi Prices</span>
-              </button>
-              <button type="button" class="app-service-tile svc-farm" data-platform="farm-manager">
-                <span class="app-service-icon" data-svg-icon="farm"></span>
-                <span class="app-service-lbl" data-en="My Farm" data-te="నా వ్యవసాయం">My Farm</span>
-              </button>
-              <button type="button" class="app-service-tile svc-disease" data-platform="crop-disease">
-                <span class="app-service-icon" data-svg-icon="leaf"></span>
-                <span class="app-service-lbl" data-en="Crop Disease" data-te="పంట రోగాలు">Crop Disease</span>
-              </button>
-              <button type="button" class="app-service-tile svc-scheme" data-platform="schemes">
-                <span class="app-service-icon" data-svg-icon="landmark"></span>
-                <span class="app-service-lbl" data-en="Scheme Check" data-te="పథకాలు">Scheme Check</span>
-              </button>
-              <button type="button" class="app-service-tile svc-news" data-open-news="1">
-                <span class="app-service-icon" data-svg-icon="news"></span>
-                <span class="app-service-lbl" data-en="Farmers News" data-te="రైతు వార్తలు">Farmers News</span>
-              </button>
-            </div>
-          </section>
-
-          <!-- ROW 2: Quick Tools (8 cols) + Recently Used (4 cols) -->
-          <section id="recent-tools-section" class="bento-card bento-span-4 recent-bento-card" style="display:none;" aria-label="Recently used calculators"></section>
-
-          <!-- ROW 3: Browse by Category (7 cols) + Ask AgroCalc (5 cols) -->
-
-
-          <section class="bento-card bento-span-5 ask-agro-card" id="ask-agrocalc-card" aria-label="Ask AgroCalc Assistant">
-            <div class="bento-card-head">
-              <span class="bento-icon-circle" data-svg-icon="sparkles"></span>
-              <h2 class="bento-serif-title" data-en="Ask AgroCalc" data-te="ఆగ్రోక్యాల్క్‌ను అడగండి">Ask AgroCalc</h2>
-            </div>
-            <div class="ask-chat-bubbles" id="ask-chat-bubbles">
-              <div class="ask-bubble ask-bubble-bot" data-en="Type a question to open &amp; prefill any calculator:" data-te="మీ ప్రశ్న టైప్ చేయండి, సంబంధిత కాలిక్యులేటర్ తెరుచుకుంటుంది:">Type a question to open &amp; prefill any calculator:</div>
-              <button type="button" class="ask-bubble ask-bubble-user" data-ask-sample="50000 ki 2 rupees vaddi 8 months">"50000 ki 2 rupees vaddi 8 months"</button>
-              <button type="button" class="ask-bubble ask-bubble-user" data-ask-sample="10 guntha ela gajalu">"10 guntha ela gajalu"</button>
-            </div>
-            <form class="ask-input-form" id="ask-agro-form">
-              <input type="text" id="ask-agro-input" class="ask-pill-input" placeholder="e.g. 50000 ki 2 rupees vaddi 8 months" aria-label="Ask AgroCalc to open and prefill a calculator">
-              <button type="submit" class="ask-send-btn" aria-label="Open matching calculator">→</button>
-            </form>
-            <div id="ask-agro-status" role="status"></div>
-            <p class="ask-footnote" data-en="AgroCalc can make mistakes. Please double-check results." data-te="దయచేసి ఫలితాలను ఒకసారి సరిచూసుకోండి.">AgroCalc can make mistakes. Please double-check results.</p>
-          </section>
-
         </div>
 
         <aside class="ad-placement" data-ad-placement="dashboard-after-tools" aria-label="Advertisement" hidden>
@@ -387,14 +378,14 @@
         </aside>
 
         <!-- 4. All Calculators Section (below the bento) -->
-        <section id="category-tools-view" class="category-tools-view" aria-label="All Calculators directory"></section>
-
         <!-- Category Mode Switcher (All vs Farmer Super Tools vs Universal) -->
-        <div class="section-split-bar" id="section-split-bar">
-          <button type="button" class="split-tab active" data-split="all">🌟 All Modules</button>
-          <button type="button" class="split-tab" data-split="farmer">🌾 Farmer Super Tools</button>
-          <button type="button" class="split-tab" data-split="universal">🧮 Universal Calculators</button>
+        <div class="section-split-bar" id="section-split-bar" role="group" aria-label="Calculator filters">
+          <button type="button" class="split-tab" data-split="all" aria-pressed="false"><span data-svg-icon="grid"></span><span data-en="All Modules" data-te="అన్ని విభాగాలు">All Modules</span></button>
+          <button type="button" class="split-tab" data-split="farmer" aria-pressed="false"><span data-svg-icon="wheat"></span><span data-en="Farmer Super Tools" data-te="రైతు సాధనాలు">Farmer Super Tools</span></button>
+          <button type="button" class="split-tab" data-split="universal" aria-pressed="false"><span data-svg-icon="calc"></span><span data-en="Universal Calculators" data-te="సాధారణ కాలిక్యులేటర్లు">Universal Calculators</span></button>
         </div>
+
+        <section id="category-tools-view" class="category-tools-view" aria-label="All Calculators directory"></section>
 
         <!-- Quick Access Popular Chips -->
         <div class="quick-chips-row">
@@ -432,10 +423,10 @@
         <!-- Pinned Favorites Shelf (Visible when user stars any tools) -->
         <div id="favorites-section" class="dashboard-category" style="display:none;" data-region-group="all">
           <div class="cat-header">
-            <div class="cat-icon-badge" style="background:#fef08a; color:#854d0e;">⭐</div>
+            <span class="bento-icon-circle" data-svg-icon="star"></span>
             <div>
-              <h3 class="cat-title" id="txt-fav-title">Pinned Favorites</h3>
-              <p class="cat-desc" id="txt-fav-desc">Your personal quick-access starred tools</p>
+              <h3 class="cat-title" id="txt-fav-title" data-en="Pinned Favorites" data-te="ఇష్టమైన కాలిక్యులేటర్లు">Pinned Favorites</h3>
+              <p class="cat-desc" id="txt-fav-desc" data-en="Your personal quick-access starred tools" data-te="మీరు నక్షత్రం గుర్తు పెట్టిన సాధనాలు">Your personal quick-access starred tools</p>
             </div>
           </div>
           <div class="tools-grid" id="favorites-grid"></div>
@@ -1426,8 +1417,8 @@
   <script defer src="js/db.js?v=44"></script>
   <script defer src="js/rates.config.js?v=68"></script>
   <script defer src="js/icons.js?v=44"></script>
-  <script defer src="app.js?v=85"></script>
-  <script defer src="js/core.js?v=77"></script>
+  <script defer src="app.js?v=92"></script>
+  <script defer src="js/core.js?v=79"></script>
   <script defer src="js/exports.js?v=45"></script>
   <script defer src="js/agri-tools.js?v=44"></script>
   <script defer src="js/extra-tools.js?v=78"></script>
@@ -1436,9 +1427,9 @@
   <script defer src="js/farm-manager.js?v=78"></script>
   <script defer src="js/disease-schemes.js?v=44"></script>
   <script defer src="js/admin-panel.js?v=77"></script>
-  <script defer src="js/bullion.js?v=63"></script>
+  <script defer src="js/bullion.js?v=66"></script>
   <script defer src="js/platform.js?v=65"></script>
   <script defer src="js/calculator-modes.js?v=56"></script>
-  <script defer src="js/calc-shell.js?v=66"></script>
+  <script defer src="js/calc-shell.js?v=69"></script>
 </body>
 </html>

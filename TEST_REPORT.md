@@ -120,3 +120,22 @@ The packaged local build is `signature-local-v84` with cache `agrocalc-v84`. The
 - Chromium, Firefox and WebKit each opened all 107 public and 107 interactive routes and passed offline navigation. Chromium observed visible results for all 107 in English and Telugu. Browser workflow checks exercised memory recall, scientific expression, selectable GST, conversion, receipt precision, ledger search, staff sign-in and WeatherAPI availability control. The returning profile passed the waiting service-worker, activation, data preservation and offline EMI checks.
 - Screenshot checks covered desktop, mobile and tablet homepages, all four themes, and 25 views. The browser checks reported zero horizontal overflow on sampled pages, zero axe violations on six mobile routes, and preserved 48 px mobile navigation targets. Broader assistive-technology testing and a native Telugu editorial pass remain open.
 - Full regression and npm audit passed with zero reported vulnerabilities. The expanded loopback runtime suite covers audit permissions, rejected editor feature mutations, feedback status, database persistence and backup isolation. API test fixtures cover provider attribution, formats, and error fallback. Live weather remains credential-dependent.
+
+## Local layout repair
+
+- Updated the homepage bullion quotes, farm shortcuts, Ask AgroCalc, calculator filters and pinned favorites with the existing theme tokens. The filters open the calculator directory with the selected scope. The standalone bullion header wraps on narrow screens and its chart and jewellery controls have associated labels.
+- Chromium checked 17 representative routes at 320, 390, 650, 768 and 1,440 CSS pixels. The final 85 layout checks found no document-level horizontal overflow or uncaught JavaScript errors. The checks used the system font fallback. The Ask sample opened Vaddi, the Telugu placeholder switched languages, and a manual jewellery estimate returned ₹55,105 from a ₹50,000 quote per 10 grams, a 10-gram weight, ₹350 per gram making charges and 3% tax.
+- The full npm regression suite, artifact and sitemap check, and Vite production build passed. Provider fixtures do not establish live service availability.
+
+## Local site redesign
+
+- Build `agrocalc-fieldbook-local` uses service-worker cache `agrocalc-v90`. The revised layout covers the homepage, calculator workspace, public directory and farm-service screens. The production build includes an optimized 164 KB paddy-field image.
+- Chromium, Firefox and WebKit each passed 107 public calculator pages, 107 interactive routes, keyboard and theme checks, favorites persistence and offline navigation. Chromium displayed results for all 107 capabilities in both English and Telugu.
+- Chromium axe found zero issues in the sampled homepage, public directory, keypad, Paddy, Tiles and Layout views. At 200% text size the homepage had zero horizontal overflow.
+- Desktop, tablet and mobile screenshots were captured from a clean browser profile. The local app runs at http://127.0.0.1:4211/. The GitHub and Cloudflare deployment settings were outside this local verification.
+
+## Vaddi and market-rate review
+
+- Vaddi groups each preset with its input, shows the total payable prominently and replaces the old result with a validation message for missing dates or negative direct durations. Partial repayments apply to date-based simple interest. Switching modes retains entered payment rows.
+- The FX countdown advances every second without repeating the data request before the next provider check. Gold and silver preserve manually entered quotes across language changes. The disabled feed shows no benchmark values. The fixture estimate at ₹50,000 per 10 g, 10 g, ₹350 per gram making charges and 3% tax returned ₹55,105.
+- The build and regression suite passed. Chromium showed results on all 107 calculators in English and Telugu and passed the cache update and offline EMI tests. Seven representative screens checked at 320, 390, 768 and 1,440 px had no document-level horizontal overflow or uncaught JavaScript errors.

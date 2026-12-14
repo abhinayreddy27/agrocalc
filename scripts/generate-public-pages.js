@@ -46,7 +46,7 @@ function page(route, title, description, content) {
   <meta property="og:image" content="${origin}/screenshots/screenshot-wide.png">
   <link rel="icon" href="/icons/favicon.png">
   <link rel="stylesheet" href="/css/workspace.css?v=58">
-  <link rel="stylesheet" href="/css/studio.css?v=2">
+  <link rel="stylesheet" href="/css/studio.css?v=3">
 ${route === '/calculators/' ? '  <link rel="stylesheet" href="/css/directory.css?v=1"><script defer src="/js/directory.js?v=1"></script>\n' : ''}</head>
 <body class="agro-workspace studio-public">
   <a class="workspace-action agro-skip-link" href="#main">Skip to content</a>

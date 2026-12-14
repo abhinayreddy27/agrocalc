@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
 const { JSDOM } = require('jsdom');
+const { parseIbjaRetail, createIbjaRetailReader } = require('../scripts/ibja-retail');
 
 const rootDir = path.resolve(__dirname, '..');
 const fnDir = path.join(rootDir, 'netlify', 'functions');
@@ -26,6 +27,30 @@ async function run() {
   fs.mkdirSync(outDir, { recursive: true });
   try {
     console.log('=== AgroCalc Gold & Silver (IBJA) Module Tests ===');
+    const retailMarkup = `<!-- <span id="lblDate">01/01/2000</span> -->
+      <span id="lblHeaderTextForTimeUnit">Retail Gold (AM)</span><span id="lblDate">14/12/2026</span>
+      <span id="lblFineGold999">₹ 12,000</span><span id="lblSellingPriceFor22KT">₹ 11,500</span>
+      <span id="PriceFor20KT">₹ 10,000</span><span id="lblBuyingPriceFor22KT">₹ 9,500</span>
+      <span id="PriceFor14KT">₹ 7,500</span><small>Rates per gram</small>`;
+    const retail = parseIbjaRetail(retailMarkup, '2026-12-14');
+    assert.deepStrictEqual(retail.prices[1], { karat: 22, rupeesPerGram: 11500 });
+    assert.strictEqual(retail.unit, 'INR/g');
+    assert.throws(() => parseIbjaRetail(retailMarkup, '2026-12-13'));
+    assert.throws(() => parseIbjaRetail(retailMarkup.replace('Rates per gram', 'Rates per kilogram'), '2026-12-14'));
+    let retailCalls = 0;
+    let clock = Date.parse('2026-12-14T10:00:00+05:30');
+    const read = createIbjaRetailReader({ now: () => clock, fetchPage: async () => {
+      retailCalls++;
+      return retailCalls === 1 ? new Response(retailMarkup) : new Response(null, { status: 503 });
+    } });
+    const reads = await Promise.all([read(), read(), read()]);
+    assert.strictEqual(retailCalls, 1);
+    assert.ok(reads.every((quote) => quote.rateDate === '2026-12-14'));
+    clock += 86400000;
+    assert.strictEqual((await read()).cached, true);
+    assert.strictEqual((await read()).rateDate, '2026-12-14');
+    assert.strictEqual(retailCalls, 2);
+    console.log('✓ Local retail parsing, source units, daily deduplication, and dated outage fallback verified');
 
     delete process.env.NETLIFY_DB_URL;
     delete process.env.DATABASE_URL;

@@ -1,8 +1,8 @@
 :root {
-  --studio-bg: #f4f4ec;
-  --studio-paper: #fffef8;
-  --studio-wash: #edf1e7;
-  --studio-rule: #cdd6c6;
+  --studio-bg: #f6f4ec;
+  --studio-paper: #fffef9;
+  --studio-wash: #edf2e6;
+  --studio-rule: #d8ded0;
   --studio-ink: #132d24;
   --studio-muted: #4c6256;
   --studio-accent: #176047;
@@ -10,8 +10,8 @@
   --studio-panel: #14382d;
   --studio-panel-rule: #608474;
   --studio-panel-ink: #f9f8e8;
-  --studio-mark: #dfeea4;
-  --studio-radius: 16px;
+  --studio-mark: #f7d388;
+  --studio-radius: 18px;
   --studio-heading: "Plus Jakarta Sans", "Noto Sans Telugu", system-ui, sans-serif;
 }
 
@@ -46,68 +46,79 @@
   color: var(--studio-ink);
   font-family: Inter, "Noto Sans Telugu", system-ui, sans-serif;
 }
-.signature-app .app-sidebar { background: var(--studio-panel); color: var(--studio-panel-ink); border-color: var(--studio-panel-rule); }
-.signature-app .app-sidebar :is(.sidebar-brand-trigger, .sidebar-link, .side-label, .side-icon, .side-brand-name, .nav-group-label, .sidebar-footer button) {
-  color: var(--studio-panel-ink);
-}
-.signature-app .app-sidebar .sidebar-link { border-radius: 9px; }
-.signature-app .app-sidebar .sidebar-section-label { color: #d0ded2; }
-.signature-app .app-sidebar .sidebar-link:hover { background: #345748; }
-.signature-app .app-sidebar .sidebar-link.active { background: var(--studio-mark); border-color: var(--studio-mark); color: #172c20; }
-.signature-app .app-sidebar .sidebar-link.active :is(.side-label, .side-icon) { color: #172c20; }
-.signature-app .mobile-header-logo img, .signature-app .rail-logo-tile img { object-fit: contain; }
-.signature-app .main-content { max-width: 1360px; }
-.signature-app .header-main-bar { background: var(--studio-paper); }
-.signature-app .signature-hero {
-  grid-template-columns: minmax(0, 1.85fr) minmax(235px, 1fr);
-  min-height: 0;
-  margin-block: 22px 18px;
-  border-radius: 20px;
-  border-color: var(--studio-rule);
+
+.signature-app .app-sidebar {
   background: var(--studio-paper);
   color: var(--studio-ink);
+  border-color: var(--studio-rule);
 }
-.signature-app .signature-hero-content { padding: clamp(18px, 3.2vw, 40px); }
-.signature-app .signature-hero h1 {
-  font-family: var(--studio-heading);
-  font-size: clamp(2rem, 1.35rem + 2.4vw, 3.3rem);
-  line-height: 1.06;
-  max-width: 21ch;
-  font-weight: 800;
+.signature-app .sidebar-brand-trigger { display: flex; align-items: center; gap: 9px; }
+.signature-app .sidebar-brand-row { padding-block: 2px 14px; border-color: var(--studio-rule); }
+.signature-app .app-sidebar :is(.sidebar-brand-trigger, .side-brand-name, .sidebar-collapse-btn) { color: var(--studio-ink); }
+.signature-app .app-sidebar :is(.side-label, .side-icon, .sidebar-section-label) { color: inherit; }
+.signature-app .app-sidebar .sidebar-section-label {
+  color: var(--studio-muted);
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
 }
-.signature-app .signature-hero p { color: var(--studio-muted); max-width: 52ch; }
-.signature-app #signature-home-search .search-box { background: var(--studio-wash); border: 1px solid var(--studio-rule); }
-.signature-app #signature-home-search .search-box:focus-within { outline-color: var(--studio-accent); }
-.signature-app .signature-hero-actions :is(a, button) { color: var(--studio-accent); font-weight: 700; text-underline-offset: 4px; }
-.studio-field-panel {
-  align-self: stretch;
-  padding: clamp(18px, 2.4vw, 34px);
+.signature-app .app-sidebar .sidebar-link { border-radius: 10px; color: var(--studio-muted); }
+.signature-app .app-sidebar .sidebar-link:hover { background: var(--studio-wash); color: var(--studio-accent); }
+.signature-app .app-sidebar .sidebar-link.active {
+  background: var(--studio-wash);
+  color: var(--studio-accent);
+  box-shadow: inset 3px 0 0 var(--studio-accent);
+}
+.signature-app .mobile-header-logo img, .signature-app .rail-logo-tile img { object-fit: contain; }
+.signature-app .main-content { max-width: 1360px; }
+.signature-app .app-header { background: var(--studio-paper); border-color: var(--studio-rule); }
+.signature-app .header-main-bar { background: var(--studio-paper); }
+.signature-app .header-main-bar:not(:has(#signature-header-search .search-box-wrap)) .header-right-controls { flex: 0 1 auto; }
+.signature-app .signature-hero {
+  grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+  margin-block: 18px 24px;
+  border: 0;
+  border-radius: 24px;
   background: var(--studio-panel);
   color: var(--studio-panel-ink);
-  min-width: 0;
-  border-start-end-radius: 19px;
-  border-end-end-radius: 19px;
 }
-.studio-field-panel h2 { margin: 0 0 9px; font: 750 1.25rem/1.4 var(--studio-heading); color: inherit; }
-.studio-field-panel button {
-  display: grid;
-  grid-template-columns: 20px 1fr 16px;
-  align-items: center;
-  gap: 11px;
-  min-height: 44px;
+.signature-app .signature-hero-content { padding: clamp(20px, 3.3vw, 46px); }
+.signature-app .signature-hero h1 {
+  font-family: var(--studio-heading);
+  font-size: clamp(2.15rem, 1.38rem + 2.6vw, 3.68rem);
+  line-height: 1.06;
+  max-width: 16ch;
+  font-weight: 800;
+  text-wrap: balance;
+}
+.signature-app .signature-hero p { color: var(--studio-panel-ink); max-width: 43ch; line-height: 1.55; }
+.signature-app #signature-home-search .search-box { background: var(--studio-paper); border: 1px solid var(--studio-rule); min-height: 54px; }
+.signature-app #signature-home-search .search-box:focus-within { outline-color: var(--studio-mark); }
+.signature-app .signature-hero-actions { gap: 8px 14px; margin-top: 16px; }
+.signature-app .signature-hero-actions a {
+  padding: 9px 13px;
+  border-radius: 10px;
+  text-decoration: none;
+  background: var(--studio-mark);
+  color: #2d250e;
+}
+.signature-app .signature-hero-actions button { color: var(--studio-panel-ink); }
+.signature-app .signature-hero-actions :is(a,button):hover { text-decoration: underline; }
+.studio-field-photo {
+  position: relative;
+  min-height: 100%;
+  border-radius: 0 24px 24px 0;
+  overflow: hidden;
+  background: #314a2b;
+}
+.studio-field-photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  text-align: start;
-  border: 0;
-  border-top: 1px solid var(--studio-panel-rule);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  padding: 9px 0;
-  cursor: pointer;
+  height: 100%;
+  object-fit: cover;
+  object-position: 57% 52%;
 }
-.studio-field-panel button:hover { color: var(--studio-mark); }
-.studio-field-panel button:focus-visible { outline-color: var(--studio-mark); outline-offset: -1px; }
-.studio-field-panel button span:last-child { color: var(--studio-mark); }
 .signature-app .signature-discovery { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .signature-app .signature-section { padding: clamp(13px, 2vw, 24px); border: 1px solid var(--studio-rule); background: var(--studio-paper); border-radius: var(--studio-radius); }
 .signature-app .signature-section .section-head-title { font-family: var(--studio-heading); }
@@ -176,6 +187,79 @@
 .studio-public .public-page article .workspace-action { color: var(--studio-on-accent); background: var(--studio-accent); }
 html[lang="te"] .signature-app :is(h1, h2, h3, .section-head-title) { letter-spacing: 0; line-height: 1.45; font-family: "Noto Sans Telugu", Inter, system-ui, sans-serif; }
 
+html[lang="te"] .signature-app .signature-hero h1 {
+  font-size: clamp(1.55rem, 1.22rem + 1.6vw, 2.9rem);
+  max-width: 25ch;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.signature-app :is(.tool-view-top-bar, .category-tools-view) {
+  border-radius: 15px;
+  border-color: var(--studio-rule);
+  background: var(--studio-paper);
+}
+.signature-app #category-tools-view { padding: clamp(12px, 2.4vw, 24px); }
+.signature-app .cat-view-toolbar { display: grid; gap: 12px; margin-block-end: 16px; }
+.signature-app :is(.dir-region-tabs, .cat-filter-chips) { display: flex; flex-wrap: wrap; gap: 7px; }
+.signature-app .dir-region-tab {
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--studio-rule);
+  border-radius: 9px;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.signature-app .dir-region-tab.active { background: var(--studio-wash); border-color: var(--studio-accent); color: var(--studio-accent); }
+.signature-app :is(.tool-detail-header, .platform-hero) {
+  border-inline-start-width: 1px;
+  background: var(--studio-panel);
+  color: var(--studio-panel-ink);
+  padding: clamp(14px, 3vw, 26px);
+}
+.signature-app :is(.tool-detail-header, .platform-hero) :is(h2,h3,p) { color: inherit; }
+.signature-app :is(.tool-detail-header, .platform-hero) a { color: var(--studio-mark); }
+.signature-app .calc-panel-right { background: var(--studio-wash); }
+.signature-app .signature-keypad .key.equals {
+  background: var(--studio-accent);
+  border-color: var(--studio-accent);
+  color: var(--studio-on-accent);
+}
+.signature-app .signature-popular .quick-tile-card { border-color: var(--studio-rule); }
+.signature-app .signature-popular .quick-tile-card:hover { border-color: var(--studio-accent); }
+.signature-app .signature-popular .quick-tile-icon { color: var(--studio-accent); }
+.signature-app .bottom-nav { background: var(--studio-paper); border-color: var(--studio-rule); }
+.signature-app .bottom-nav .nav-item.active { color: var(--studio-accent); }
+.signature-app .bento-home-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.signature-app .bento-home-grid > * { grid-column: 1 / -1; }
+.signature-app .bento-card h2 { font-size: clamp(1rem, .9rem + .55vw, 1.25rem); }
+.signature-app .app-services-card .bento-card-head { margin-block-end: 14px; }
+.signature-app .tools-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.studio-public .public-page header { padding-block: 5px; }
+.studio-public .directory-hero p, .studio-public .directory-hero label { color: var(--studio-panel-ink); }
+.studio-public .directory-hero input:focus-visible { outline: 3px solid var(--studio-mark); outline-offset: 3px; }
+.studio-public .directory-categories { gap: 8px; }
+.studio-public .directory-categories a {
+  padding-inline: 11px;
+  border-radius: 10px;
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-rule);
+  text-decoration: none;
+  font-weight: 650;
+  min-height: 44px;
+}
+.studio-public .directory-categories a:hover, .studio-public .directory-grid li:hover { border-color: var(--studio-accent); }
+.studio-public .directory-grid li { border-radius: 14px; padding: 13px 16px; }
+.studio-public .directory-grid a { text-underline-offset: 3px; }
+.studio-public .directory-grid p { color: var(--studio-muted); }
+@media (min-width: 1000px) {
+  .signature-app .bento-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signature-app .bento-home-grid :is(#recent-tools-section, #homepage-bullion-section, #currency-market-card) { grid-column: auto; }
+  .signature-app #recent-tools-section:not([hidden]) + #ask-agrocalc-card { grid-column: auto; }
+  .signature-app .currency-bento-card .cm-cards-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 900px) {
   .signature-app .signature-popular .quick-tiles-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .signature-app .signature-categories .category-tiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -183,11 +267,10 @@ html[lang="te"] .signature-app :is(h1, h2, h3, .section-head-title) { letter-spa
 }
 @media (max-width: 650px) {
   .signature-app .signature-hero { grid-template-columns: minmax(0, 1fr); margin-block: 12px; }
-  .signature-app .signature-hero h1 { font-size: clamp(1.75rem, 7vw, 2.5rem); }
-  .studio-field-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; gap: 0 9px; border-radius: 0 0 19px 19px; }
-  .studio-field-panel h2 { grid-column: 1 / -1; font-size: 1rem; margin-bottom: 4px; }
-  .studio-field-panel button { grid-template-columns: 18px minmax(0, 1fr); font-size: .81rem; gap: 5px; }
-  .studio-field-panel button span:last-child { display: none; }
+  .signature-app .signature-hero-content { padding: 19px 15px 16px; }
+  .signature-app .signature-hero h1 { font-size: clamp(1.8rem, 7.2vw, 2.65rem); }
+  .studio-field-photo { min-height: clamp(86px, 22vw, 134px); border-radius: 0 0 24px 24px; }
+  .studio-field-photo img { object-position: 50% 62%; }
   .signature-app .signature-popular .quick-tile-card { min-height: 66px; }
   .signature-app .signature-section { padding: 12px; }
   .signature-app .signature-section .section-head-title { font-size: 1.1rem; }

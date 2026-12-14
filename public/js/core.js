@@ -285,7 +285,7 @@
       const v = row.querySelector('.breakdown-val, .breakdown-row-val')?.textContent?.trim() || '';
       return l && v ? `${l}: ${v}` : '';
     }).filter(Boolean);
-    return [title, hero ? `Result: ${hero}` : '', ...rows, 'Calculated on AgroCalc (https://agrocalcc.netlify.app/)'].filter(Boolean).join('\n');
+    return [title, hero ? `Result: ${hero}` : '', ...rows, 'Calculated on AgroCalc (https://agrocalcc.pages.dev/)'].filter(Boolean).join('\n');
   }
 
   function associateCalculatorLabels(container) {
@@ -623,31 +623,6 @@
     }
   }
 
-  function initSplitTabs() {
-    const tabs = document.querySelectorAll('#section-split-bar .split-tab');
-    if (!tabs.length) return;
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        tabs.forEach((t) => t.classList.remove('active'));
-        tab.classList.add('active');
-        const mode = tab.getAttribute('data-split');
-        const cards = document.querySelectorAll('#view-dashboard .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-open]');
-        cards.forEach((c) => {
-          const id = c.getAttribute('data-open');
-          const isFarmer = FARMER_TOOL_IDS.has(id);
-          if (mode === 'all') c.style.display = 'flex';
-          else if (mode === 'farmer') c.style.display = isFarmer ? 'flex' : 'none';
-          else if (mode === 'universal') c.style.display = !isFarmer ? 'flex' : 'none';
-        });
-        document.querySelectorAll('#view-dashboard .dashboard-category[data-region-group]').forEach((sec) => {
-          if (sec.id === 'favorites-section' || sec.id === 'recent-section') return;
-          const visible = Array.from(sec.querySelectorAll('.tool-card')).some((c) => c.style.display !== 'none');
-          sec.style.display = visible ? 'block' : 'none';
-        });
-      });
-    });
-  }
-
   function initOfflineBanner() {
     const banner = document.getElementById('offline-status-banner');
     if (!banner) return;
@@ -783,7 +758,6 @@
     initSectionCollapse();
     renderRecentShelf();
     initAutocompleteAndVoiceSearch();
-    initSplitTabs();
     initOfflineBanner();
     updateHeroToolCount();
 
