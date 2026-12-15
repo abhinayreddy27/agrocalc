@@ -99,7 +99,8 @@ win.AgroFarmManager.renderFarmManagerView(rootEl);
 rootEl.querySelector('[data-fm-tab="debt"]').click();
 assert.ok(doc.getElementById('db-lender'), 'Debt tab must render #db-lender');
 
-const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+const thirtyDaysAgoDt = new Date(Date.now() - 30 * 86400000);
+const thirtyDaysAgo = `${thirtyDaysAgoDt.getFullYear()}-${String(thirtyDaysAgoDt.getMonth() + 1).padStart(2, '0')}-${String(thirtyDaysAgoDt.getDate()).padStart(2, '0')}`;
 doc.getElementById('db-lender').value = 'Village Sahukar Test';
 doc.getElementById('db-prin').value = '50000';
 doc.getElementById('db-date').value = thirtyDaysAgo;
