@@ -48,7 +48,9 @@
       ],
       transactions: [],
       logs: [],
-      tasks: []
+      tasks: [],
+      debts: [],
+      passbooks: []
     };
   }
 
@@ -171,6 +173,8 @@
     const txs = state.transactions.filter((t) => t.profileId === profile.id);
     const logs = state.logs.filter((l) => l.profileId === profile.id);
     const tasks = state.tasks.filter((t) => t.profileId === profile.id);
+    const debts = (state.debts || []).filter((d) => d.profileId === profile.id);
+    const passbooks = (state.passbooks || []).filter((p) => p.profileId === profile.id);
 
     const totalIncome = txs.filter((t) => t.kind === 'income').reduce((a, b) => a + Number(b.amount || 0), 0);
     const totalExpense = txs.filter((t) => t.kind === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
@@ -207,11 +211,13 @@
       <div class="platform-tabs">
         <button type="button" class="platform-tab-btn ${activeTab === 'overview' ? 'active' : ''}" data-fm-tab="overview">📊 ${isTe ? 'సారాంశం & ఆదాయ-ఖర్చు' : 'Ledger & Summary'}</button>
         <button type="button" class="platform-tab-btn ${activeTab === 'profiles' ? 'active' : ''}" data-fm-tab="profiles">👤 ${isTe ? 'ప్రొఫైల్స్ & పొలాలు' : 'Profiles & Farms'}</button>
+        <button type="button" class="platform-tab-btn ${activeTab === 'debt' ? 'active' : ''}" data-fm-tab="debt">💳 ${isTe ? 'రుణాలు & వడ్డీ' : 'Debt & Vaddi'}</button>
+        <button type="button" class="platform-tab-btn ${activeTab === 'passbook' ? 'active' : ''}" data-fm-tab="passbook">🪪 ${isTe ? 'భూమి పాస్‌బుక్' : 'Land Passbook'}</button>
         <button type="button" class="platform-tab-btn ${activeTab === 'logs' ? 'active' : ''}" data-fm-tab="logs">💧 ${isTe ? 'నీరు & ఎరువుల రికార్డ్' : 'Irrigation & Fertilizer Logs'}</button>
         <button type="button" class="platform-tab-btn ${activeTab === 'calendar' ? 'active' : ''}" data-fm-tab="calendar">📅 ${isTe ? 'పంట క్యాలెండర్ & రిమైండర్' : 'Crop Calendar'}</button>
       </div>
 
-      <div id="fm-tab-body"></div>
+      <div id="fm-tab-body" data-clarity-mask="true"></div>
     `;
 
     container.querySelectorAll('[data-fm-tab]').forEach((b) => {
@@ -630,6 +636,198 @@
           const id = b.getAttribute('data-toggle-task');
           const t = state.tasks.find((x) => x.id === id);
           if (t) t.status = t.status === 'done' ? 'pending' : 'done';
+          saveStore(state);
+          renderFarmManagerView(container);
+        };
+      });
+    } else if (activeTab === 'debt') {
+      const calcDebtMetrics = (d) => {
+        const principal = Math.max(0, Number(d.principal) || 0);
+        const rate = Math.max(0, Number(d.rate) || 0);
+        const paid = Math.max(0, Number(d.repaid) || 0);
+        const startMs = Date.parse((d.startDate || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
+        const days = Math.max(0, Math.floor((Date.now() - (Number.isFinite(startMs) ? startMs : Date.now())) / 86400000));
+        const annualPct = d.rateMode === 'vaddi' ? rate * 12 : rate;
+        const interest = d.rateMode === 'vaddi'
+          ? (principal * (rate / 100) * (days / 30))
+          : (principal * (rate / 100) * (days / 365));
+        const totalDue = Math.max(0, principal + interest - paid);
+        return { principal, interest, paid, totalDue, days, annualPct };
+      };
+      const totals = debts.reduce((acc, d) => {
+        const m = calcDebtMetrics(d);
+        acc.principal += m.principal;
+        acc.interest += m.interest;
+        acc.paid += m.paid;
+        acc.due += m.totalDue;
+        return acc;
+      }, { principal: 0, interest: 0, paid: 0, due: 0 });
+
+      body.innerHTML = `
+        <div class="kpi-grid-4">
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం అసలు' : 'Total Principal'}</div><div class="kpi-tile-val">₹${Math.round(totals.principal).toLocaleString('en-IN')}</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'ఇప్పటివరకు వడ్డీ' : 'Accrued Interest'}</div><div class="kpi-tile-val" style="color:#d97706;">₹${Math.round(totals.interest).toLocaleString('en-IN')}</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'చెల్లించిన మొత్తం' : 'Total Repaid'}</div><div class="kpi-tile-val" style="color:#15803d;">₹${Math.round(totals.paid).toLocaleString('en-IN')}</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మిగిలిన బకాయి' : 'Net Debt Due'}</div><div class="kpi-tile-val" style="color:#dc2626;">₹${Math.round(totals.due).toLocaleString('en-IN')}</div></div>
+        </div>
+
+        <div class="platform-card">
+          <h4>💳 ${isTe ? 'కొత్త రుణం / వడ్డీ ఖాతా జోడించు' : 'Add Farm Loan / Vaddi Record'}</h4>
+          <div class="form-grid-3" style="margin-top:0.5rem;">
+            <div class="form-group"><label>${isTe ? 'రుణదాత / బ్యాంక్ పేరు' : 'Lender / Bank Name'}</label><input type="text" id="db-lender" class="form-control" placeholder="e.g. SBI KCC / Local Sahukar"></div>
+            <div class="form-group"><label>${isTe ? 'అసలు (₹)' : 'Principal Amount (₹)'}</label><input type="number" id="db-prin" class="form-control" min="0" placeholder="50000"></div>
+            <div class="form-group"><label>${isTe ? 'తీసుకున్న తేదీ' : 'Start Date'}</label><input type="date" id="db-date" class="form-control" value="${new Date().toISOString().slice(0, 10)}"></div>
+          </div>
+          <div class="form-grid-3">
+            <div class="form-group"><label>${isTe ? 'వడ్డీ రకం' : 'Interest Type'}</label><select id="db-mode" class="select-control"><option value="vaddi">Village Vaddi (₹ per ₹100 / month)</option><option value="annual">Bank / KCC (% per year)</option></select></div>
+            <div class="form-group"><label>${isTe ? 'వడ్డీ రేటు' : 'Rate (₹/100 or % p.a.)'}</label><input type="number" id="db-rate" class="form-control" step="0.1" min="0" value="2"></div>
+            <div class="form-group"><label>${isTe ? 'ఇప్పటికే చెల్లించినది (₹)' : 'Repaid So Far (₹)'}</label><input type="number" id="db-paid" class="form-control" min="0" value="0"></div>
+          </div>
+          <button type="button" class="btn-modal-primary" id="btn-db-add">+ ${isTe ? 'రుణం సేవ్ చేయి' : 'Save Loan Record'}</button>
+        </div>
+
+        <div class="platform-card">
+          <h4>📋 ${isTe ? 'రుణాల జాబితా & తిరిగి చెల్లింపులు' : 'Active Loans & Repayment Log'}</h4>
+          <div class="data-table-wrap" style="margin-top:0.65rem;">
+            <table class="agro-table">
+              <thead><tr><th>Lender</th><th>Principal</th><th>Rate (APR)</th><th>Accrued Int.</th><th>Repaid</th><th>Balance Due</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${debts.length ? debts.map((d) => {
+                  const m = calcDebtMetrics(d);
+                  return `
+                    <tr>
+                      <td><strong>${global.escapeHtml(d.lender)}</strong><br><small>${global.escapeHtml(d.startDate)} (${m.days}d)</small></td>
+                      <td>₹${Math.round(m.principal).toLocaleString('en-IN')}</td>
+                      <td>${d.rate}${d.rateMode === 'vaddi' ? '₹/mo' : '% p.a.'} <span class="status-pill ${m.annualPct >= 24 ? 'unavailable' : 'live'}">${m.annualPct.toFixed(1)}% APR</span></td>
+                      <td>₹${Math.round(m.interest).toLocaleString('en-IN')}</td>
+                      <td>₹${Math.round(m.paid).toLocaleString('en-IN')}</td>
+                      <td><strong>₹${Math.round(m.totalDue).toLocaleString('en-IN')}</strong></td>
+                      <td style="display:flex; gap:4px; flex-wrap:wrap;">
+                        <button type="button" class="btn-export-pill" data-repay-debt="${d.id}">+ ₹1k Paid</button>
+                        <button type="button" class="btn-dev-delete" data-del-debt="${d.id}">🗑️</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : '<tr><td colspan="7">No loans tracked yet. Add KCC or village vaddi loans above.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btn-db-add').onclick = () => {
+        const lender = document.getElementById('db-lender').value.trim();
+        const principal = Number(document.getElementById('db-prin').value);
+        if (!lender || !Number.isFinite(principal) || principal <= 0) {
+          global.AgroLegacy?.showToast('Enter lender name and positive principal.');
+          return;
+        }
+        state.debts = state.debts || [];
+        state.debts.unshift({
+          id: `debt-${Date.now()}`,
+          profileId: profile.id,
+          lender,
+          principal,
+          startDate: document.getElementById('db-date').value || new Date().toISOString().slice(0, 10),
+          rateMode: document.getElementById('db-mode').value,
+          rate: Math.max(0, Number(document.getElementById('db-rate').value) || 0),
+          repaid: Math.max(0, Number(document.getElementById('db-paid').value) || 0)
+        });
+        saveStore(state);
+        renderFarmManagerView(container);
+      };
+      body.querySelectorAll('[data-repay-debt]').forEach((b) => {
+        b.onclick = () => {
+          const item = (state.debts || []).find((x) => x.id === b.getAttribute('data-repay-debt'));
+          if (item) item.repaid = (Number(item.repaid) || 0) + 1000;
+          saveStore(state);
+          renderFarmManagerView(container);
+        };
+      });
+      body.querySelectorAll('[data-del-debt]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.getAttribute('data-del-debt');
+          state.debts = (state.debts || []).filter((x) => x.id !== id);
+          saveStore(state);
+          renderFarmManagerView(container);
+        };
+      });
+    } else if (activeTab === 'passbook') {
+      const totalPassbookAcres = passbooks.reduce((s, p) => s + (Number(p.acres) || 0) + ((Number(p.guntas) || 0) / 40), 0);
+      body.innerHTML = `
+        <div class="kpi-grid-4">
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'సర్వే నంబర్లు' : 'Survey Entries'}</div><div class="kpi-tile-val">${passbooks.length}</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం భూమి (Acres)' : 'Total Passbook Land'}</div><div class="kpi-tile-val">${totalPassbookAcres.toFixed(2)} Ac</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'గుంటల్లో మొత్తం' : 'Total Guntas'}</div><div class="kpi-tile-val">${(totalPassbookAcres * 40).toFixed(1)} Gn</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'గజాల్లో విస్తీర్ణం' : 'Total Gajalu'}</div><div class="kpi-tile-val">${Math.round(totalPassbookAcres * 4840).toLocaleString('en-IN')}</div></div>
+        </div>
+
+        <div class="platform-card">
+          <h4>🪪 ${isTe ? 'భూ భారతి / ధరణి పాస్‌బుక్ రికార్డ్ జోడించు' : 'Add Bhu Bharati / Dharani Land Passbook Entry'}</h4>
+          <div class="form-grid-3" style="margin-top:0.5rem;">
+            <div class="form-group"><label>${isTe ? 'పాస్‌బుక్ / ఖాతా నం.' : 'Passbook / Khata No.'}</label><input type="text" id="pb-num" class="form-control" placeholder="e.g. T09120040123 / Khata 45"></div>
+            <div class="form-group"><label>${isTe ? 'సర్వే నంబర్' : 'Survey / Sub-Div No.'}</label><input type="text" id="pb-survey" class="form-control" placeholder="e.g. 142/A/2"></div>
+            <div class="form-group"><label>${isTe ? 'గ్రామం / మండలం' : 'Village / Mandal'}</label><input type="text" id="pb-village" class="form-control" value="${global.escapeHtml(profile.village || '')}"></div>
+          </div>
+          <div class="form-grid-3">
+            <div class="form-group"><label>${isTe ? 'ఎకరాలు (Acres)' : 'Acres'}</label><input type="number" id="pb-acres" class="form-control" min="0" step="0.25" value="1"></div>
+            <div class="form-group"><label>${isTe ? 'గుంటలు (0-39)' : 'Guntas (0-39)'}</label><input type="number" id="pb-guntas" class="form-control" min="0" max="39" step="1" value="20"></div>
+            <div class="form-group"><label>${isTe ? 'భూమి రకం' : 'Land Type'}</label><select id="pb-type" class="select-control"><option value="Wet (తరి)">Wet / Irrigated (తరి)</option><option value="Dry (మెట్ట)">Dry (మెట్ట)</option><option value="Orchard / Garden">Orchard / Garden</option></select></div>
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" class="btn-modal-primary" id="btn-pb-add">+ ${isTe ? 'పాస్‌బుక్ సేవ్ చేయి' : 'Save Land Entry'}</button>
+            <button type="button" class="btn-export-pill" id="btn-pb-dharani">🗺️ Convert in Bhu Bharati / Dharani Tool</button>
+          </div>
+        </div>
+
+        <div class="platform-card">
+          <h4>📑 ${isTe ? 'సేవ్ చేసిన భూమి రికార్డులు' : 'Saved Passbook & Survey Records'}</h4>
+          <div class="data-table-wrap" style="margin-top:0.65rem;">
+            <table class="agro-table">
+              <thead><tr><th>Passbook / Khata</th><th>Survey No.</th><th>Village</th><th>Area</th><th>Type</th><th></th></tr></thead>
+              <tbody>
+                ${passbooks.length ? passbooks.map((p) => `
+                  <tr>
+                    <td><strong>${global.escapeHtml(p.passbookNo)}</strong></td>
+                    <td>${global.escapeHtml(p.surveyNo)}</td>
+                    <td>${global.escapeHtml(p.village)}</td>
+                    <td>${p.acres} Ac ${p.guntas} Gn</td>
+                    <td>${global.escapeHtml(p.landType)}</td>
+                    <td><button type="button" class="btn-dev-delete" data-del-pb="${p.id}">🗑️</button></td>
+                  </tr>
+                `).join('') : '<tr><td colspan="6">No passbook entries saved yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btn-pb-add').onclick = () => {
+        const surveyNo = document.getElementById('pb-survey').value.trim();
+        const passbookNo = document.getElementById('pb-num').value.trim() || 'Passbook';
+        if (!surveyNo) {
+          global.AgroLegacy?.showToast('Enter survey number.');
+          return;
+        }
+        state.passbooks = state.passbooks || [];
+        state.passbooks.unshift({
+          id: `pb-${Date.now()}`,
+          profileId: profile.id,
+          passbookNo,
+          surveyNo,
+          village: document.getElementById('pb-village').value.trim(),
+          acres: Math.max(0, Number(document.getElementById('pb-acres').value) || 0),
+          guntas: Math.min(39, Math.max(0, Number(document.getElementById('pb-guntas').value) || 0)),
+          landType: document.getElementById('pb-type').value
+        });
+        saveStore(state);
+        renderFarmManagerView(container);
+      };
+      document.getElementById('btn-pb-dharani').onclick = () => global.openTool?.('tool-dharani');
+      body.querySelectorAll('[data-del-pb]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.getAttribute('data-del-pb');
+          state.passbooks = (state.passbooks || []).filter((x) => x.id !== id);
           saveStore(state);
           renderFarmManagerView(container);
         };

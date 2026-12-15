@@ -91,8 +91,8 @@ export default async (req: Request) => {
       try {
         const items = await db.sql`SELECT * FROM admin_news ORDER BY created_at DESC LIMIT 50`;
         return jsonResponse({ ok: true, dbConnected: true, items });
-      } catch (err) {
-        return jsonResponse({ ok: true, dbConnected: false, items: [], note: String(err) });
+      } catch {
+        return jsonResponse({ ok: true, dbConnected: false, items: [] });
       }
     }
 

@@ -663,6 +663,7 @@ function initLiveRatesEngine() {
 
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => {
+      updateLiveRatesUI.__resetExtraFetch = true;
       fetchLiveRates(true);
     });
   }
@@ -775,6 +776,10 @@ function updateLiveRatesUI() {
     }
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
 
+    if (updateLiveRatesUI.__resetExtraFetch) {
+      syncCurrencyMarketCards.__fetchingExtra = false;
+      updateLiveRatesUI.__resetExtraFetch = false;
+    }
     if (LIVE_RATES.isOnline && !syncCurrencyMarketCards.__fetchingExtra && typeof fetch === 'function') {
       syncCurrencyMarketCards.__fetchingExtra = true;
       let weatherCity = 'Hyderabad';
@@ -810,7 +815,7 @@ function updateLiveRatesUI() {
                 syncCurrencyMarketCards.__fetchingExtra = false;
                 cmWeatherVal.style.fontSize = '';
                 cmWeatherVal.innerHTML = '<span class="skeleton-pill"></span>';
-                updateLiveStatusBanner();
+                updateLiveRatesUI();
               }
             }, true);
           }
@@ -1373,7 +1378,7 @@ function initLanguage() {
 // REGIONAL TABS (TELANGANA, INDIA, INTERNATIONAL, NEWS)
 // ===================================================================
 function initRegionalNavigation() {
-  const pills = document.querySelectorAll('#region-nav .region-pill');
+  const pills = document.querySelectorAll('#region-nav .region-pill[data-region]');
   const categories = document.querySelectorAll('.dashboard-category');
 
   pills.forEach(pill => {
@@ -1383,13 +1388,16 @@ function initRegionalNavigation() {
         return;
       }
 
+      window.AgroPlatform?.clearActiveSection?.();
       // If returning from news or tool view, restore dashboard
       const newsView = document.getElementById('view-farmers-news');
       const toolView = document.getElementById('view-tool-detail');
+      const platView = document.getElementById('view-platform');
       const homeView = document.getElementById('view-dashboard');
 
       if (newsView) { newsView.classList.remove('view-active'); newsView.classList.add('view-hidden'); }
       if (toolView) { toolView.classList.remove('view-active'); toolView.classList.add('view-hidden'); }
+      if (platView) { platView.classList.remove('view-active'); platView.classList.add('view-hidden'); }
       if (homeView) { homeView.classList.remove('view-hidden'); homeView.classList.add('view-active'); }
 
       pills.forEach(p => p.classList.remove('active'));
@@ -1478,8 +1486,7 @@ function initToolNavigation() {
       } else if (target === 'farm-manager') {
         if (window.openPlatformSection) window.openPlatformSection('farm-manager');
       } else if (target === 'more') {
-        const sheet = document.getElementById('settings-sheet');
-        if (sheet) sheet.style.display = sheet.style.display === 'none' ? 'flex' : 'none';
+        // Handled by calc-shell.js (#btn-settings-open click) to prevent double-toggle
       } else if (target === 'news') openNewsView();
       else if (target === 'calc') openTool('tool-calc');
       else if (target === 'vaddi') openTool('tool-vaddi');
@@ -1491,6 +1498,7 @@ function initToolNavigation() {
 
 function openNewsView() {
   STATE.currentTool = null;
+  window.AgroPlatform?.clearActiveSection?.();
   const homeView = document.getElementById('view-dashboard');
   const toolView = document.getElementById('view-tool-detail');
   const newsView = document.getElementById('view-farmers-news');
@@ -9127,6 +9135,9 @@ function initHistoryDrawer() {
   const exportBtn = document.getElementById('export-history-btn');
 
   function open() {
+    const settings = document.getElementById('settings-sheet');
+    if (settings) settings.style.display = 'none';
+    if (document.body) document.body.style.overflow = '';
     drawer.classList.add('open');
     backdrop.classList.add('open');
     drawer.setAttribute('aria-hidden', 'false');
@@ -11953,6 +11964,7 @@ function renderFertilizerTool(container, isTe) {
           <div class="breakdown-item"><span class="breakdown-label">Zinc Sulphate (జింక్)</span><span class="breakdown-val" id="ft-zinc">0 KG</span></div>
         </div>
         <div class="output-highlight-box" id="ft-schedule" style="margin-top:12px; font-size:13px; line-height:1.5;"></div>
+        <div class="weather-advisory-box" id="ft-safety-box" style="margin-top:8px;"></div>
         <div class="output-actions-row">
           <button class="btn-copy" id="ft-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
           <button class="btn-share" id="ft-share">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
@@ -12027,6 +12039,18 @@ function renderFertilizerTool(container, isTe) {
         `• <b>2nd Top Dress (45-50 days):</b> Remaining 34% Urea + 50% Potash.`;
 
     document.getElementById('ft-schedule').innerHTML = schedText;
+    const ftSafetyEl = document.getElementById('ft-safety-box');
+    if (ftSafetyEl) {
+      const highUrea = uPerAc > 5;
+      const highDap = dPerAc > 3;
+      const warnPrefix = (highUrea || highDap)
+        ? (isTe ? '⚠️ <b>అధిక మోతాదు హెచ్చరిక:</b> ఎకరానికి సిఫార్సు చేసిన మోతాదు కంటే ఎక్కువగా ఉంది — మట్టి పరీక్ష (Soil Health Card) లేదా AEO సలహాతో సరిచూసుకోండి.<br>'
+          : '⚠️ <b>High Dosage Alert:</b> Input dosage exceeds typical per-acre limits — verify with your Soil Health Card / local AEO before applying.<br>')
+        : '';
+      ftSafetyEl.innerHTML = warnPrefix + (isTe
+        ? '🛡️ <b>భద్రత & ఎరువుల సూచన:</b> ఎరువు బస్తాపై ఉన్న NPK % లేబుల్‌ను తనిఖీ చేయండి. వర్షం పడే ముందు లేదా నీరు నిలిచినప్పుడు యూరియా వేయకండి.'
+        : '🛡️ <b>Label & Safety Check:</b> Verify NPK % on the fertilizer bag label. Avoid Urea top-dressing right before heavy rain to prevent leaching.');
+    }
     document.getElementById('ft-output').style.display = 'flex';
 
     saveHistory(`Fertilizer: ${totalAcres.toFixed(2)} Ac (${crop})`, `${totalBags} Bags (Urea:${ureaBags}, DAP:${dapBags}, MOP:${potashBags})`);
@@ -12127,6 +12151,7 @@ function renderSprayTool(container, isTe) {
           <div class="breakdown-item"><span class="breakdown-label">Total Water Required</span><span class="breakdown-val" id="sp-tot-water">0 Liters</span></div>
           <div class="breakdown-item"><span class="breakdown-label">Dose per Single Tank</span><span class="breakdown-val" id="sp-single-dose">0 ml</span></div>
         </div>
+        <div class="weather-advisory-box" id="sp-safety-box" style="margin-top:8px;"></div>
         <div class="output-actions-row">
           <button class="btn-copy" id="sp-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
           <button class="btn-share" id="sp-share">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
@@ -12183,6 +12208,18 @@ function renderSprayTool(container, isTe) {
     document.getElementById('sp-bottles').textContent = bottlesDisplay;
     document.getElementById('sp-tot-water').textContent = `${totalWater} Liters`;
     document.getElementById('sp-single-dose').textContent = `${singleDose.toFixed(1)} ${unitLabel} / Tank`;
+    const spSafetyEl = document.getElementById('sp-safety-box');
+    if (spSafetyEl) {
+      const mlPerLiter = tankSize > 0 ? (singleDose / tankSize) : 0;
+      const highConc = mlPerLiter > 10;
+      const concWarn = highConc
+        ? (isTe ? `⚠️ <b>అధిక గాఢత హెచ్చరిక (${mlPerLiter.toFixed(1)} ${unitLabel}/L):</b> డబ్బా లేబుల్‌పై ఉన్న గరిష్ట మోతాదును తప్పనిసరిగా సరిచూసుకోండి.<br>`
+          : `⚠️ <b>High Concentration Check (${mlPerLiter.toFixed(1)} ${unitLabel}/L):</b> Confirm against the CIBRC product bottle label before mixing.<br>`)
+        : '';
+      spSafetyEl.innerHTML = concWarn + (isTe
+        ? '🛡️ <b>పురుగుమందు భద్రత:</b> తప్పనిసరిగా మాస్క్, గ్లౌజులు ధరించండి. గాలి వేగం ఎక్కువగా ఉన్నప్పుడు లేదా వర్షం ముందు స్ప్రే చేయకండి. పంట కోతకు ముందు వేచి ఉండే సమయం (PHI) పాటించండి.'
+        : '🛡️ <b>Product-Label & PPE Safety:</b> Always verify the CIBRC bottle label & Pre-Harvest Interval (PHI). Wear mask & gloves, and avoid spraying in high wind or before rain.');
+    }
     document.getElementById('sp-output-box').style.display = 'flex';
 
     saveHistory(`Sprayer: ${totalAcres.toFixed(2)} Ac`, `${totalTanks} Tanks (${chemDisplay})`);
@@ -12400,8 +12437,8 @@ function renderDharaniTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
-        <h3>${isTe ? '🗺️ ధరణి భూమి కొలతల మార్పిడి (Dharani Land Units)' : '🗺️ Telangana Dharani Land Unit Converter & Cost'}</h3>
-        <p>${isTe ? 'గుంటలు, గజాలు, ఎకరాలు, సెంట్లు, అంకణాలు, బిఘాలు క్షణాల్లో మార్పిడి & ధరణి రిజిస్ట్రేషన్ ఫీజు అంచనా.' : 'Instant conversion between Guntas, Gajam (Sq. Yd), Acres, Cents, Ankanam, Bigha, and Dharani 7.5% stamp duty.'}</p>
+        <h3>${isTe ? '🗺️ భూ భారతి (ధరణి) భూమి కొలతల మార్పిడి' : '🗺️ Telangana Bhu Bharati (Dharani) Land Unit Converter'}</h3>
+        <p>${isTe ? 'గుంటలు, గజాలు, ఎకరాలు, సెంట్లు, అంకణాలు, బిఘాలు క్షణాల్లో మార్పిడి & భూ భారతి రిజిస్ట్రేషన్ ఫీజు అంచనా.' : 'Instant conversion between Guntas, Gajam (Sq. Yd), Acres, Cents, Ankanam, Bigha, and Telangana 7.5% registration stamp duty.'}</p>
       </div>
 
       <div class="form-grid-2">
@@ -12409,9 +12446,9 @@ function renderDharaniTool(container, isTe) {
           <label>${isTe ? 'కొలత విలువ (Enter Land Value):' : 'Enter Land Area:'}</label>
           <input type="number" step="0.01" id="dh-val" class="form-control" value="1">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('dh-val').value='1'; document.getElementById('dh-unit').value='acre';">1 Acre</button>
-            <button class="preset-pill" onclick="document.getElementById('dh-val').value='5'; document.getElementById('dh-unit').value='gunta';">5 Guntas</button>
-            <button class="preset-pill" onclick="document.getElementById('dh-val').value='200'; document.getElementById('dh-unit').value='gajam';">200 Gajalu</button>
+            <button type="button" class="preset-pill" onclick="document.getElementById('dh-val').value='1'; document.getElementById('dh-unit').value='acre'; document.getElementById('dh-val').dispatchEvent(new Event('input', {bubbles:true}));">1 Acre</button>
+            <button type="button" class="preset-pill" onclick="document.getElementById('dh-val').value='5'; document.getElementById('dh-unit').value='gunta'; document.getElementById('dh-val').dispatchEvent(new Event('input', {bubbles:true}));">5 Guntas</button>
+            <button type="button" class="preset-pill" onclick="document.getElementById('dh-val').value='200'; document.getElementById('dh-unit').value='gajam'; document.getElementById('dh-val').dispatchEvent(new Event('input', {bubbles:true}));">200 Gajalu</button>
           </div>
         </div>
 
@@ -12496,11 +12533,11 @@ function renderDharaniTool(container, isTe) {
     </div>
   `;
 
-  document.getElementById('btn-run-dh').addEventListener('click', () => {
+  const runDharaniCalc = (recordHistory = true) => {
     const rawVal = document.getElementById('dh-val').value.trim();
     const val = parseFloat(rawVal);
     if (!rawVal || !Number.isFinite(val) || val <= 0) {
-      showToast(isTe ? 'దయచేసి 0 కంటే ఎక్కువ భూమి కొలతను నమోదు చేయండి.' : 'Please enter a positive land area.');
+      if (recordHistory) showToast(isTe ? 'దయచేసి 0 కంటే ఎక్కువ భూమి కొలతను నమోదు చేయండి.' : 'Please enter a positive land area.');
       return;
     }
     const unit = document.getElementById('dh-unit').value;
@@ -12544,12 +12581,17 @@ function renderDharaniTool(container, isTe) {
     document.getElementById('dh-res-stamp').textContent = `${formatCurrency(totalReg)} (7.5% + ₹300 mut)`;
     document.getElementById('dh-output').style.display = 'flex';
 
-    saveHistory(`Dharani: ${val} ${unit}`, `${guntas.toFixed(2)} Guntas = ${gajam.toFixed(1)} Gajalu (${formatCurrency(totalCost)})`);
+    if (recordHistory) {
+      saveHistory(`Dharani: ${val} ${unit}`, `${guntas.toFixed(2)} Guntas = ${gajam.toFixed(1)} Gajalu (${formatCurrency(totalCost)})`);
+    }
 
     const summary = `🗺️ Telangana Dharani Land Units:\nInput: ${val} ${unit}\n= ${guntas.toFixed(2)} Guntas\n= ${gajam.toFixed(2)} Gajalu (Sq. Yds)\n= ${acres.toFixed(4)} Acres\n= ${cents.toFixed(2)} Cents\n= ${sqft.toFixed(0)} Sq. Feet\nTotal Land Cost: ${formatCurrency(totalCost)}\nEst. Dharani Reg (7.5%): ${formatCurrency(totalReg)}`;
     document.getElementById('dh-copy').onclick = () => copyText(summary);
     document.getElementById('dh-share').onclick = () => shareWhatsApp(summary);
-  });
+  };
+
+  document.getElementById('btn-run-dh').addEventListener('click', () => runDharaniCalc(true));
+  runDharaniCalc(false);
 }
 
 // ===================================================================

@@ -31,11 +31,22 @@
     });
   }
 
+  function clearActiveSection() {
+    activePlatformSection = null;
+  }
+
   function openPlatformSection(sectionId) {
     activePlatformSection = sectionId;
     if (global.STATE) global.STATE.currentTool = null;
 
     hideAllMainViews();
+    const catView = document.getElementById('category-tools-view');
+    if (catView) catView.style.display = 'none';
+    const dash = document.getElementById('view-dashboard');
+    if (dash) dash.classList.remove('is-directory-mode');
+    const acBox = document.getElementById('search-autocomplete');
+    if (acBox) acBox.style.display = 'none';
+
     const pView = document.getElementById('view-platform');
     const pContent = document.getElementById('platform-view-content');
     const badge = document.getElementById('platform-view-badge');
@@ -44,6 +55,26 @@
       pView.classList.add('view-active');
     }
     if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+
+    const titleMap = {
+      weather: 'Village Weather — AgroCalc',
+      'live-agri': 'Village Weather — AgroCalc',
+      mandi: 'Mandi Prices — AgroCalc',
+      'farm-manager': 'My Farm Manager — AgroCalc',
+      'crop-disease': 'Crop Disease Guide — AgroCalc',
+      schemes: 'Scheme Eligibility — AgroCalc',
+      admin: 'Admin Panel — AgroCalc',
+      feedback: 'Feedback — AgroCalc'
+    };
+    if (typeof document !== 'undefined' && titleMap[sectionId]) {
+      document.title = titleMap[sectionId];
+    }
+    try {
+      if (global.history?.replaceState && global.location?.pathname) {
+        const nextUrl = `${global.location.pathname}?view=${encodeURIComponent(sectionId)}`;
+        global.history.replaceState({ view: sectionId }, '', nextUrl);
+      }
+    } catch {}
 
     document.querySelectorAll('#region-nav .region-pill').forEach((p) => {
       p.classList.toggle('active', p.getAttribute('data-platform') === sectionId);
@@ -186,8 +217,8 @@
     setTxt('#txt-back-platform', isTe ? 'హోమ్‌కి తిరిగి వెళ్ళండి' : 'Back to All Tools');
     setTxt('#btn-footer-feedback', isTe ? 'తప్పు నివేదించు / కొత్త టూల్ సూచించు' : 'Report Wrong Value / Suggest Calculator');
     setTxt('#footer-privacy-note', isTe
-      ? 'Works offline. మీ చరిత్ర మరియు పొలం రికార్డులు మీ పరికరంలోనే ఉంటాయి.'
-      : 'Works offline. No tracking. Your history stays on this device.');
+      ? 'ఆఫ్‌లైన్ సపోర్ట్. మీ చరిత్ర & పొలం రికార్డులు ఈ పరికరంలోనే ఉంటాయి. లైవ్ ధరలు/వాతావరణానికి ఇంటర్నెట్ అవసరం.'
+      : 'Works offline. Your history & farm records stay on this device. Live weather/mandi/bullion require internet.');
     const searchEl = document.getElementById('tool-search');
     if (searchEl) {
       searchEl.placeholder = isTe
@@ -245,8 +276,8 @@
             ? 'గోప్యత (Privacy): AgroCalc పూర్తిగా మీ పరికరంలోనే పనిచేస్తుంది. మీ చరిత్ర, ఇష్టమైనవి మరియు పొలం రికార్డులు IndexedDB & localStorage లో మాత్రమే సేవ్ అవుతాయి — ఎలాంటి వ్యక్తిగత ట్రాకింగ్ లేదు.'
             : 'Privacy: AgroCalc runs offline-first on your device. Your calculation history, favorites, and farm logs stay in local IndexedDB/localStorage with zero ad tracking.',
           about: isTe
-            ? 'గురించి (About): AgroCalc 2.0 భారతదేశంలోని రైతులు, విద్యార్థులు మరియు కుటుంబాల కోసం రూపొందించబడిన ఉచిత ద్విభాషా (తెలుగు / English) కాలిక్యులేటర్ & అగ్రి-ఫిన్‌టెక్ ప్లాట్‌ఫారమ్.'
-            : 'About: AgroCalc 2.0 is a free, bilingual (English/Telugu) offline-capable calculator and agri-fintech platform built for Indian farmers, students, and everyday users.',
+            ? 'గురించి (About): AgroCalc 3.0 భారతదేశంలోని రైతులు, విద్యార్థులు మరియు కుటుంబాల కోసం రూపొందించబడిన ఉచిత ద్విభాషా (తెలుగు / English) కాలిక్యులేటర్ & అగ్రి-ఫిన్‌టెక్ ప్లాట్‌ఫారమ్.'
+            : 'About: AgroCalc 3.0 is a free, bilingual (English/Telugu) offline-capable calculator and agri-fintech platform built for Indian farmers, students, and everyday users.',
           contact: isTe
             ? 'సంప్రదించండి (Contact): తప్పు విలువను నివేదించడానికి లేదా కొత్త కాలిక్యులేటర్‌ను సూచించడానికి ఫుటర్‌లోని "Report Wrong Value / Suggest Calculator" ఉపయోగించండి.'
             : 'Contact: Use "Report Wrong Value / Suggest Calculator" in the footer or Feedback in Settings to report an issue or suggest a new tool.'
@@ -333,6 +364,7 @@
   }
 
   global.openPlatformSection = openPlatformSection;
+  global.AgroPlatform = { openPlatformSection, clearActiveSection };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bootAgroCalc2);

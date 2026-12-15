@@ -155,7 +155,7 @@
         <h4>📸 ${isTe ? 'ఆకు ఫోటో & లక్షణాల తనిఖీ' : 'Upload Plant / Leaf Photo & Symptom Check'}</h4>
         <div class="form-grid-3" style="margin-top:0.65rem;">
           <div class="form-group">
-            <label>${isTe ? 'పంట' : 'Crop'}</label>
+            <label for="cd-crop">${isTe ? 'పంట' : 'Crop'}</label>
             <select id="cd-crop" class="select-control">
               <option value="Paddy">Paddy (వరి)</option>
               <option value="Cotton">Cotton (పత్తి)</option>
@@ -165,11 +165,11 @@
             </select>
           </div>
           <div class="form-group">
-            <label>${isTe ? 'కనిపిస్తున్న లక్షణాలు' : 'Observed Symptoms'}</label>
+            <label for="cd-symptoms">${isTe ? 'కనిపిస్తున్న లక్షణాలు' : 'Observed Symptoms'}</label>
             <input type="text" id="cd-symptoms" class="form-control" placeholder="e.g. diamond brown spots, curled leaves, pink worm">
           </div>
           <div class="form-group">
-            <label>${isTe ? 'ఆకు ఫోటో ఎంచుకోండి (Optional)' : 'Leaf / Crop Photo (Optional)'}</label>
+            <label for="cd-photo">${isTe ? 'ఆకు ఫోటో ఎంచుకోండి (Optional)' : 'Leaf / Crop Photo (Optional)'}</label>
             <input type="file" id="cd-photo" class="form-control" accept="image/*" capture="environment">
           </div>
         </div>
@@ -310,7 +310,7 @@
       <div class="platform-card">
         <div class="form-grid-3">
           <div class="form-group">
-            <label>${isTe ? 'రాష్ట్రం' : 'State'}</label>
+            <label for="sc-state">${isTe ? 'రాష్ట్రం' : 'State'}</label>
             <select id="sc-state" class="select-control">
               <option value="Telangana" selected>Telangana</option>
               <option value="Andhra Pradesh">Andhra Pradesh</option>
@@ -318,11 +318,11 @@
             </select>
           </div>
           <div class="form-group">
-            <label>${isTe ? 'భూమి విస్తీర్ణం (Acres)' : 'Landholding (Acres)'}</label>
+            <label for="sc-acres">${isTe ? 'భూమి విస్తీర్ణం (Acres)' : 'Landholding (Acres)'}</label>
             <input type="number" id="sc-acres" class="form-control" value="2.5" min="0" step="0.25">
           </div>
           <div class="form-group">
-            <label>${isTe ? 'వర్గం (Category)' : 'Farmer Category'}</label>
+            <label for="sc-cat">${isTe ? 'వర్గం (Category)' : 'Farmer Category'}</label>
             <select id="sc-cat" class="select-control">
               <option value="small">BC / Small & Marginal</option>
               <option value="sc_st">SC / ST Farmer</option>
@@ -371,16 +371,16 @@
             <div class="weather-alert-card ${s.eligible ? 'rain-fair' : 'rain-thunder'}">
               <div class="weather-card-header">
                 <div class="weather-district-name">${global.escapeHtml(s.name)}</div>
-                <span class="status-pill ${s.eligible ? 'live' : 'unavailable'}">${s.eligible ? '✓ Likely Eligible' : 'Not Matched'}</span>
+                <span class="status-pill ${s.eligible ? 'live' : 'unavailable'}">${s.eligible ? (isTe ? '✓ అర్హత ఉంది' : '✓ Likely Eligible') : (isTe ? 'అర్హత లేదు' : 'Not Matched')}</span>
               </div>
               <div style="font-size:0.82rem; color:var(--text-sub); margin-bottom:0.4rem;"><strong>${global.escapeHtml(s.level)}</strong> • ${global.escapeHtml(s.benefit)}</div>
               <p style="font-size:0.84rem; margin:0 0 0.6rem;">${global.escapeHtml(s.reasonText)}</p>
-              <a href="${s.portal}" target="_blank" rel="noopener noreferrer" class="scheme-portal-link">🌐 Official Portal ➔</a>
+              <a href="${s.portal}" target="_blank" rel="noopener noreferrer" class="scheme-portal-link">🌐 ${isTe ? 'అధికారిక పోర్టల్' : 'Official Portal'} ➔</a>
             </div>
           `).join('')}
         </div>
         <div class="result-export-bar">
-          <button type="button" class="btn-export-pill" id="btn-sc-pdf">📄 Download Eligibility PDF</button>
+          <button type="button" class="btn-export-pill" id="btn-sc-pdf">📄 ${isTe ? 'అర్హత PDF డౌన్‌లోడ్' : 'Download Eligibility PDF'}</button>
         </div>
       `;
 

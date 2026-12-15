@@ -23,6 +23,31 @@
     return h === 'localhost' || h === '127.0.0.1' || p === 'file:';
   }
 
+  function isStaleIso(isoStr, maxHours = 6) {
+    if (!isoStr) return false;
+    const ms = Date.parse(isoStr);
+    if (!Number.isFinite(ms)) return false;
+    return (Date.now() - ms) > maxHours * 3600000;
+  }
+
+  async function fetchJsonWithRetry(url, timeoutMs = 8000, retries = 1) {
+    let lastErr = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        const res = await fetch(url, { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined });
+        if (timer) clearTimeout(timer);
+        if (res.status >= 500 && attempt < retries) continue;
+        return res;
+      } catch (err) {
+        lastErr = err;
+        if (attempt >= retries) throw lastErr;
+      }
+    }
+    throw lastErr || new Error('Network error');
+  }
+
   function safeLSGet(key) {
     try {
       const raw = global.localStorage?.getItem(key);
@@ -108,10 +133,10 @@
       ? `q=${encodeURIComponent(queryOrCoords)}`
       : `lat=${encodeURIComponent(queryOrCoords.lat)}&lon=${encodeURIComponent(queryOrCoords.lon)}&q=${encodeURIComponent(queryOrCoords.label || 'My Village')}`;
 
-    // 1. Try /api/weather in hosted Netlify environment (avoid bogus JSON parse on static localhost 404)
+    // 1. Try /api/weather with timeout & retry (avoid bogus JSON parse on static localhost 404)
     if (global.location?.protocol !== 'file:') {
       try {
-        const res = await fetch(`/api/weather?${qs}`, { cache: 'no-cache' });
+        const res = await fetchJsonWithRetry(`/api/weather?${qs}`, 8000, 1);
         const ct = res.headers?.get?.('content-type') || '';
         if (ct.includes('application/json')) {
           const data = await res.json();
@@ -224,7 +249,11 @@
 
     const cached = safeLSGet(WEATHER_CACHE_KEY);
     if (cached && cached.ok) {
-      currentWeather = Object.assign({}, cached, { status: 'cached', cachedOffline: true });
+      currentWeather = Object.assign({}, cached, {
+        status: 'cached',
+        cachedOffline: true,
+        isStale: isStaleIso(cached.lastUpdated || cached.fetchedAt, 6)
+      });
       return currentWeather;
     }
 
@@ -249,7 +278,7 @@
 
     if (global.location?.protocol !== 'file:') {
       try {
-        const res = await fetch(`/api/mandi?${qs.toString()}`, { cache: 'no-cache' });
+        const res = await fetchJsonWithRetry(`/api/mandi?${qs.toString()}`, 9000, 1);
         const ct = res.headers?.get?.('content-type') || '';
         if (ct.includes('application/json')) {
           const data = await res.json();
@@ -422,7 +451,7 @@
       area.innerHTML = `
         <div class="source-badge-strip">
           <span><strong>${isTe ? 'మూలం (Source):' : 'API Source:'}</strong> ${global.escapeHtml(data.source)} • <strong>${isTe ? 'నవీకరణ:' : 'Last Updated:'}</strong> ${global.escapeHtml(updated)}</span>
-          <span class="status-pill ${data.status === 'live' ? 'live' : 'cached'}">${data.status === 'live' ? '🟢 Live' : '🟠 Cached'}</span>
+          <span class="status-pill ${data.status === 'live' ? 'live' : 'cached'}">${data.status === 'live' ? '🟢 Live' : (data.isStale ? '⚠️ Stale Cache' : '🟠 Cached')}</span>
         </div>
 
         <h4 style="margin:0 0 0.65rem; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">

@@ -1,0 +1,18 @@
+# Changelog — AgroCalc 3.0 (`CHANGELOG.md`)
+
+## [3.0.0] - 2026-12-15 (Local Upgrade — Ready for Preview Review)
+
+### Added
+- **Centralized Formula Registry (`public/js/calculator-registry.js`):** Separated core financial/agricultural/land equations (`computeVaddi`, `computeLoanEmi`, `computeDharani`, `computePaddy`) and documented `FORMULA_SPECS` metadata (`source`, `asOf`, `validRange`, `rounding`, `assumptions`).
+- **3 New P0/P1 Calculators (`public/js/extra-tools.js` — `110` Total):** Added **PMFBY Crop Insurance & Claim Estimator** (`tool-pmfby-insurance`), **CGPA / SGPA to Percentage & Marks** (`tool-cgpa-marks`), and **EV vs Petrol Vehicle Running Cost** (`tool-ev-vs-petrol`).
+- **Upgraded Ask AgroCalc Assistant (`public/js/calc-shell.js`, `public/index.html`):** Supports English, తెలుగు, Tanglish, common typos, Indian currency/unit notation (`lakhs`, `cr`, `k`, `వేలు`, `లక్షలు`), transparent preview + assumptions card (`#ask-assistant-reply`), missing-input prompts, and zero-voice text fallback.
+- **Smart Farmer Modules (`public/js/farm-manager.js`):** Added **Debt & Vaddi** (`debt` tab: APR conversion, daily accrual, `+ ₹1k Paid` repayments) and **Land Passbook** (`passbook` tab: Bhu Bharati / Dharani survey tracking & Ac/Gn/Gajam totals).
+- **9 SEO Landing Pages (`scripts/generate-seo-pages.js`, `public/*.html`, `public/sitemap.xml`):** Generated standalone indexable pages (`vaddi-calculator`, `gunta-to-gajam`, `acre-to-gunta`, `paddy-calculator`, `mirchi-kaata`, `meter-vaddi`, `fertilizer-calculator`, `gold-calculator`, `land-partition`) with `WebApplication` & `FAQPage` JSON-LD and `11`-URL `sitemap.xml`.
+- **Cloudflare Pages Edge Parity (`functions/api/`):** Added `feedback.ts`, `farm.ts`, and `admin/[[path]].ts` plus `AbortSignal.timeout(9000)` in `weather.ts`.
+- **Engineering Automation & Deliverables:** Added `.github/workflows/ci.yml`, `tests/edge-cases.test.js`, `tests/security.test.js`, `tests/seo-and-farm.test.js`, and complete `16`-document engineering suite (`PROJECT_INVENTORY.md`, `FUNCTIONALITY_AUDIT.md`, `MISSING_FEATURES.md`, `DESIGN_SYSTEM.md`, `ACCESSIBILITY_REPORT.md`, `PERFORMANCE_REPORT.md`, `DEPLOYMENT_GUIDE.md`, etc.).
+
+### Changed & Fixed
+- **Design System Transformation (`public/css/tokens.css`, `public/style.css`, `public/index.html`):** Applied Forest Green `#064E3B`, Emerald `#10B981`, Soft Cream `#F7F8F2`, Dark `#090F1C`, `Plus Jakarta Sans` + `Noto Sans Telugu`, restored missing platform/news/footer CSS rules, added Skip Link, `prefers-reduced-motion`, mobile safe-area inset + `44px` touch targets, and synced dynamic `110` count badges.
+- **PWA & Image Optimization (`public/icons/`, `public/manifest.json`, `public/sw.js`):** Resized oversized duplicate `199 KB` PNGs into `6.9 KB` favicons, `11.8 KB` `logo-sm.png`, and true `192×192` `29.3 KB` `icon-192.png` (`-509 KB` decoded homepage payload in Chrome); bumped SW cache to `agrocalc-v55`.
+- **Calculator & Runtime Bugs Fixed:** Fixed `/gold-silver-rates` jewellery calculator `503` fallback totals (`bullion.js`), normalized `NaN` inputs across all 33 declarative tools (`tool-plaster` fixed), fixed `updateLiveStatusBanner()` `ReferenceError`, removed duplicate mobile `More` handler, updated legacy `agrocalcc.netlify.app` links to `https://agrocalcc.pages.dev`, updated `Dharani` to `Bhu Bharati (Dharani)`, added CIBRC/Soil-Health/PPE warnings, and added EN/TE Scheme Eligibility labels.
+- **API & Security Hardening (`public/js/live-agri.js`, `public/_headers`, `netlify/functions/admin.mts`):** Added client `fetchJsonWithRetry()`, `stale >6h` warnings, stricter CSP directives (`object-src 'none'`, `base-uri 'self'`, `frame-src`), and removed `admin.mts` raw `String(err)` disclosure.

@@ -1,5 +1,5 @@
 /**
- * AgroCalc 2.0 - Declarative 100+ Calculator Registry Extension (25 New Tools -> 101 Total)
+ * AgroCalc 3.0 - Declarative Calculator Registry Extension (33 Tools -> 110 Total)
  * Real-time oninput calculation, 48px touch inputs, preset chips, step-by-step formulas,
  * WhatsApp Share, Copy Receipt, Save to History, and PDF/Excel export.
  */
@@ -1123,6 +1123,130 @@
           formula: `CAGR = ((${fmtNum(e, 0)} / ${fmtNum(s, 0)})^(1/${y}) - 1) × 100 = ${cagr.toFixed(2)}%.`
         };
       }
+    },
+    {
+      id: 'tool-pmfby-insurance',
+      region: 'telangana',
+      category: 'farm',
+      subCategory: 'Schemes & Credit',
+      icon: 'scheme',
+      title: 'PMFBY Crop Insurance & Claim Estimator',
+      titleTe: 'PMFBY పంట బీమా ప్రీమియం & క్లెయిమ్',
+      desc: 'Calculate Kharif (2%), Rabi (1.5%) & Commercial (5%) PMFBY farmer premium and yield shortfall claim.',
+      descTe: 'ఖరీఫ్ (2%), రబీ (1.5%) & వాణిజ్య పంటల (5%) PMFBY పంట బీమా ప్రీమియం మరియు నష్టపరిహారం.',
+      keywords: ['pmfby', 'crop insurance', 'fasal bima', 'claim', 'బీమా', 'పంట బీమా'],
+      inputs: [
+        { id: 'acres', label: 'Insured Area (Acres)', labelTe: 'బీమా విస్తీర్ణం (ఎకరాలు)', type: 'number', value: 3, min: 0.25, step: 0.25, presets: [1, 2, 5, 10] },
+        { id: 'sumPerAcre', label: 'Sum Insured per Acre (₹)', labelTe: 'ఎకరాకు బీమా మొత్తం (₹)', type: 'number', value: 45000, min: 1000, step: 1000, presets: [35000, 45000, 75000] },
+        { id: 'seasonCap', label: 'Season Cap Rate', labelTe: 'సీజన్ ప్రీమియం రేటు', type: 'select', value: '2', options: [['2', 'Kharif Food/Oilseeds (Max 2%)'], ['1.5', 'Rabi Food/Oilseeds (Max 1.5%)'], ['5', 'Annual Commercial / Cotton / Chilli (Max 5%)']] },
+        { id: 'actuarial', label: 'Actuarial Rate (%)', labelTe: 'యాక్చురియల్ రేటు (%)', type: 'number', value: 8, min: 0.5, step: 0.5 },
+        { id: 'shortfallPct', label: 'Assumed Yield Shortfall (%)', labelTe: 'దిగుబడి నష్టం అంచనా (%)', type: 'number', value: 40, min: 0, max: 100, step: 5 }
+      ],
+      calculate(v) {
+        const ac = Math.max(0, v.acres);
+        const si = ac * Math.max(0, v.sumPerAcre);
+        const capPct = Math.max(0, Number(v.seasonCap) || 2);
+        const actPct = Math.max(capPct, v.actuarial);
+        const farmerPct = Math.min(capPct, actPct);
+        const farmerPrem = si * (farmerPct / 100);
+        const totalActPrem = si * (actPct / 100);
+        const govtSubsidy = Math.max(0, totalActPrem - farmerPrem);
+        const lossPct = Math.min(100, Math.max(0, v.shortfallPct));
+        const estClaim = si * (lossPct / 100);
+        return {
+          heroLabel: 'Farmer Premium Share (Statutory Cap)',
+          heroValue: fmtInr(farmerPrem),
+          metrics: [
+            ['Total Sum Insured', fmtInr(si)],
+            ['Govt Premium Subsidy Share', fmtInr(govtSubsidy)],
+            [`Est. Claim @ ${lossPct.toFixed(0)}% Shortfall`, fmtInr(estClaim)],
+            ['Effective Farmer Rate', `${farmerPct.toFixed(1)}%`]
+          ],
+          formula: `Sum Insured = ${ac} Ac × ${fmtInr(v.sumPerAcre)} = ${fmtInr(si)}. Farmer pays capped ${farmerPct}% = ${fmtInr(farmerPrem)}; Central/State pay remaining ${fmtInr(govtSubsidy)}.`
+        };
+      }
+    },
+    {
+      id: 'tool-cgpa-marks',
+      region: 'india',
+      category: 'sci',
+      subCategory: 'Education',
+      icon: 'grid',
+      title: 'CGPA / SGPA to Percentage & Marks',
+      titleTe: 'CGPA నుండి శాతం (%) & మార్కుల లెక్క',
+      desc: 'Convert 10-point CGPA/SGPA (JNTU, Osmania, CBSE) or raw marks to exact percentage and division.',
+      descTe: 'JNTU, ఉస్మానియా, CBSE 10-పాయింట్ CGPA మరియు మార్కుల శాతం లెక్కింపు.',
+      keywords: ['cgpa', 'sgpa', 'percentage', 'marks', 'jntu', 'osmania', 'cbse', 'education'],
+      inputs: [
+        { id: 'mode', label: 'Input Type', labelTe: 'లెక్కింపు రకం', type: 'select', value: 'jntu', options: [['jntu', 'CGPA — Telangana JNTU / OU ((CGPA - 0.5) × 10)'], ['cbse', 'CGPA — CBSE / NCERT (CGPA × 9.5)'], ['std10', 'CGPA — Direct 10-Point (CGPA × 10)'], ['marks', 'Raw Marks (Obtained / Max Marks)']] },
+        { id: 'cgpa', label: 'CGPA / SGPA (0 - 10)', labelTe: 'CGPA / SGPA స్కోరు', type: 'number', value: 8.4, min: 0, max: 10, step: 0.1 },
+        { id: 'obt', label: 'Obtained Marks (Marks Mode)', labelTe: 'వచ్చిన మార్కులు', type: 'number', value: 495, min: 0 },
+        { id: 'max', label: 'Maximum Marks (Marks Mode)', labelTe: 'మొత్తం మార్కులు', type: 'number', value: 600, min: 1 }
+      ],
+      calculate(v) {
+        let pct = 0;
+        if (v.mode === 'marks') {
+          const mx = Math.max(1, v.max);
+          pct = (Math.min(mx, Math.max(0, v.obt)) / mx) * 100;
+        } else if (v.mode === 'cbse') {
+          pct = Math.min(10, Math.max(0, v.cgpa)) * 9.5;
+        } else if (v.mode === 'std10') {
+          pct = Math.min(10, Math.max(0, v.cgpa)) * 10;
+        } else {
+          pct = Math.max(0, (Math.min(10, Math.max(0, v.cgpa)) - 0.5) * 10);
+        }
+        const grade = pct >= 75 ? 'Distinction' : pct >= 60 ? 'First Class' : pct >= 50 ? 'Second Class' : pct >= 35 ? 'Pass' : 'Below Pass (<35%)';
+        return {
+          heroLabel: 'Converted Percentage',
+          heroValue: `${pct.toFixed(2)}%`,
+          metrics: [
+            ['Classification', grade],
+            ['Equivalent Marks (out of 1000)', `${Math.round(pct * 10)} / 1000`],
+            ['Formula Basis', v.mode.toUpperCase()]
+          ],
+          formula: v.mode === 'marks'
+            ? `Percentage = (${Math.max(0, v.obt)} / ${Math.max(1, v.max)}) × 100 = ${pct.toFixed(2)}%.`
+            : `Converted Percentage = ${pct.toFixed(2)}% (${grade}).`
+        };
+      }
+    },
+    {
+      id: 'tool-ev-vs-petrol',
+      region: 'india',
+      category: 'conv',
+      subCategory: 'Transport & Energy',
+      icon: 'zap',
+      title: 'EV vs Petrol Vehicle Running Cost',
+      titleTe: 'ఎలక్ట్రిక్ వాహనం (EV) vs పెట్రోల్ ఖర్చు',
+      desc: 'Compare electric scooter/car charging cost vs petrol per km, monthly spend, and 5-year savings.',
+      descTe: 'EV ఛార్జింగ్ ఖర్చు vs పెట్రోల్ వాహనం కిలోమీటర్ ఖర్చు మరియు వార్షిక పొదుపు.',
+      keywords: ['ev', 'electric vehicle', 'petrol', 'charging', 'scooter', 'mileage savings'],
+      inputs: [
+        { id: 'dailyKm', label: 'Daily Distance (km)', labelTe: 'రోజువారీ దూరం (km)', type: 'number', value: 40, min: 1, presets: [20, 40, 60, 100] },
+        { id: 'batKwh', label: 'EV Battery Capacity (kWh)', labelTe: 'EV బ్యాటరీ సామర్థ్యం (kWh)', type: 'number', value: 3.4, min: 0.5, step: 0.1 },
+        { id: 'evRange', label: 'EV Real Range / Charge (km)', labelTe: 'ఫుల్ ఛార్జ్ రేంజ్ (km)', type: 'number', value: 110, min: 10, step: 5 },
+        { id: 'unitCost', label: 'Electricity Tariff (₹/kWh Unit)', labelTe: 'కరెంటు యూనిట్ ధర (₹)', type: 'number', value: 7.5, min: 0, step: 0.5 },
+        { id: 'petrolPrice', label: 'Petrol Price (₹/Liter)', labelTe: 'పెట్రోల్ ధర (₹/లీటర్)', type: 'number', value: 108, min: 1 },
+        { id: 'petrolMileage', label: 'Petrol Vehicle Mileage (km/L)', labelTe: 'పెట్రోల్ మైలేజ్ (km/L)', type: 'number', value: 45, min: 1 }
+      ],
+      calculate(v) {
+        const distYr = Math.max(0, v.dailyKm) * 365;
+        const evFullCost = Math.max(0, v.batKwh) * Math.max(0, v.unitCost);
+        const evPerKm = evFullCost / Math.max(1, v.evRange);
+        const petrolPerKm = Math.max(0, v.petrolPrice) / Math.max(1, v.petrolMileage);
+        const annualSavings = (petrolPerKm - evPerKm) * distYr;
+        return {
+          heroLabel: 'Estimated Annual Fuel Savings (EV)',
+          heroValue: fmtInr(annualSavings),
+          metrics: [
+            ['EV Cost per km', `₹${evPerKm.toFixed(2)} / km`],
+            ['Petrol Cost per km', `₹${petrolPerKm.toFixed(2)} / km`],
+            ['Monthly Savings', fmtInr(annualSavings / 12)],
+            ['5-Year Fuel Savings', fmtInr(annualSavings * 5)]
+          ],
+          formula: `EV = (${v.batKwh} kWh × ₹${v.unitCost}) / ${Math.max(1, v.evRange)} km = ₹${evPerKm.toFixed(2)}/km vs Petrol = ₹${v.petrolPrice} / ${Math.max(1, v.petrolMileage)} = ₹${petrolPerKm.toFixed(2)}/km.`
+        };
+      }
     }
   ];
 
@@ -1309,12 +1433,37 @@
       const content = document.getElementById('tool-view-content');
       if (content) renderExtraCalculator(calc, content, isTe);
 
+      if (global.AgroCore?.enhanceOpenedTool) global.AgroCore.enhanceOpenedTool(toolId);
       if (global.AgroShell?.wrapToolIntoTwoPanel) global.AgroShell.wrapToolIntoTwoPanel(toolId);
       if (global.AgroShell?.recordRecentTool) global.AgroShell.recordRecentTool(toolId);
+      try {
+        const slug = toolId.replace(/^tool-/, '');
+        const targetHash = `#/${slug}`;
+        if (global.location?.hash !== targetHash && global.history?.pushState) {
+          global.history.pushState({ toolId }, '', targetHash);
+        }
+      } catch {}
       if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
     };
     wrapped.__extraWrapped = true;
     global.openTool = wrapped;
+  }
+
+  for (const calc of CALCULATORS) {
+    const rawCalculate = calc.calculate;
+    calc.calculate = function (inputState = {}) {
+      const safeState = {};
+      for (const inp of calc.inputs) {
+        const raw = inputState?.[inp.id];
+        if (inp.type === 'select' || inp.type === 'date' || inp.type === 'text') {
+          safeState[inp.id] = raw ?? inp.value ?? '';
+        } else {
+          const n = Number(raw);
+          safeState[inp.id] = Number.isFinite(n) ? n : 0;
+        }
+      }
+      return rawCalculate.call(this, safeState);
+    };
   }
 
   global.AgroExtraTools = { CALCULATORS, injectExtraCards };

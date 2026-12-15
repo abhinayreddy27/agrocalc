@@ -169,11 +169,26 @@
         .map((c) => c.getAttribute('data-open'))
         .filter((id) => id && id.startsWith('tool-'))
     ).size;
-    if (chip && count > 0) {
-      const isTe = global.STATE?.lang === 'te';
+    if (count <= 0) return;
+    const isTe = global.STATE?.lang === 'te';
+    if (chip) {
       chip.textContent = isTe
         ? `✨ ${count} కాలిక్యులేటర్లు • లైవ్ వాతావరణం & మండి • ఫామ్ మేనేజర్`
         : `✨ ${count} Calculators • Live Weather & Mandi • My Farm Manager`;
+    }
+    const sideBadge = document.querySelector('.app-sidebar .side-badge');
+    if (sideBadge) sideBadge.textContent = String(count);
+    const sideTag = document.querySelector('.side-brand-tag');
+    if (sideTag) {
+      sideTag.setAttribute('data-en', `${count} Tools`);
+      sideTag.setAttribute('data-te', `${count} టూల్స్`);
+      sideTag.textContent = isTe ? `${count} టూల్స్` : `${count} Tools`;
+    }
+    const searchEl = document.getElementById('tool-search');
+    if (searchEl) {
+      searchEl.placeholder = isTe
+        ? `${count} కాలిక్యులేటర్లలో వెతకండి (వడ్డీ, భూ భారతి/ధరణి, EMI...)`
+        : `Search ${count} calculators (Vaddi, EMI, Gold...)`;
     }
   }
 
@@ -274,7 +289,7 @@
       const v = row.querySelector('.breakdown-val, .breakdown-row-val')?.textContent?.trim() || '';
       return l && v ? `${l}: ${v}` : '';
     }).filter(Boolean);
-    return [title, hero ? `Result: ${hero}` : '', ...rows, 'Calculated on AgroCalc (https://agrocalcc.netlify.app/)'].filter(Boolean).join('\n');
+    return [title, hero ? `Result: ${hero}` : '', ...rows, 'Calculated on AgroCalc (https://agrocalcc.pages.dev/)'].filter(Boolean).join('\n');
   }
 
   function enhanceOpenedTool(toolId) {
@@ -619,8 +634,8 @@
 
   function updateToolSeoAndRoute(toolId) {
     if (typeof document === 'undefined') return;
-    const defaultTitle = 'AgroCalc 2.0 - India\'s All-in-One Calculator & Farmer Platform';
-    const defaultDesc = 'AgroCalc 2.0 - India\'s All-in-One Kisan & Universal Calculator Platform: 76 offline calculators, live mandi prices, IMD/Open-Meteo village weather, farm manager, crop disease guide & government schemes in English and Telugu.';
+    const defaultTitle = 'AgroCalc 3.0 - India\'s All-in-One Calculator & Farmer Platform';
+    const defaultDesc = 'AgroCalc 3.0 - India\'s All-in-One Kisan & Universal Calculator Platform: 110 offline calculators, live mandi prices, IMD/Open-Meteo village weather, farm manager, crop disease guide & government schemes in English and Telugu.';
     const metaDesc = document.querySelector('meta[name="description"]');
 
     if (!toolId) {

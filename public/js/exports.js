@@ -207,7 +207,7 @@
   function exportActiveToolPDF() {
     const report = collectActiveToolReport();
     if (!report) return;
-    const blob = buildPdfBlob(report.title, 'AgroCalc 2.0 Calculation Report (https://agrocalcc.netlify.app)', [
+    const blob = buildPdfBlob(report.title, 'AgroCalc 3.0 Calculation Report (https://agrocalcc.pages.dev)', [
       { heading: 'Inputs', rows: report.inputs },
       { heading: 'Results', rows: report.outputs.length ? report.outputs : [['Status', 'Run calculation first to populate breakdown']] }
     ]);

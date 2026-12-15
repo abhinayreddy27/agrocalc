@@ -11,6 +11,7 @@ const webRoot = fs.existsSync(path.join(rootDir, 'public', 'index.html'))
 const html = fs.readFileSync(path.join(webRoot, 'index.html'), 'utf8');
 const scriptFiles = [
   'js/rates.config.js',
+  'js/calculator-registry.js',
   'js/icons.js',
   'app.js',
   'js/core.js',
@@ -28,7 +29,7 @@ const scriptFiles = [
 
 function createDom(lang = 'en', online = true) {
   const dom = new JSDOM(html, {
-    url: 'https://agrocalcc.netlify.app/',
+    url: 'https://agrocalcc.pages.dev/',
     runScripts: 'outside-only',
     pretendToBeVisual: true,
   });

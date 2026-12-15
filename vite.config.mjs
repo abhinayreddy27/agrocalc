@@ -34,7 +34,16 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(process.cwd(), 'public/index.html'),
-        bullion: resolve(process.cwd(), 'public/gold-silver-rates.html')
+        bullion: resolve(process.cwd(), 'public/gold-silver-rates.html'),
+        vaddi: resolve(process.cwd(), 'public/vaddi-calculator.html'),
+        guntaToGajam: resolve(process.cwd(), 'public/gunta-to-gajam.html'),
+        acreToGunta: resolve(process.cwd(), 'public/acre-to-gunta.html'),
+        paddy: resolve(process.cwd(), 'public/paddy-calculator.html'),
+        mirchiKaata: resolve(process.cwd(), 'public/mirchi-kaata.html'),
+        meterVaddi: resolve(process.cwd(), 'public/meter-vaddi.html'),
+        fertilizer: resolve(process.cwd(), 'public/fertilizer-calculator.html'),
+        gold: resolve(process.cwd(), 'public/gold-calculator.html'),
+        landPartition: resolve(process.cwd(), 'public/land-partition.html')
       }
     }
   }

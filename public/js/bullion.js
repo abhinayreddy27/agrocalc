@@ -809,8 +809,11 @@
             </select>
           </div>
           <div class="form-group">
-            <label id="jc-rate-label">${isTe ? 'బెంచ్‌మార్క్ రేటు (₹ / 10g)' : 'Benchmark Rate (₹ per 10g)'}</label>
-            <input type="number" id="jc-rate" class="form-control" min="0" step="0.01" placeholder="${isTe ? 'మాన్యువల్ రేటు నమోదు చేయండి' : 'Enter rate if IBJA unverified'}">
+            <label for="jc-rate" id="jc-rate-label">${isTe ? 'బెంచ్‌మార్క్ రేటు (₹ / 10g)' : 'Benchmark Rate (₹ per 10g)'}</label>
+            <input type="number" id="jc-rate" class="form-control" min="0" step="0.01" placeholder="${isTe ? 'మాన్యువల్ రేటు నమోదు చేయండి' : 'Enter rate (e.g. 146000)'}">
+            <div class="preset-row" id="jc-rate-presets" style="display:none;">
+              <button type="button" class="preset-pill" id="btn-jc-use-ref">${isTe ? 'సూచన రేటు వాడు' : 'Use Indicative Market Rate'}</button>
+            </div>
           </div>
         </div>
 
@@ -880,23 +883,48 @@
     refreshChart();
 
     // Wire Calculator
+    const INDICATIVE_REF_RATES = {
+      'gold:999': 137620,
+      'gold:995': 137070,
+      'gold:916': 126150,
+      'gold:750': 103220,
+      'gold:585': 80500,
+      'silver:999': 110000
+    };
+
     const syncCalcRateFromIbja = () => {
       const [metal, purity] = document.getElementById('jc-spec').value.split(':');
       const sess = document.getElementById('jc-session').value;
       const rateInput = document.getElementById('jc-rate');
       const rateLbl = document.getElementById('jc-rate-label');
       const badge = document.getElementById('jc-rate-source-badge');
+      const presetsWrap = document.getElementById('jc-rate-presets');
 
       rateLbl.textContent = metal === 'silver' ? 'Benchmark Rate (₹ per 1kg)' : 'Benchmark Rate (₹ per 10g)';
       const match = byKey(metal, purity, sess);
       if (match) {
         rateInput.value = match.rate;
+        delete rateInput.dataset.userEdited;
+        if (presetsWrap) presetsWrap.style.display = 'none';
         badge.textContent = `✓ Verified IBJA ${sess} Rate (${match.rateDate})`;
         badge.style.color = '#15803d';
       } else {
-        rateInput.value = '';
-        badge.textContent = `⚠️ IBJA ${sess} rate unavailable — enter manual rate`;
-        badge.style.color = '#b45309';
+        const cachedData = safeStorageGet(LATEST_CACHE_KEY);
+        const cachedMatch = (cachedData?.rates || []).find((r) => r.metal === metal && r.purity === purity && r.session === sess) ||
+          (cachedData?.rates || []).find((r) => r.metal === metal && r.purity === purity);
+        if (cachedMatch && Number(cachedMatch.rate) > 0 && rateInput.dataset.userEdited !== '1') {
+          rateInput.value = cachedMatch.rate;
+          if (presetsWrap) presetsWrap.style.display = 'none';
+          badge.textContent = `🟠 Cached IBJA Rate (${cachedMatch.rateDate || 'saved'})`;
+          badge.style.color = '#b45309';
+        } else {
+          if (rateInput.dataset.userEdited !== '1') {
+            rateInput.value = INDICATIVE_REF_RATES[`${metal}:${purity}`] || '';
+          }
+          if (presetsWrap) presetsWrap.style.display = 'flex';
+          badge.textContent = `⚠️ IBJA ${sess} unavailable — using editable indicative rate`;
+          badge.style.color = '#b45309';
+        }
       }
       computeJewellery();
     };
@@ -990,8 +1018,23 @@
     document.getElementById('jc-spec').onchange = syncCalcRateFromIbja;
     document.getElementById('jc-session').onchange = syncCalcRateFromIbja;
     document.getElementById('btn-jc-calc').onclick = computeJewellery;
+    document.getElementById('btn-jc-use-ref')?.addEventListener('click', () => {
+      const spec = document.getElementById('jc-spec').value;
+      const rateEl = document.getElementById('jc-rate');
+      if (rateEl) {
+        rateEl.value = INDICATIVE_REF_RATES[spec] || 126150;
+        rateEl.dataset.userEdited = '1';
+        computeJewellery();
+      }
+    });
+    document.getElementById('jc-rate').addEventListener('input', (e) => {
+      e.target.dataset.userEdited = '1';
+    });
     ['jc-rate', 'jc-weight', 'jc-making', 'jc-making-mode', 'jc-gst'].forEach((id) => {
-      document.getElementById(id).addEventListener('input', computeJewellery);
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', computeJewellery);
+      el.addEventListener('change', computeJewellery);
     });
     syncCalcRateFromIbja();
   }

@@ -1,21 +1,21 @@
-/* AgroCalc 2026 "Sunlit Harvest + Fintech" Design System Tokens */
+/* AgroCalc 3.0 — Modern Agricultural Fintech Design System Tokens */
 :root {
-  /* Light Mode (Default) — Bento-Grid Farm Dashboard */
-  --bg: #F3F8F4;
+  /* Light Mode (Default) — Soft Cream Canvas + Forest Green */
+  --bg: #F7F8F2;
   --card: #FFFFFF;
-  --card-elevated: #EAF3EC;
-  --card-border: #DCE7DF;
-  --border-strong: #C2D5C7;
-  --ink: #11181C;
-  --muted: #4A5B52;
-  --subtle: #64746B;
-  --pill: #E8F2EB;
+  --card-elevated: #EFF4EC;
+  --card-border: #DCE5DC;
+  --border-strong: #C0CFC2;
+  --ink: #0F172A;
+  --muted: #475569;
+  --subtle: #64748B;
+  --pill: #E8F1EB;
 
-  /* Main Green #087C50 + Amber Accent + Red Errors */
-  --green: #087C50;
-  --green-deep: #065F3D;
+  /* Forest Green #064E3B + Emerald #10B981 + Amber Accent */
+  --green: #064E3B;
+  --green-deep: #043A2C;
   --green-bright: #10B981;
-  --green-tint: #E6F4EE;
+  --green-tint: #ECFDF5;
   --amber: #D97706;
   --amber-bright: #F59E0B;
   --amber-tint: #FEF3C7;
@@ -26,8 +26,8 @@
   --primary-dark: var(--green-deep);
   --primary-soft: var(--green-tint);
   --primary-light: var(--green-tint);
-  --primary-glow: rgba(5, 150, 105, 0.16);
-  --primary-gradient: linear-gradient(135deg, #059669 0%, #065F46 100%);
+  --primary-glow: rgba(6, 78, 59, 0.14);
+  --primary-gradient: linear-gradient(135deg, #064E3B 0%, #047857 100%);
   --secondary: #0F766E;
   --border-focus: var(--primary);
 
@@ -78,10 +78,10 @@
   --cat-health-bg: #F0FDFA; --cat-health-fg: #0F766E;
   --cat-sci-bg: #EEF2FF;    --cat-sci-fg: #4338CA;
 
-  /* Typography & Scale (with offline serif/sans fallbacks) */
-  --font-display: 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
-  --font-serif: 'Fraunces', 'DM Serif Display', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Typography & Scale (Plus Jakarta Sans EN + Noto Sans Telugu TE + offline system fallbacks) */
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-telugu: 'Noto Sans Telugu', 'Plus Jakarta Sans', 'Nirmala UI', system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-scale: 1;
@@ -101,22 +101,27 @@
   --trans-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Dark Mode — Deep Green-Gray (#0F1A14) */
+/* Dark Mode — Deep Slate #090F1C + Emerald Accent */
 [data-theme="dark"] {
-  --bg: #0F1A14;
-  --card: #16251D;
-  --card-elevated: #1D3026;
-  --card-border: #273D31;
-  --border-strong: #355243;
-  --ink: #F3F6F4;
-  --muted: #B6C3BC;
-  --subtle: #8B9B93;
-  --pill: #1A2620;
+  --bg: #090F1C;
+  --card: #111827;
+  --card-elevated: #1E293B;
+  --card-border: #1F2937;
+  --border-strong: #334155;
+  --ink: #F8FAFC;
+  --muted: #CBD5E1;
+  --subtle: #94A3B8;
+  --pill: #1E293B;
 
   --green: #10B981;
   --green-deep: #059669;
   --green-bright: #34D399;
   --green-tint: rgba(16, 185, 129, 0.16);
+  --primary: #10B981;
+  --primary-hover: #34D399;
+  --primary-dark: #059669;
+  --primary-soft: rgba(16, 185, 129, 0.16);
+  --primary-light: rgba(16, 185, 129, 0.16);
   --amber: #F59E0B;
   --amber-tint: rgba(245, 158, 11, 0.16);
 
@@ -165,6 +170,11 @@
   --green-deep: #16A34A;
   --green-bright: #4ADE80;
   --green-tint: rgba(34, 197, 94, 0.18);
+  --primary: #22C55E;
+  --primary-hover: #4ADE80;
+  --primary-dark: #16A34A;
+  --primary-soft: rgba(34, 197, 94, 0.18);
+  --primary-light: rgba(34, 197, 94, 0.18);
 
   --info-bg: rgba(99, 102, 241, 0.18);
   --info-fg: #A5B4FC;
@@ -226,13 +236,13 @@
 
 /* 7 Dynamic Color Themes */
 [data-color-theme="emerald"] {
-  --primary: #087C50;
-  --primary-hover: #065F3D;
-  --primary-dark: #065F3D;
-  --primary-soft: #E6F4EE;
-  --primary-light: #E6F4EE;
-  --primary-glow: rgba(8, 124, 80, 0.2);
-  --primary-gradient: linear-gradient(135deg, #087C50 0%, #065F3D 100%);
+  --primary: #064E3B;
+  --primary-hover: #043A2C;
+  --primary-dark: #043A2C;
+  --primary-soft: #ECFDF5;
+  --primary-light: #ECFDF5;
+  --primary-glow: rgba(6, 78, 59, 0.18);
+  --primary-gradient: linear-gradient(135deg, #064E3B 0%, #047857 100%);
 }
 [data-color-theme="sapphire"] {
   --primary: #2563EB;

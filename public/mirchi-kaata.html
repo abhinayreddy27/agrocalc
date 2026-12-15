@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#064E3B">
+  <meta name="google-site-verification" content="K8l1tFoEDSzVoLCaQggMmtKboqv66kL2w5XTHX-DozY">
+  <meta name="agro-ga-id" content="">
+  <meta name="agro-clarity-id" content="">
+  <title>Mirchi Kaata Calculator (మిర్చి కాటా లెక్క) - Warangal &amp; Khammam</title>
+  <meta name="description" content="Calculate Warangal &amp; Khammam Teja Mirchi (Red Chilli) market yard kaata: bag tare deduction, moisture %, hamali, commission &amp; net cash.">
+  <meta name="keywords" content="mirchi kaata, Mirchi Kaata &amp; Yard Settlement Calculator (మిర్చి కాటా), AgroCalc, Telangana farmer calculator, Telugu calculator">
+  <meta property="og:title" content="Mirchi Kaata Calculator (మిర్చి కాటా లెక్క) - Warangal &amp; Khammam">
+  <meta property="og:description" content="Calculate Warangal &amp; Khammam Teja Mirchi (Red Chilli) market yard kaata: bag tare deduction, moisture %, hamali, commission &amp; net cash.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://agrocalcc.pages.dev/mirchi-kaata">
+  <meta property="og:image" content="https://agrocalcc.pages.dev/screenshots/screenshot-wide.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://agrocalcc.pages.dev/mirchi-kaata">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/tokens.css?v=55">
+  <link rel="stylesheet" href="style.css?v=55">
+  <script defer src="js/telemetry.js?v=56"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Mirchi Kaata & Yard Settlement Calculator (మిర్చి కాటా)","url":"https://agrocalcc.pages.dev/mirchi-kaata","applicationCategory":"FinanceApplication, UtilitiesApplication","operatingSystem":"All","inLanguage":["en-IN","te-IN"],"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is standard tare weight per mirchi bag?","acceptedAnswer":{"@type":"Answer","text":"Gunny/bardan tare is typically 1 kg to 1.5 kg per 40 kg chilli bag depending on yard norms."}},{"@type":"Question","name":"What is market yard commission on chilli?","acceptedAnswer":{"@type":"Answer","text":"Commission varies by state/market yard (commonly 2%–4% where applicable); always check your patti slip."}}]}</script>
+</head>
+<body class="light-theme">
+  <div class="app-container">
+    <header class="app-header">
+      <div class="header-main-bar">
+        <a href="./index.html" class="brand" style="text-decoration:none; color:inherit;">
+          <img src="icons/logo-sm.png" width="32" height="32" class="brand-logo-img" alt="AgroCalc Logo">
+          <div class="brand-text-wrap">
+            <span class="brand-title">AgroCalc</span>
+            <span class="brand-subtitle">Every Calculation. Every Farmer. Every Day.</span>
+          </div>
+        </a>
+        <div class="header-actions">
+          <a href="./gold-silver-rates.html" class="lang-switch-btn" style="text-decoration:none;">IBJA Rates</a>
+          <a href="./?tool=mirchi" class="rates-cta-btn">Open Full App →</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="platform-hero">
+        <h1>Mirchi Kaata &amp; Yard Settlement Calculator (మిర్చి కాటా)</h1>
+        <p>Warangal Enumamula &amp; Khammam market yard standard deductions for Teja chilli bags.</p>
+      </section>
+
+      <section class="tool-detail-card" style="margin-bottom:16px;">
+        <div class="calc-two-panel">
+          <div class="calc-panel-left">
+            <h2 style="font-size:1.05rem; margin-bottom:12px;">Instant Offline Calculator</h2>
+            <div class="form-grid-2">
+    <div class="form-group">
+      <label for="seo-bags">Chilli Bags (మిర్చి బస్తాలు)</label>
+      <input type="number" inputmode="decimal" id="seo-bags" class="form-control" value="50" step="1" min="0">
+    </div>
+  
+    <div class="form-group">
+      <label for="seo-wt">Avg Weight / Bag (kg)</label>
+      <input type="number" inputmode="decimal" id="seo-wt" class="form-control" value="40" step="0.5" min="0">
+    </div>
+  
+    <div class="form-group">
+      <label for="seo-rate">Rate (₹ / Quintal)</label>
+      <input type="number" inputmode="decimal" id="seo-rate" class="form-control" value="16500" step="100" min="0">
+    </div>
+  
+    <div class="form-group">
+      <label for="seo-comm">Commission + Expenses (%)</label>
+      <input type="number" inputmode="decimal" id="seo-comm" class="form-control" value="2" step="0.5" min="0">
+    </div>
+  </div>
+            <div style="margin-top:8px;">
+              <a href="./?tool=mirchi" class="btn-calc-large" style="text-decoration:none;">⚡ Open Full Tool (PDF, WhatsApp &amp; Telugu) →</a>
+            </div>
+          </div>
+          <div class="calc-panel-right">
+            <div class="res-hero-box">
+              <div class="res-hero-main" id="seo-main">--</div>
+              <div class="res-hero-sub" id="seo-sub">Calculated Result</div>
+            </div>
+            <div class="breakdown-table-card" id="seo-rows"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="platform-card" style="margin-bottom:16px;">
+        <h2 style="font-size:1.05rem; margin-bottom:8px;">Formula &amp; Worked Example</h2>
+        <div class="formula-explain-box" style="margin-bottom:10px;"><strong>Formula:</strong> Net Kg = ((Bags × Bag Weight) - (Bags × Tare)) × (1 - MoistureCut%/100). Gross Value = (Net Kg / 100) × Rate/Qtl. Net Payout = Gross Value - Commission - Hamali.</div>
+        <div class="weather-advisory-box"><strong>Worked Example:</strong> 50 bags × 40 kg = 2,000 kg. Less 1 kg/bag tare (50 kg) &amp; 2% moisture = 1,911 kg (19.11 Qtl). At ₹16,500/Qtl = ₹3,15,315 gross before yard commission &amp; hamali.</div>
+        <div class="surface-subtle" style="padding:12px; margin-top:10px;">
+          <strong>తెలుగు వివరణ (Telugu Guide):</strong>
+          <p style="margin-top:4px; color:var(--muted);">వరంగల్, ఖమ్మం మరియు గుంటూరు మిర్చి యార్డుల్లో బస్తా తరుగు, తేమ కోత, కమిషన్ (%) మరియు హమాలీ తీసివేసి రైతు చేతికి వచ్చే నికర డబ్బును లెక్కించండి.</p>
+        </div>
+      </section>
+
+      <section class="platform-card" style="margin-bottom:16px;">
+        <h2 style="font-size:1.05rem; margin-bottom:10px;">Frequently Asked Questions</h2>
+        <div style="display:grid; gap:10px;">
+          <div class="surface-subtle" style="padding:12px;"><strong>What is standard tare weight per mirchi bag?</strong><p style="margin-top:4px; color:var(--muted); font-size:0.88rem;">Gunny/bardan tare is typically 1 kg to 1.5 kg per 40 kg chilli bag depending on yard norms.</p></div><div class="surface-subtle" style="padding:12px;"><strong>What is market yard commission on chilli?</strong><p style="margin-top:4px; color:var(--muted); font-size:0.88rem;">Commission varies by state/market yard (commonly 2%–4% where applicable); always check your patti slip.</p></div>
+        </div>
+      </section>
+
+      <section class="related-tools-strip">
+        <div style="font-size:0.82rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">More AgroCalc Calculators</div>
+        <div class="related-tools-row">
+          <a href="./index.html" class="cat-filter-chip">All 110 Calculators</a>
+          <a href="./gold-silver-rates.html" class="cat-filter-chip">IBJA Gold &amp; Silver Rates</a>
+          <a href="./vaddi-calculator.html" class="cat-filter-chip">vaddi calculator</a><a href="./gunta-to-gajam.html" class="cat-filter-chip">gunta to gajam</a><a href="./acre-to-gunta.html" class="cat-filter-chip">acre to gunta</a><a href="./paddy-calculator.html" class="cat-filter-chip">paddy calculator</a><a href="./meter-vaddi.html" class="cat-filter-chip">meter vaddi</a><a href="./fertilizer-calculator.html" class="cat-filter-chip">fertilizer calculator</a><a href="./gold-calculator.html" class="cat-filter-chip">gold calculator</a><a href="./land-partition.html" class="cat-filter-chip">land partition</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-note-text">AgroCalc • Every Calculation. Every Farmer. Every Day. • రైతు లెక్కలు ఇక చాలా సులభం.</div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const t = localStorage.getItem('agrocalc_theme_mode') || localStorage.getItem('omni_theme') || 'light';
+      const c = localStorage.getItem('omni_color_theme') || 'emerald';
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-color-theme', c);
+      document.body.classList.toggle('dark-theme', t === 'dark' || t === 'amoled');
+
+      const fmtInr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+      const fmtNum = (n, d = 2) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: d });
+      const ids = ["bags","wt","rate","comm"];
+      const compute = (v) => { 
+        const netKg = Math.max(0, v.bags * (v.wt - 1));
+        const qtl = netKg / 100;
+        const gross = qtl * Math.max(0, v.rate);
+        const ded = gross * (Math.max(0, v.comm) / 100) + v.bags * 30;
+        const net = Math.max(0, gross - ded);
+        return { main: fmtInr(net), sub: 'Estimated Net Farmer Payout', rows: [['Net Weight', qtl.toFixed(2) + ' Qtl'], ['Gross Value', fmtInr(gross)], ['Deductions (Comm + ₹30/bag Hamali)', fmtInr(ded)]] };
+       };
+      const update = () => {
+        const v = {};
+        ids.forEach((id) => { v[id] = parseFloat(document.getElementById('seo-' + id).value) || 0; });
+        const out = compute(v);
+        document.getElementById('seo-main').textContent = out.main;
+        document.getElementById('seo-sub').textContent = out.sub;
+        document.getElementById('seo-rows').innerHTML = out.rows.map(([k, val]) =>
+          '<div class="breakdown-table-row"><span class="breakdown-row-label">' + k + '</span><span class="breakdown-row-val">' + val + '</span></div>'
+        ).join('');
+      };
+      ids.forEach((id) => document.getElementById('seo-' + id).addEventListener('input', update));
+      update();
+    })();
+  </script>
+</body>
+</html>

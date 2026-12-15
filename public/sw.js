@@ -1,15 +1,16 @@
-const CACHE_NAME = 'agrocalc-v52';
+const CACHE_NAME = 'agrocalc-v57';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
-  './css/tokens.css?v=51',
+  './css/tokens.css?v=55',
   './style.css',
-  './style.css?v=51',
-  './app.js?v=52',
+  './style.css?v=55',
+  './app.js?v=53',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
+  './icons/logo-sm.png',
   './icons/favicon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -18,20 +19,31 @@ const STATIC_ASSETS = [
   './images/hero-farmer.svg',
   './js/db.js?v=44',
   './js/rates.config.js?v=44',
+  './js/calculator-registry.js?v=55',
   './js/icons.js?v=44',
-  './js/core.js?v=44',
-  './js/exports.js?v=44',
+  './js/core.js?v=57',
+  './js/exports.js?v=57',
   './js/agri-tools.js?v=44',
-  './js/extra-tools.js?v=45',
+  './js/extra-tools.js?v=55',
   './js/price-compare.js?v=44',
-  './js/live-agri.js?v=44',
-  './js/farm-manager.js?v=44',
-  './js/disease-schemes.js?v=44',
+  './js/live-agri.js?v=55',
+  './js/farm-manager.js?v=54',
+  './js/disease-schemes.js?v=53',
   './js/admin-panel.js?v=44',
-  './js/bullion.js?v=44',
-  './js/platform.js?v=48',
-  './js/calc-shell.js?v=51',
-  './gold-silver-rates.html'
+  './js/bullion.js?v=53',
+  './js/platform.js?v=57',
+  './js/calc-shell.js?v=55',
+  './js/telemetry.js?v=56',
+  './gold-silver-rates.html',
+  './vaddi-calculator.html',
+  './gunta-to-gajam.html',
+  './acre-to-gunta.html',
+  './paddy-calculator.html',
+  './mirchi-kaata.html',
+  './meter-vaddi.html',
+  './fertilizer-calculator.html',
+  './gold-calculator.html',
+  './land-partition.html'
 ];
 
 self.addEventListener('install', (event) => {
@@ -95,7 +107,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(request).then((m) => m || caches.match('./index.html')))
     );
     return;
   }

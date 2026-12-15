@@ -1,0 +1,32 @@
+name: AgroCalc CI
+
+on:
+  push:
+    branches: [main, dev, feat/*, release/*]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full test suite
+        run: npm test
+
+      - name: Verify build artifacts
+        run: npm run build
+
+      - name: Run Vite production bundle check
+        run: npm run build:vite

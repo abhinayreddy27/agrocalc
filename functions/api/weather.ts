@@ -59,7 +59,10 @@ export const onRequestGet = async (context: { request: Request }) => {
     if (latParam && lonParam && Number.isFinite(Number(latParam)) && Number.isFinite(Number(lonParam))) {
       location = { name: query || "Selected Coordinates", district: "", state: "India", country: "India", lat: Number(latParam), lon: Number(lonParam) };
     } else {
-      const gRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=en&format=json&countryCode=IN`);
+      const gRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=en&format=json&countryCode=IN`,
+        { signal: AbortSignal.timeout(9000) }
+      );
       if (!gRes.ok) throw new Error(`Geocoding HTTP ${gRes.status}`);
       const gData = (await gRes.json()) as { results?: Array<Record<string, unknown>> };
       const first = pickBestIndianGeo(gData.results || [], query);
@@ -81,7 +84,7 @@ export const onRequestGet = async (context: { request: Request }) => {
       `&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,wind_speed_10m,wind_direction_10m,weather_code` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset` +
       `&timezone=Asia%2FKolkata&forecast_days=7`;
-    const wRes = await fetch(wUrl);
+    const wRes = await fetch(wUrl, { signal: AbortSignal.timeout(9000) });
     if (!wRes.ok) throw new Error(`Open-Meteo HTTP ${wRes.status}`);
     const wData = (await wRes.json()) as { current?: Record<string, number>; daily?: Record<string, unknown[]> };
 

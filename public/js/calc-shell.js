@@ -518,9 +518,16 @@
   function openCategoryView(catId) {
     activeCatFilter = catId || 'all';
     dirPageLimit = 18;
+    global.AgroPlatform?.clearActiveSection?.();
+    if (global.STATE) global.STATE.currentTool = null;
+    ['view-tool-detail', 'view-farmers-news', 'view-platform'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('view-active'); el.classList.add('view-hidden'); }
+    });
     const dash = document.getElementById('view-dashboard');
     if (dash) {
-      dash.classList.add('is-directory-mode');
+      dash.classList.remove('view-hidden');
+      dash.classList.add('view-active', 'is-directory-mode');
       dash.classList.remove('is-searching');
     }
     setActiveNav('all-tools');
@@ -705,10 +712,23 @@
     const openBtns = [document.getElementById('btn-settings-open'), document.getElementById('sidebar-settings-btn')];
     const closeBtn = document.getElementById('btn-settings-close');
 
+    const setSheetOpen = (open) => {
+      if (!sheet) return;
+      sheet.style.display = open ? 'flex' : 'none';
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.style.overflow = open ? 'hidden' : '';
+      }
+      if (open) {
+        const hd = document.getElementById('history-drawer');
+        const bd = document.getElementById('drawer-backdrop');
+        if (hd) { hd.classList.remove('open'); hd.setAttribute('aria-hidden', 'true'); }
+        if (bd) bd.classList.remove('open');
+      }
+    };
     openBtns.forEach((b) => b?.addEventListener('click', () => {
-      if (sheet) sheet.style.display = sheet.style.display === 'none' ? 'flex' : 'none';
+      if (sheet) setSheetOpen(sheet.style.display === 'none' || !sheet.style.display);
     }));
-    closeBtn?.addEventListener('click', () => { if (sheet) sheet.style.display = 'none'; });
+    closeBtn?.addEventListener('click', () => setSheetOpen(false));
 
     const savedTheme = localStorage.getItem(STORAGE_KEYS.themeMode) || (document.body.classList.contains('dark-theme') ? 'dark' : 'light');
     applyThemeMode(savedTheme);
@@ -726,16 +746,16 @@
     });
 
     document.getElementById('btn-customize-quick-tiles')?.addEventListener('click', () => {
-      if (sheet) sheet.style.display = 'none';
+      setSheetOpen(false);
       openQuickTilesPicker();
     });
     document.getElementById('btn-replay-onboarding')?.addEventListener('click', () => {
-      if (sheet) sheet.style.display = 'none';
+      setSheetOpen(false);
       showOnboarding(1);
     });
     sheet?.querySelectorAll('[data-platform], [data-open-news], #history-toggle-btn, #palette-toggle-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        sheet.style.display = 'none';
+        setSheetOpen(false);
       });
     });
     document.getElementById('btn-quick-tiles-close')?.addEventListener('click', () => {
@@ -755,7 +775,13 @@
       sheetBody.appendChild(backupWrap);
 
       document.getElementById('btn-json-backup')?.addEventListener('click', () => {
-        const keys = ['omni_history', 'omni_favs', 'agro_farm_records_v1', 'agrocalc_saved_comparisons_v1', 'agro_quick_tiles_v1', 'omni_lang', 'omni_theme', 'omni_color_theme'];
+        const keys = [
+          'omni_history', 'omni_favorites', 'omni_favs',
+          'agrocalc_farm_manager_v1', 'agro_farm_records_v1',
+          'agrocalc_saved_comparisons_v1', 'agrocalc_price_compares_v1',
+          'agrocalc_quick_tiles_v1', 'agro_quick_tiles_v1',
+          'omni_lang', 'omni_theme', 'omni_color_theme'
+        ];
         const dump = { exportedAt: new Date().toISOString(), app: 'AgroCalc', data: {} };
         keys.forEach((k) => {
           try {
@@ -821,59 +847,190 @@
       setTimeout(() => openCategoryView('favorites'), 20);
     });
 
-    // Ask AgroCalc keyword/regex matcher (only prefills fields, never computes results itself)
+    // Ask AgroCalc bilingual EN / Telugu / Tanglish intent + unit + Indian number parser
+    const extractIndianNumbers = (raw) => {
+      const normalized = String(raw || '')
+        .replace(/,/g, '')
+        .replace(/(\d+(?:\.\d+)?)\s*(?:crores?|cr|కోటి|కోట్లు)/gi, (_, n) => String(parseFloat(n) * 10000000))
+        .replace(/(\d+(?:\.\d+)?)\s*(?:lakhs?|lacs?|లక్షలు|లక్ష|l)\b/gi, (_, n) => String(parseFloat(n) * 100000))
+        .replace(/(\d+(?:\.\d+)?)\s*(?:k|వేలు|వేయి)\b/gi, (_, n) => String(parseFloat(n) * 1000));
+      return {
+        normalized,
+        nums: (normalized.match(/\d+(?:\.\d+)?/g) || []).map(Number)
+      };
+    };
+
+    const showAskReply = (title, value, meta) => {
+      const box = document.getElementById('ask-assistant-reply');
+      if (!box) return;
+      const esc = global.escapeHtml || ((s) => String(s ?? ''));
+      box.innerHTML = `<div class="ask-reply-title">${esc(title)}</div><div class="ask-reply-val">${esc(value)}</div><div class="ask-reply-meta">${esc(meta)}</div>`;
+      box.classList.add('visible');
+    };
+
     const parseAndPrefillAsk = (rawText) => {
       const q = String(rawText || '').trim();
-      if (!q) return;
-      const lower = q.toLowerCase();
-      const nums = (q.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+      if (!q) return null;
+      const { normalized, nums } = extractIndianNumbers(q);
+      const lower = normalized.toLowerCase();
+      const fmtInr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 
-      if (/vaddi|interest|వడ్డీ/.test(lower)) {
+      // 1. Village Vaddi (handles typos: vadi/vadde, Telugu వడ్డీ, months/days)
+      if (/vad+i|vad+e|interest|వడ్డీ/.test(lower)) {
+        const principal = nums[0] || 0;
+        const rate = nums.find((n, idx) => idx > 0 && n <= 15) || 2;
+        const monthsMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:months?|mos?|m|నెలలు|నెల|nelalu|nela)/i);
+        const daysMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:days?|d|రోజులు|rojulu)/i);
+        const months = monthsMatch ? parseFloat(monthsMatch[1]) : (nums.find((n, idx) => idx >= 2 && n !== rate) || 0);
+        const days = daysMatch ? parseFloat(daysMatch[1]) : 0;
+
         global.openTool?.('tool-vaddi');
         setTimeout(() => {
           const pEl = document.getElementById('v-p');
           const rEl = document.getElementById('v-r');
           const mEl = document.getElementById('v-mode');
           const mdEl = document.getElementById('v-m-direct');
-          if (pEl && nums[0]) pEl.value = String(nums[0]);
-          if (rEl && nums[1] && nums[1] <= 10) rEl.value = String(nums[1]);
-          if (mEl && nums[2]) {
+          const ddEl = document.getElementById('v-d-direct');
+          if (pEl && principal > 0) pEl.value = String(principal);
+          if (rEl && rate > 0) rEl.value = String(rate);
+          if (mEl) {
             mEl.value = 'direct';
             mEl.dispatchEvent(new Event('change', { bubbles: true }));
-            if (mdEl) mdEl.value = String(nums[2]);
           }
+          if (mdEl && months > 0) mdEl.value = String(months);
+          if (ddEl && days >= 0) ddEl.value = String(days);
           pEl?.dispatchEvent(new Event('input', { bubbles: true }));
         }, 40);
-        return;
+
+        if (principal > 0 && (months > 0 || days > 0) && global.AGRO_CALCULATOR_REGISTRY?.computeVaddi) {
+          const res = global.AGRO_CALCULATOR_REGISTRY.computeVaddi(principal, rate, months, days);
+          showAskReply(
+            'Village Vaddi Calculator',
+            `${fmtInr(res.total)} Payable (Interest ${fmtInr(res.interest)})`,
+            `Inputs: ${fmtInr(principal)} @ ₹${rate}/mo for ${months}m ${days}d (${res.apr.toFixed(1)}% APR). Assumption: simple monthly vaddi, 30 days/month.`
+          );
+          return { toolId: 'tool-vaddi', result: res };
+        }
+        showAskReply(
+          'Opened Village Vaddi Calculator',
+          'Missing duration or principal',
+          'Tip: Try "50000 ki 2 rupees vaddi 8 months" to compute automatically.'
+        );
+        return { toolId: 'tool-vaddi', needsInput: true };
       }
-      if (/gunth|gunta|gaja|acre|dharani|land|గుంట|గజ|ఎకర/.test(lower)) {
+
+      // 2. Loan EMI (handles lakh notation, percent, years/months)
+      if (/emi|lo+an|mortgage|రుణ/.test(lower)) {
+        const principal = nums[0] || 0;
+        const pctMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:%|percent|pct|శాతం)/i);
+        const yrMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:years?|yrs?|y|సంవత్సరాలు|సంవత్సరం|samvatsara)/i);
+        const rate = pctMatch ? parseFloat(pctMatch[1]) : (nums.find((n, idx) => idx > 0 && n <= 40) || 10.5);
+        const years = yrMatch ? parseFloat(yrMatch[1]) : (nums.find((n, idx) => idx > 1 && n !== rate && n <= 40) || 3);
+
+        global.openTool?.('tool-loan');
+        setTimeout(() => {
+          const aEl = document.getElementById('ln-a');
+          const rEl = document.getElementById('ln-r');
+          const yEl = document.getElementById('ln-y');
+          const exEl = document.getElementById('ln-extra');
+          if (aEl && principal > 0) aEl.value = String(principal);
+          if (rEl && rate > 0) rEl.value = String(rate);
+          if (yEl && years > 0) yEl.value = String(years);
+          if (exEl) exEl.value = '0';
+          document.getElementById('btn-run-ln')?.click();
+        }, 40);
+
+        if (principal > 0 && global.AGRO_CALCULATOR_REGISTRY?.computeLoanEmi) {
+          const res = global.AGRO_CALCULATOR_REGISTRY.computeLoanEmi(principal, rate, years);
+          showAskReply(
+            'Loan EMI & Amortization',
+            `${fmtInr(res.emi)} / month`,
+            `Inputs: ${fmtInr(principal)} @ ${rate}% p.a. for ${years} yrs (${res.months} EMIs). Total Interest: ${fmtInr(res.totalInterest)}. Assumption: reducing balance.`
+          );
+          return { toolId: 'tool-loan', result: res };
+        }
+        return { toolId: 'tool-loan', needsInput: true };
+      }
+
+      // 3. Paddy Bags & Weight (handles "25 bags 40 kg paddy total" / తెలుగు వరి)
+      if (/padd*y|vari|dhaanyam|rice|వరి|ధాన్యం/.test(lower)) {
+        const bagsMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:bags?|basta|బస్తాలు)/i);
+        const kgMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:kg|kgs|కిలోలు)/i);
+        const bags = bagsMatch ? parseFloat(bagsMatch[1]) : (nums[0] || 25);
+        const bagKg = kgMatch ? parseFloat(kgMatch[1]) : (nums[1] || 40);
+
+        global.openTool?.('tool-paddy');
+        setTimeout(() => {
+          const bEl = document.getElementById('pd-bags');
+          const wEl = document.getElementById('pd-weight');
+          if (bEl && bags > 0) bEl.value = String(bags);
+          if (wEl && bagKg > 0) wEl.value = String(bagKg);
+          document.getElementById('btn-run-paddy')?.click();
+        }, 40);
+
+        if (global.AGRO_CALCULATOR_REGISTRY?.computePaddy) {
+          const res = global.AGRO_CALCULATOR_REGISTRY.computePaddy(bags, bagKg, 2320);
+          showAskReply(
+            'Telangana Paddy & Rice Mill Yield',
+            `${res.grossKg.toLocaleString('en-IN')} kg (${res.quintals.toFixed(2)} Quintals)`,
+            `At ₹2,320/Qtl MSP Grade-A = ${fmtInr(res.grossRevenue)} gross; ~${res.milledRiceQtl.toFixed(2)} Qtl rice (67% yield). Adjust tare/moisture in calculator.`
+          );
+          return { toolId: 'tool-paddy', result: res };
+        }
+        return { toolId: 'tool-paddy' };
+      }
+
+      // 4. Bhu Bharati / Dharani Land Conversion ("1 acre lo enni guntalu", guntas, gajalu)
+      if (/gh?unt+a|gaja|acre|cent|dhar+ani|bhu\s*bharati|land|గుంట|గజ|ఎకర/.test(lower)) {
+        const val = nums[0] || 1;
+        const unit = /acre|ఎకర/.test(lower) ? 'acre' : (/gaja|గజ/.test(lower) ? 'gajam' : (/cent|సెంట్/.test(lower) ? 'cent' : 'gunta'));
         global.openTool?.('tool-dharani');
         setTimeout(() => {
           const vEl = document.getElementById('dh-val');
           const uEl = document.getElementById('dh-unit');
-          if (vEl && nums[0]) vEl.value = String(nums[0]);
-          if (uEl) {
-            if (/acre|ఎకర/.test(lower)) uEl.value = 'acre';
-            else if (/gaja|గజ/.test(lower)) uEl.value = 'gajam';
-            else uEl.value = 'gunta';
-          }
+          if (vEl) vEl.value = String(val);
+          if (uEl) uEl.value = unit;
+          document.getElementById('btn-run-dh')?.click();
         }, 40);
-        return;
+
+        if (global.AGRO_CALCULATOR_REGISTRY?.computeDharani) {
+          const res = global.AGRO_CALCULATOR_REGISTRY.computeDharani(val, unit);
+          showAskReply(
+            'Bhu Bharati / Dharani Land Converter',
+            `${res.guntas.toFixed(2)} Guntas = ${Math.round(res.sqYd).toLocaleString('en-IN')} Gajalu`,
+            `Converted ${val} ${unit} = ${res.acres.toFixed(4)} Acres = ${res.cents.toFixed(2)} Cents = ${Math.round(res.sqft).toLocaleString('en-IN')} Sq. Ft.`
+          );
+          return { toolId: 'tool-dharani', result: res };
+        }
+        return { toolId: 'tool-dharani' };
       }
-      if (/gold|silver|jewel|బంగార/.test(lower)) { global.openTool?.('tool-gold'); return; }
-      if (/paddy|rice|వరి/.test(lower)) { global.openTool?.('tool-paddy'); return; }
-      if (/fert|urea|dap|ఎరువ/.test(lower)) { global.openTool?.('tool-fertilizer'); return; }
-      if (/emi|loan|రుణ/.test(lower)) { global.openTool?.('tool-loan'); return; }
-      if (/cheap|compare|value|పోలిక|చవక/.test(lower)) { global.openTool?.('tool-price-compare'); return; }
-      if (/weather|rain|వాతావరణ/.test(lower)) { global.openPlatformSection?.('weather'); return; }
-      if (/mandi|cotton|mirchi|మండి/.test(lower)) { global.openPlatformSection?.('mandi'); return; }
+
+      // 5. Additional domain routes (PMFBY, Fertilizer, Gold, CGPA, EV, GST, Weather, Mandi)
+      if (/pmfby|insur|fasal|బీమా/.test(lower)) { global.openTool?.('tool-pmfby-insurance'); return { toolId: 'tool-pmfby-insurance' }; }
+      if (/cgpa|sgpa|marks|percent.*marks/.test(lower)) { global.openTool?.('tool-cgpa-marks'); return { toolId: 'tool-cgpa-marks' }; }
+      if (/ev\b|electric.*petrol|charging/.test(lower)) { global.openTool?.('tool-ev-vs-petrol'); return { toolId: 'tool-ev-vs-petrol' }; }
+      if (/gold|silver|jewel|బంగార/.test(lower)) { global.openTool?.('tool-gold'); return { toolId: 'tool-gold' }; }
+      if (/f[ei]rt|urea|dap|potash|ఎరువ/.test(lower)) { global.openTool?.('tool-fertilizer'); return { toolId: 'tool-fertilizer' }; }
+      if (/gst|tax/.test(lower)) { global.openTool?.('tool-gst'); return { toolId: 'tool-gst' }; }
+      if (/cheap|compare|value|పోలిక|చవక/.test(lower)) { global.openTool?.('tool-price-compare'); return { toolId: 'tool-price-compare' }; }
+      if (/weather|rain|వాతావరణ/.test(lower)) { global.openPlatformSection?.('weather'); return { view: 'weather' }; }
+      if (/mandi|cotton|mirchi|మండి/.test(lower)) { global.openPlatformSection?.('mandi'); return { view: 'mandi' }; }
+
       const searchInp = document.getElementById('tool-search');
       if (searchInp) {
         searchInp.value = q;
         searchInp.dispatchEvent(new Event('input', { bubbles: true }));
         searchInp.focus();
       }
+      showAskReply(
+        'Searched All Calculators',
+        `Filtered tools for "${q}"`,
+        'No voice required: type any EN/Telugu/Tanglish query with amount, acres, bags, or % rate.'
+      );
+      return { search: q };
     };
+
+    global.__agroParseAsk = parseAndPrefillAsk;
 
     document.getElementById('ask-agro-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1007,9 +1164,10 @@
       document.getElementById('btn-onb-prev')?.addEventListener('click', () => showOnboarding(1));
       document.getElementById('btn-onb-next')?.addEventListener('click', () => showOnboarding(3));
     } else {
+      const toolCnt = getAllToolEntries().length || 107;
       body.innerHTML = `${dots}
         <h4>3. Works Offline Everywhere</h4>
-        <p style="color:var(--text-secondary);font-size:0.92rem;line-height:1.5;">All 101 calculators and My Farm records work without internet. You can install AgroCalc on your home screen from your browser menu anytime.</p>
+        <p style="color:var(--text-secondary);font-size:0.92rem;line-height:1.5;">All ${toolCnt} calculators and My Farm records work without internet. Live weather, mandi, and IBJA bullion rates sync when online.</p>
         <div style="display:flex;justify-content:space-between;margin-top:1rem;">
           <button type="button" class="btn-text-action" id="btn-onb-prev">← Back</button>
           <button type="button" class="btn-text-action" id="btn-onb-done" style="background:var(--primary);color:#fff;border-color:var(--primary);">Start Using AgroCalc ✓</button>
@@ -1359,9 +1517,14 @@
       rightPanel.appendChild(rateNote);
     }
 
-    // Wrap formula-explain-box into collapsed "Show steps" details
+    // Wrap formula-explain-box into collapsed "Show steps" details (avoid double-nesting <details>)
     content.querySelectorAll('.formula-explain-box').forEach((fb) => {
       if (fb.closest('details.calc-show-steps')) return;
+      if (fb.tagName === 'DETAILS') {
+        fb.classList.add('calc-show-steps', 'surface-subtle');
+        fb.style.cssText = 'padding:8px 10px; margin-top:8px;';
+        return;
+      }
       const det = document.createElement('details');
       det.className = 'calc-show-steps surface-subtle';
       det.style.cssText = 'padding:8px 10px; margin-top:8px;';
@@ -1441,6 +1604,9 @@
     if (typeof global.openTool === 'function' && !global.openTool.__shellWrapped) {
       const origOpenTool = global.openTool;
       const wrappedOpen = function (toolId) {
+        global.AgroPlatform?.clearActiveSection?.();
+        const acBox = document.getElementById('search-autocomplete');
+        if (acBox) acBox.style.display = 'none';
         const res = origOpenTool.apply(this, arguments);
         wrapToolIntoTwoPanel(toolId);
         recordRecentTool(toolId);
@@ -1459,7 +1625,11 @@
         document.getElementById('tool-search')?.focus();
       } else if (e.key === 'Escape') {
         const settings = document.getElementById('settings-sheet');
-        if (settings && settings.style.display !== 'none') { settings.style.display = 'none'; return; }
+        if (settings && settings.style.display !== 'none') {
+          settings.style.display = 'none';
+          if (document.body) document.body.style.overflow = '';
+          return;
+        }
         const onb = document.getElementById('onboarding-modal');
         if (onb && onb.style.display !== 'none') { onb.style.display = 'none'; return; }
         if (global.STATE?.currentTool) {
@@ -1499,12 +1669,15 @@
     });
 
     document.getElementById('brand-home-btn')?.addEventListener('click', () => {
+      global.AgroPlatform?.clearActiveSection?.();
       dash.classList.add('home-compact-mode');
       dash.classList.remove('is-searching', 'is-directory-mode');
       activeRegionFilter = 'all';
       activeCatFilter = 'all';
       dirPageLimit = 18;
       setActiveNav('home');
+      const acBox = document.getElementById('search-autocomplete');
+      if (acBox) acBox.style.display = 'none';
       const catView = document.getElementById('category-tools-view');
       if (catView) catView.style.display = 'none';
       if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1632,7 +1805,8 @@
     applyThemeMode,
     applyFontScale,
     numberToIndianWords,
-    showOnboarding
+    showOnboarding,
+    parseAskQuery: (...args) => global.__agroParseAsk?.(...args)
   };
 
   if (typeof document !== 'undefined') {
