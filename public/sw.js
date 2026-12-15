@@ -1,12 +1,12 @@
-const CACHE_NAME = 'agrocalc-v57';
+const CACHE_NAME = 'agrocalc-v58';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
   './css/tokens.css?v=55',
   './style.css',
-  './style.css?v=55',
-  './app.js?v=53',
+  './style.css?v=58',
+  './app.js?v=58',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
@@ -103,7 +103,7 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+            caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
           }
           return res;
         })
@@ -121,7 +121,7 @@ self.addEventListener('fetch', (event) => {
           return fetch(request).then((networkRes) => {
             if (networkRes && networkRes.ok) {
               const copy = networkRes.clone();
-              caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+              caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
             }
             return networkRes;
           });
@@ -135,7 +135,7 @@ self.addEventListener('fetch', (event) => {
           .then((networkRes) => {
             if (networkRes && networkRes.ok) {
               const copy = networkRes.clone();
-              caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+              caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
             }
             return networkRes;
           })
@@ -153,7 +153,7 @@ self.addEventListener('fetch', (event) => {
         .then((networkRes) => {
           if (networkRes && networkRes.ok) {
             const copy = networkRes.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+            caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
           }
           return networkRes;
         })
@@ -198,19 +198,25 @@ self.addEventListener('push', (event) => {
 
 // Client PostMessage Trigger for Local PWA Push Alerts & SW SkipWaiting Updates
 self.addEventListener('message', (event) => {
+  if (event.origin && event.origin !== self.location.origin) return;
+  const sourceUrl = event.source && 'url' in event.source ? String(event.source.url || '') : '';
+  if (sourceUrl && !sourceUrl.startsWith(self.location.origin)) return;
+
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
     return;
   }
   if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
-    self.registration.showNotification(event.data.title || 'AgroCalc Alert', {
-      body: event.data.body || '',
-      icon: event.data.icon || './icons/favicon.png',
-      badge: './icons/favicon.png',
-      vibrate: [200, 100, 200],
-      tag: 'agrocalc-instant-alert',
-      data: { url: './' }
-    });
+    event.waitUntil(
+      self.registration.showNotification(event.data.title || 'AgroCalc Alert', {
+        body: event.data.body || '',
+        icon: event.data.icon || './icons/favicon.png',
+        badge: './icons/favicon.png',
+        vibrate: [200, 100, 200],
+        tag: 'agrocalc-instant-alert',
+        data: { url: './' }
+      })
+    );
   }
 });
 

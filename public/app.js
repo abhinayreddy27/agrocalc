@@ -664,17 +664,17 @@ function initLiveRatesEngine() {
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => {
       updateLiveRatesUI.__resetExtraFetch = true;
-      fetchLiveRates(true);
+      fetchLiveRates(true).catch(() => {});
     });
   }
 
   if (navigator.onLine) {
-    fetchLiveRates(false);
+    fetchLiveRates(false).catch(() => {});
   }
 
   window.addEventListener('online', () => {
     LIVE_RATES.isOnline = true;
-    fetchLiveRates(false);
+    fetchLiveRates(false).catch(() => {});
   });
 
   window.addEventListener('offline', () => {
@@ -686,12 +686,12 @@ function initLiveRatesEngine() {
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && navigator.onLine) {
-      fetchLiveRates(false);
+      fetchLiveRates(false).catch(() => {});
     }
   });
 
   setInterval(() => {
-    if (navigator.onLine) fetchLiveRates(false);
+    if (navigator.onLine) fetchLiveRates(false).catch(() => {});
   }, 5 * 60 * 1000);
 }
 
@@ -5834,15 +5834,14 @@ function renderDateCalcTool(container, isTe) {
 
     let workDays = 0;
     let weekendDays = 0;
-    let cur = new Date(d1);
     const endCount = new Date(d2);
     if (!inclusive) endCount.setDate(endCount.getDate() - 1);
+    const endMs = endCount.getTime();
 
-    while (cur <= endCount) {
-      const day = cur.getDay();
+    for (let ts = d1.getTime(); ts <= endMs; ts += 86400000) {
+      const day = new Date(ts).getDay();
       if (day === 0 || day === 6) weekendDays++;
       else workDays++;
-      cur.setDate(cur.getDate() + 1);
     }
 
     const today = new Date();
@@ -11546,9 +11545,8 @@ function renderCurrencyTool(container, isTe) {
 
     // Formatting
     const formatCurr = (val, sym) => {
-      const isWhole = Math.abs(val - Math.round(val)) < 0.0001;
       const formattedNum = val.toLocaleString('en-IN', {
-        minimumFractionDigits: isWhole ? 2 : 2,
+        minimumFractionDigits: 2,
         maximumFractionDigits: val < 1 ? 4 : 2
       });
       return `${sym} ${formattedNum}`;
@@ -15499,7 +15497,7 @@ function requestPushPermission() {
     } else {
       showToast(isTe ? '⚠️ నోటిఫికేషన్లు అనుమతించబడలేదు. బ్రౌజర్ సెట్టింగ్స్‌లో అనుమతించండి.' : '⚠️ Notification permission was not granted.');
     }
-  });
+  }).catch(() => {});
 }
 
 function sendPushNotification(title, body) {

@@ -4,7 +4,7 @@ import { jsonResponse, readEnv, sanitizeText } from "./_lib/http.mts";
 
 // Official data.gov.in Agmarknet Current Daily Price of Various Commodities resource
 const AGMARKNET_RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070";
-const TG_MARKETING_URL = "http://183.82.5.184/tgmarketing/DailyArrivalsnPrices.aspx";
+const TG_MARKETING_URL = "http://183.82.5.184/tgmarketing/DailyArrivalsnPrices.aspx"; // NOSONAR: Govt of Telangana portal has no TLS/HTTPS endpoint
 
 function formatIstDateDDMMYYYY(offsetDays = 0): string {
   const now = new Date(Date.now() - offsetDays * 86_400_000);

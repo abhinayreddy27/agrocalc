@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"></noscript>
   <link rel="stylesheet" href="css/tokens.css?v=55">
-  <link rel="stylesheet" href="style.css?v=55">
+  <link rel="stylesheet" href="style.css?v=58">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -79,13 +79,13 @@
     <!-- Collapsible App Sidebar (Desktop >=1024px expanded, Tablet 768-1023px icon rail) -->
     <aside class="app-sidebar" id="app-sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand-row">
-        <div class="sidebar-brand-trigger" id="sidebar-home-btn" role="button" tabindex="0" aria-label="AgroCalc Home">
+        <button type="button" class="sidebar-brand-trigger" id="sidebar-home-btn" aria-label="AgroCalc Home">
           <span class="rail-logo-tile"><img src="icons/logo-sm.png" width="32" height="32" class="brand-logo-img" alt="AgroCalc Logo"></span>
           <div class="brand-text-wrap">
             <span class="side-brand-name">AgroCalc</span>
             <span class="side-brand-tag" data-en="110 Tools" data-te="110 టూల్స్">110 Tools</span>
           </div>
-        </div>
+        </button>
         <button type="button" class="sidebar-collapse-btn" id="sidebar-collapse-btn" aria-label="Toggle sidebar" title="Collapse sidebar">
           <span data-svg-icon="panel-left"></span>
         </button>
@@ -152,7 +152,7 @@
     <!-- App Topbar: Mobile Brand + Title + Command Search + Language + Theme + Settings -->
     <header class="app-header slim-header">
       <div class="header-main-bar">
-        <div class="header-greeting-wrap" id="brand-home-btn" role="button" tabindex="0" aria-label="AgroCalc Home">
+        <button type="button" class="header-greeting-wrap" id="brand-home-btn" aria-label="AgroCalc Home">
           <span class="mobile-header-logo"><img src="icons/logo-sm.png" width="32" height="32" alt="AgroCalc Logo"></span>
           <div class="header-title-stack">
             <h1 class="greeting-serif" id="txt-banner-title">Calculate Smarter. Grow Better.</h1>
@@ -160,7 +160,7 @@
           </div>
           <span class="brand-title" style="display:none;">AgroCalc</span>
           <span class="brand-subtitle" id="txt-app-sub" style="display:none;">Kisan &amp; Universal Super Calculator</span>
-        </div>
+        </button>
 
         <div class="header-right-controls">
           <div class="search-box-wrap slim-header-search">
@@ -1425,7 +1425,7 @@
   <script defer src="js/rates.config.js?v=44"></script>
   <script defer src="js/calculator-registry.js?v=55"></script>
   <script defer src="js/icons.js?v=44"></script>
-  <script defer src="app.js?v=53"></script>
+  <script defer src="app.js?v=58"></script>
   <script defer src="js/core.js?v=57"></script>
   <script defer src="js/exports.js?v=57"></script>
   <script defer src="js/agri-tools.js?v=44"></script>

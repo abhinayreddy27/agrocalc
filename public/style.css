@@ -315,6 +315,10 @@ textarea:focus-visible {
   min-width: 0;
   flex: 1;
   cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
 }
 .side-brand-name { font-weight: 800; font-size: 1rem; color: var(--ink); line-height: 1.15; }
 .side-brand-tag { font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -346,6 +350,10 @@ textarea:focus-visible {
   gap: 10px;
   cursor: pointer;
   min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
 }
 .mobile-header-logo {
   display: none;

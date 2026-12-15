@@ -25,7 +25,7 @@ const mbDec = gbVal * 1000;
 const tbDec = gbVal / 1000;
 assert.strictEqual(bytesDec, 10000000000);
 assert.strictEqual(mbDec, 10000);
-assert.strictEqual(tbDec, 0.01);
+assert.ok(Math.abs(tbDec - 0.01) < 1e-9);
 
 // Binary (IEC)
 const bytesBin = gbVal * Math.pow(1024, 3);
@@ -51,8 +51,8 @@ const c = 37;
 const f = (c * 9/5) + 32;
 const k = c + 273.15;
 const r = (c + 273.15) * 9/5;
-assert.strictEqual(f, 98.6);
-assert.strictEqual(k, 310.15);
+assert.ok(Math.abs(f - 98.6) < 1e-9);
+assert.ok(Math.abs(k - 310.15) < 1e-9);
 assert.ok(Math.abs(r - 558.27) < 0.01);
 console.log("Temperature math verified!");
 

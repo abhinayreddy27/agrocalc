@@ -1,62 +1,26 @@
-// Comprehensive render and functionality test for new and upgraded tools
+// Comprehensive render and functionality smoke check for core calculators (JSDOM, zero eval)
+const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { JSDOM } = require('jsdom');
 
-const mockEl = () => ({
-  id: '',
-  innerHTML: '',
-  textContent: '',
-  value: '100',
-  dataset: { i18n: 'test_key', open: 'tool-calc', rate: '1000' },
-  selectedIndex: 0,
-  options: [{ value: '0', getAttribute: () => '1000' }],
-  style: {},
-  classList: { add: () => {}, remove: () => {}, contains: () => false },
-  addEventListener: () => {},
-  onclick: null,
-  oninput: null,
-  onchange: null,
-  querySelector: () => mockEl(),
-  querySelectorAll: () => [mockEl()],
-  cloneNode: () => mockEl(),
-  insertBefore: () => {},
-  appendChild: () => {},
-  setAttribute: () => {},
-  getAttribute: () => '1000',
-  remove: () => {}
-});
+const webRoot = path.join(__dirname, 'public');
+const indexHtml = fs.readFileSync(path.join(webRoot, 'index.html'), 'utf8');
+const domHtml = indexHtml;
+const appSource = fs.readFileSync(path.join(webRoot, 'app.js'), 'utf8');
 
-global.localStorage = {
-  getItem: () => null,
-  setItem: () => {},
-  removeItem: () => {}
-};
+const dom = new JSDOM(domHtml, { url: 'https://agrocalcc.pages.dev/', runScripts: 'dangerously' });
+const { window } = dom;
+window.scrollTo = () => {};
+window.open = () => null;
+window.matchMedia = () => ({ matches: false, addEventListener: () => {} });
+window.fetch = () => Promise.reject(new Error('offline-test'));
 
-global.window = {
-  addEventListener: () => {},
-  scrollTo: () => {},
-  matchMedia: () => ({ matches: false, addEventListener: () => {} }),
-  location: { hash: '' }
-};
+const appScriptEl = window.document.createElement('script');
+appScriptEl.textContent = appSource;
+window.document.body.appendChild(appScriptEl);
 
-global.document = {
-  readyState: 'complete',
-  documentElement: mockEl(),
-  addEventListener: () => {},
-  getElementById: (id) => mockEl(),
-  querySelector: (sel) => mockEl(),
-  querySelectorAll: (sel) => [mockEl()],
-  createElement: (tag) => mockEl(),
-  body: mockEl()
-};
-
-global.navigator = { onLine: true };
-
-// Eval app.js directly in scope
-const appSource = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
-eval(appSource);
-
-console.log("=== Verifying Upgraded Functions Exist in Scope ===");
+console.log('=== Verifying Upgraded Functions Exist in Scope ===');
 const expectedFns = [
   'renderMarginTool',
   'renderWeightTool',
@@ -74,20 +38,12 @@ const expectedFns = [
   'saveHistory'
 ];
 
-expectedFns.forEach(fn => {
-  if (eval(`typeof ${fn} === 'function'`)) {
-    console.log(`✓ ${fn} is defined`);
-  } else {
-    console.error(`✗ ${fn} is NOT defined`);
-    process.exit(1);
-  }
-});
+for (const fn of expectedFns) {
+  assert.strictEqual(typeof window[fn], 'function', `${fn} is NOT defined`);
+  console.log(`✓ ${fn} is defined`);
+}
 
-// Mock container for rendering
-const mockContainer = mockEl();
-const mockCatBadge = { textContent: '' };
-
-console.log("\n=== Testing renderToolContent Dispatcher for Key Screens ===");
+console.log('\n=== Testing renderToolContent Dispatcher for Key Screens ===');
 const testTools = [
   'tool-margin',
   'tool-weight',
@@ -100,33 +56,22 @@ const testTools = [
   'tool-volume'
 ];
 
-testTools.forEach(toolId => {
-  try {
-    eval(`renderToolContent('${toolId}', mockContainer, mockCatBadge)`);
-    console.log(`✓ Dispatcher successfully rendered ${toolId} -> Category: "${mockCatBadge.textContent}"`);
-  } catch (err) {
-    console.error(`✗ Error dispatching ${toolId}:`, err.message);
-    process.exit(1);
-  }
-});
-
-console.log("\nAll 8 screenshot-matching tools successfully verified and functional!");
-
-console.log("\n=== Testing Farmers News & Schemes Hub ===");
-try {
-  eval("renderFarmersNewsHub()");
-  console.log("✓ renderFarmersNewsHub successfully rendered news and scheme process guides!");
-} catch (err) {
-  console.error("✗ Error in renderFarmersNewsHub:", err.message);
-  process.exit(1);
+const container = window.document.getElementById('tool-view-content');
+const badge = window.document.getElementById('tool-view-category-badge');
+for (const toolId of testTools) {
+  window.renderToolContent(toolId, container, badge);
+  assert.ok(container.innerHTML.trim().length > 50, `Empty output for ${toolId}`);
+  console.log(`✓ Dispatcher successfully rendered ${toolId} -> Category: "${badge.textContent}"`);
 }
 
-try {
-  eval("openNewsView()");
-  console.log("✓ openNewsView successfully transitioned views!");
-} catch (err) {
-  console.error("✗ Error in openNewsView:", err.message);
-  process.exit(1);
-}
+console.log('\n=== Testing Farmers News & Schemes Hub ===');
+window.renderFarmersNewsHub();
+assert.ok(window.document.getElementById('news-hub-content').innerHTML.trim().length > 100);
+console.log('✓ renderFarmersNewsHub successfully rendered news and scheme process guides!');
 
-console.log("\nAll tests passed with 100% success!");
+window.openNewsView();
+assert.ok(window.document.getElementById('view-farmers-news').classList.contains('view-active'));
+console.log('✓ openNewsView successfully transitioned views!');
+
+dom.window.close();
+console.log('\nAll smoke checks passed with 100% success!');

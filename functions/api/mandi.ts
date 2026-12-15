@@ -1,4 +1,4 @@
-const TG_MARKETING_URL = "http://183.82.5.184/tgmarketing/DailyArrivalsnPrices.aspx";
+const TG_MARKETING_URL = "http://183.82.5.184/tgmarketing/DailyArrivalsnPrices.aspx"; // NOSONAR: Govt of Telangana portal has no TLS/HTTPS endpoint
 const AGMARKNET_RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070";
 
 const COMMODITY_ALIASES: Record<string, string[]> = {
@@ -116,7 +116,7 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
           headers: {
             ...browserHeaders,
             Referer: TG_MARKETING_URL,
-            Origin: "http://183.82.5.184",
+            Origin: "http://183.82.5.184", // NOSONAR: Matches HTTP-only Telangana Marketing portal origin
             "Content-Type": "application/x-www-form-urlencoded",
             ...(cookie ? { Cookie: cookie } : {}),
           },
