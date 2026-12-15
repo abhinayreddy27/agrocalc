@@ -306,10 +306,6 @@ function renderPage(p) {
     </div>
   `).join('');
 
-  const otherLinks = PAGES.filter((o) => o.slug !== p.slug)
-    .map((o) => `<a href="./${o.slug}.html" class="cat-filter-chip">${escapeHtml(o.slug.replace(/-/g, ' '))}</a>`)
-    .join('');
-
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -336,27 +332,14 @@ function renderPage(p) {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/tokens.css?v=55">
   <link rel="stylesheet" href="style.css?v=55">
+  <script defer src="js/seo-widget.js?v=59"></script>
   <script defer src="js/telemetry.js?v=56"></script>
   <script type="application/ld+json">${JSON.stringify(appSchema)}</script>
   <script type="application/ld+json">${JSON.stringify(faqSchema)}</script>
 </head>
-<body class="light-theme">
+<body class="light-theme" data-seo-slug="${p.slug}" data-seo-tool="${p.toolId}">
   <div class="app-container">
-    <header class="app-header">
-      <div class="header-main-bar">
-        <a href="./index.html" class="brand" style="text-decoration:none; color:inherit;">
-          <img src="icons/logo-sm.png" width="32" height="32" class="brand-logo-img" alt="AgroCalc Logo">
-          <div class="brand-text-wrap">
-            <span class="brand-title">AgroCalc</span>
-            <span class="brand-subtitle">Every Calculation. Every Farmer. Every Day.</span>
-          </div>
-        </a>
-        <div class="header-actions">
-          <a href="./gold-silver-rates.html" class="lang-switch-btn" style="text-decoration:none;">IBJA Rates</a>
-          <a href="./?tool=${p.toolId}" class="rates-cta-btn">Open Full App →</a>
-        </div>
-      </div>
-    </header>
+    <header class="app-header" id="seo-header"></header>
 
     <main class="main-content">
       <section class="platform-hero">
@@ -402,45 +385,14 @@ function renderPage(p) {
 
       <section class="related-tools-strip">
         <div style="font-size:0.82rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">More AgroCalc Calculators</div>
-        <div class="related-tools-row">
+        <div class="related-tools-row" id="seo-related-links">
           <a href="./index.html" class="cat-filter-chip">All 110 Calculators</a>
-          <a href="./gold-silver-rates.html" class="cat-filter-chip">IBJA Gold &amp; Silver Rates</a>
-          ${otherLinks}
         </div>
       </section>
     </main>
 
-    <footer class="app-footer">
-      <div class="footer-note-text">AgroCalc • Every Calculation. Every Farmer. Every Day. • రైతు లెక్కలు ఇక చాలా సులభం.</div>
-    </footer>
+    <footer class="app-footer" id="seo-footer"></footer>
   </div>
-
-  <script>
-    (function () {
-      const t = localStorage.getItem('agrocalc_theme_mode') || localStorage.getItem('omni_theme') || 'light';
-      const c = localStorage.getItem('omni_color_theme') || 'emerald';
-      document.documentElement.setAttribute('data-theme', t);
-      document.documentElement.setAttribute('data-color-theme', c);
-      document.body.classList.toggle('dark-theme', t === 'dark' || t === 'amoled');
-
-      const fmtInr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
-      const fmtNum = (n, d = 2) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: d });
-      const ids = ${JSON.stringify(p.widget.fields.map((f) => f.id))};
-      const compute = (v) => { ${p.widget.calcBody} };
-      const update = () => {
-        const v = {};
-        ids.forEach((id) => { v[id] = parseFloat(document.getElementById('seo-' + id).value) || 0; });
-        const out = compute(v);
-        document.getElementById('seo-main').textContent = out.main;
-        document.getElementById('seo-sub').textContent = out.sub;
-        document.getElementById('seo-rows').innerHTML = out.rows.map(([k, val]) =>
-          '<div class="breakdown-table-row"><span class="breakdown-row-label">' + k + '</span><span class="breakdown-row-val">' + val + '</span></div>'
-        ).join('');
-      };
-      ids.forEach((id) => document.getElementById('seo-' + id).addEventListener('input', update));
-      update();
-    })();
-  </script>
 </body>
 </html>`;
 }

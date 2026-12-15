@@ -35,8 +35,10 @@ for (const slug of seoSlugs) {
   assert.ok(fs.existsSync(filePath), `Missing SEO page ${slug}.html`);
 
   const html = fs.readFileSync(filePath, 'utf8');
-  const dom = new JSDOM(html, { url: `https://agrocalcc.pages.dev/${slug}`, runScripts: 'dangerously' });
+  const dom = new JSDOM(html, { url: `https://agrocalcc.pages.dev/${slug}`, runScripts: 'outside-only' });
   const doc = dom.window.document;
+  dom.window.eval(fs.readFileSync(path.join(webRoot, 'js', 'seo-widget.js'), 'utf8'));
+  dom.window.AgroSeoWidget.initSeoPage();
 
   const title = doc.title.trim();
   assert.ok(title.length > 15, `${slug} title too short`);

@@ -41,6 +41,7 @@ const required = [
   'public/js/platform.js',
   'public/js/calc-shell.js',
   'public/js/telemetry.js',
+  'public/js/seo-widget.js',
   'functions/api/rates.ts',
   'functions/api/weather.ts',
   'functions/api/mandi.ts',

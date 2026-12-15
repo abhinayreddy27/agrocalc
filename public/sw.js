@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agrocalc-v58';
+const CACHE_NAME = 'agrocalc-v59';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -34,6 +34,7 @@ const STATIC_ASSETS = [
   './js/platform.js?v=57',
   './js/calc-shell.js?v=55',
   './js/telemetry.js?v=56',
+  './js/seo-widget.js?v=59',
   './gold-silver-rates.html',
   './vaddi-calculator.html',
   './gunta-to-gajam.html',

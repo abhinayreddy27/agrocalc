@@ -24,27 +24,14 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/tokens.css?v=55">
   <link rel="stylesheet" href="style.css?v=55">
+  <script defer src="js/seo-widget.js?v=59"></script>
   <script defer src="js/telemetry.js?v=56"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Gold Jewellery Price & GST Calculator (బంగారం బిల్లు లెక్క)","url":"https://agrocalcc.pages.dev/gold-calculator","applicationCategory":"FinanceApplication, UtilitiesApplication","operatingSystem":"All","inLanguage":["en-IN","te-IN"],"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is the GST rate on gold jewellery in India?","acceptedAnswer":{"@type":"Answer","text":"Gold and silver jewellery attract 3% GST on the total value (metal value + making charges)."}},{"@type":"Question","name":"How is 22K (916) rate related to 24K (999)?","acceptedAnswer":{"@type":"Answer","text":"22K gold contains 91.6% pure gold; check official daily AM/PM benchmarks on our IBJA Gold & Silver Rates page."}}]}</script>
 </head>
-<body class="light-theme">
+<body class="light-theme" data-seo-slug="gold-calculator" data-seo-tool="gold">
   <div class="app-container">
-    <header class="app-header">
-      <div class="header-main-bar">
-        <a href="./index.html" class="brand" style="text-decoration:none; color:inherit;">
-          <img src="icons/logo-sm.png" width="32" height="32" class="brand-logo-img" alt="AgroCalc Logo">
-          <div class="brand-text-wrap">
-            <span class="brand-title">AgroCalc</span>
-            <span class="brand-subtitle">Every Calculation. Every Farmer. Every Day.</span>
-          </div>
-        </a>
-        <div class="header-actions">
-          <a href="./gold-silver-rates.html" class="lang-switch-btn" style="text-decoration:none;">IBJA Rates</a>
-          <a href="./?tool=gold" class="rates-cta-btn">Open Full App →</a>
-        </div>
-      </div>
-    </header>
+    <header class="app-header" id="seo-header"></header>
 
     <main class="main-content">
       <section class="platform-hero">
@@ -110,51 +97,13 @@
 
       <section class="related-tools-strip">
         <div style="font-size:0.82rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">More AgroCalc Calculators</div>
-        <div class="related-tools-row">
+        <div class="related-tools-row" id="seo-related-links">
           <a href="./index.html" class="cat-filter-chip">All 110 Calculators</a>
-          <a href="./gold-silver-rates.html" class="cat-filter-chip">IBJA Gold &amp; Silver Rates</a>
-          <a href="./vaddi-calculator.html" class="cat-filter-chip">vaddi calculator</a><a href="./gunta-to-gajam.html" class="cat-filter-chip">gunta to gajam</a><a href="./acre-to-gunta.html" class="cat-filter-chip">acre to gunta</a><a href="./paddy-calculator.html" class="cat-filter-chip">paddy calculator</a><a href="./mirchi-kaata.html" class="cat-filter-chip">mirchi kaata</a><a href="./meter-vaddi.html" class="cat-filter-chip">meter vaddi</a><a href="./fertilizer-calculator.html" class="cat-filter-chip">fertilizer calculator</a><a href="./land-partition.html" class="cat-filter-chip">land partition</a>
         </div>
       </section>
     </main>
 
-    <footer class="app-footer">
-      <div class="footer-note-text">AgroCalc • Every Calculation. Every Farmer. Every Day. • రైతు లెక్కలు ఇక చాలా సులభం.</div>
-    </footer>
+    <footer class="app-footer" id="seo-footer"></footer>
   </div>
-
-  <script>
-    (function () {
-      const t = localStorage.getItem('agrocalc_theme_mode') || localStorage.getItem('omni_theme') || 'light';
-      const c = localStorage.getItem('omni_color_theme') || 'emerald';
-      document.documentElement.setAttribute('data-theme', t);
-      document.documentElement.setAttribute('data-color-theme', c);
-      document.body.classList.toggle('dark-theme', t === 'dark' || t === 'amoled');
-
-      const fmtInr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
-      const fmtNum = (n, d = 2) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: d });
-      const ids = ["rate10","wt","mk","gst"];
-      const compute = (v) => { 
-        const rpg = Math.max(0, v.rate10) / 10;
-        const base = rpg * Math.max(0, v.wt);
-        const mk = Math.max(0, v.mk) * Math.max(0, v.wt);
-        const sub = base + mk;
-        const gst = sub * (Math.max(0, v.gst) / 100);
-        return { main: fmtInr(sub + gst), sub: 'Final Jewellery Estimate (Incl. GST)', rows: [['Metal Value', fmtInr(base)], ['Making Charges', fmtInr(mk)], ['GST (' + v.gst + '%)', fmtInr(gst)]] };
-       };
-      const update = () => {
-        const v = {};
-        ids.forEach((id) => { v[id] = parseFloat(document.getElementById('seo-' + id).value) || 0; });
-        const out = compute(v);
-        document.getElementById('seo-main').textContent = out.main;
-        document.getElementById('seo-sub').textContent = out.sub;
-        document.getElementById('seo-rows').innerHTML = out.rows.map(([k, val]) =>
-          '<div class="breakdown-table-row"><span class="breakdown-row-label">' + k + '</span><span class="breakdown-row-val">' + val + '</span></div>'
-        ).join('');
-      };
-      ids.forEach((id) => document.getElementById('seo-' + id).addEventListener('input', update));
-      update();
-    })();
-  </script>
 </body>
 </html>
