@@ -11,8 +11,10 @@ const contentTypes = {
   '.json': 'application/json',
   '.xml': 'application/xml',
   '.png': 'image/png',
-  '.svg': 'image/svg+xml'
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp'
 };
+const files = new Map();
 let online = true;
 const port = Number(process.env.AGRO_BROWSER_TEST_PORT || 4173);
 
@@ -33,23 +35,35 @@ const server = http.createServer(async (request, response) => {
   try {
     const decoded = decodeURIComponent(pathname);
     const route = decoded.endsWith('/') ? decoded + 'index.html' : decoded;
-    const file = route === '/__verify.html'
-      ? path.join(__dirname, 'browser-preview.html')
-      : path.resolve(root, '.' + route);
-    if (route !== '/__verify.html' && !file.startsWith(root + path.sep)) {
-      return response.writeHead(404).end();
-    }
-    const body = await fs.readFile(file);
+    const asset = files.get(route);
+    if (!asset) return response.writeHead(404).end();
     return response.writeHead(200, {
-      'Content-Type': contentTypes[path.extname(file)] || 'application/octet-stream',
+      'Content-Type': asset.type,
       'Cache-Control': 'no-cache',
-      'Content-Length': body.length
-    }).end(body);
+      'Content-Length': asset.body.length
+    }).end(asset.body);
   } catch {
     return response.writeHead(404).end();
   }
 });
 
-server.listen(port, '127.0.0.1', () => {
-  console.log(`Open http://127.0.0.1:${port}/__verify.html in a browser.`);
+async function start() {
+  const fixture = await fs.readFile(path.join(__dirname, 'browser-preview.html'));
+  files.set('/__verify.html', { type: contentTypes['.html'], body: fixture });
+  const entries = await fs.readdir(root, { recursive: true, withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const route = '/' + path.relative(root, file).split(path.sep).join('/');
+    const type = contentTypes[path.extname(file)] || 'application/octet-stream';
+    files.set(route, { type, body: await fs.readFile(file) });
+  }
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`Open http://127.0.0.1:${port}/__verify.html in a browser.`);
+  });
+}
+
+start().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
 });

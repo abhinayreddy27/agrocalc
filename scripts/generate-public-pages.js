@@ -158,8 +158,9 @@ page('/calculators/', 'Calculator directory', 'Browse AgroCalc’s farming, land
     ${CATEGORIES.map(({ id, en }) => `<section class="directory-section" id="directory-${id}" aria-labelledby="directory-heading-${id}"><h2 id="directory-heading-${id}">${escape(en)}</h2>
       <ul class="directory-grid">${directoryEntries.filter(entry => entry.category === id).map(({ route, title, description, te }) => `<li data-directory-card data-directory-te="${escape(te.title + ' ' + te.description)}"><a href="${route}">${escape(title)}</a><p>${escape(description)}</p></li>`).join('\n')}</ul></section>`).join('\n')}`);
 
+const sitemapPaths = urls.toSorted((a, b) => a.localeCompare(b, 'en'));
 save('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.sort().map((route) => `  <url><loc>${origin + route}</loc></url>`).join('\n')}
+${sitemapPaths.map((route) => `  <url><loc>${origin + route}</loc></url>`).join('\n')}
 </urlset>
 `);

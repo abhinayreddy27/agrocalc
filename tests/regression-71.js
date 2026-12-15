@@ -64,7 +64,8 @@ for (const lang of ['en', 'te']) {
   const uniqueIds = Array.from(new Set(cards.map((c) => c.getAttribute('data-open')).filter((id) => id && id.startsWith('tool-'))));
   assert.ok(uniqueIds.length >= 100, `Expected at least 100 tools (76 existing + 25 new), got ${uniqueIds.length}`);
   const publicCatalog = require('../scripts/calculator-catalog.json');
-  assert.deepStrictEqual([...uniqueIds].sort(), Object.keys(publicCatalog).sort(), 'Public pages must cover the complete tool catalog');
+  const compareToolIds = (a, b) => a.localeCompare(b, 'en');
+  assert.deepStrictEqual(uniqueIds.toSorted(compareToolIds), Object.keys(publicCatalog).sort(compareToolIds), 'Public pages must cover the complete tool catalog');
 
   let checked = 0;
   for (const toolId of uniqueIds) {
