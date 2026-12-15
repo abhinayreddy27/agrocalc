@@ -10,7 +10,8 @@ function copyStaticAssetsPlugin() {
       const outDir = resolve(process.cwd(), 'dist');
       const items = [
         'app.js', 'sw.js', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'favicon.png', 'manifest.json',
-        'js', 'css', 'icons', 'images', 'screenshots', '.well-known'
+        'js', 'css', 'icons', 'images', 'screenshots', '.well-known', 'ads.txt',
+        'calculators', 'about', 'privacy', 'terms', 'contact'
       ];
       for (const item of items) {
         const src = resolve(pubDir, item);

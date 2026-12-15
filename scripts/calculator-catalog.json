@@ -1,0 +1,1072 @@
+{
+  "tool-ac-ton": {
+    "en": {
+      "title": "AC Tonnage & Cooling Estimator",
+      "description": "Find ideal AC capacity (1.0T/1.5T/2.0T) and monthly electricity cost."
+    },
+    "te": {
+      "title": "AC టన్నుల సామర్థ్యం & కరెంట్ బిల్లు",
+      "description": "గది సైజుకు తగిన AC టన్నేజ్ మరియు నెలవారీ కరెంట్ ఖర్చు అంచనా."
+    }
+  },
+  "tool-agri-loan": {
+    "en": {
+      "title": "KCC Farmer Crop Loan (4% Interest)",
+      "description": "Scale of finance per acre for Paddy, Cotton, Mirchi with 3% prompt repayment subvention."
+    },
+    "te": {
+      "title": "రైతు పంట రుణం - KCC (4% నికర వడ్డీ)",
+      "description": "వరి, పత్తి, మిర్చి ఎకరా స్కేల్ ఆఫ్ ఫైనాన్స్ మరియు సకాలంలో చెల్లింపుపై 3% రాయితీతో 4% వడ్డీ లెక్కింపు."
+    }
+  },
+  "tool-appliances": {
+    "en": {
+      "title": "Home Appliance Wattage & Units Audit",
+      "description": "AC, fridge, fans, TV, motor daily hours, monthly kWh units, and itemized bill breakdown."
+    },
+    "te": {
+      "title": "గృహోపకరణాల విద్యుత్ యూనిట్ల లెక్క",
+      "description": "ఏసీ, ఫ్రిజ్, ఫ్యాన్లు, మోటార్ వాడే గంటలు, నెలవారీ యూనిట్లు (kWh) & బిల్లు విశ్లేషణ."
+    }
+  },
+  "tool-bank-rd": {
+    "en": {
+      "title": "Bank Recurring Deposit (RD)",
+      "description": "Monthly systematic bank deposits (6-120 months) with quarterly compounding returns."
+    },
+    "te": {
+      "title": "బ్యాంక్ రికరింగ్ డిపాజిట్ (RD)",
+      "description": "నెలవారీ క్రమబద్ధ బ్యాంక్ డిపాజిట్లు (6-120 నెలలు) త్రైమాసిక చక్రవడ్డీతో."
+    }
+  },
+  "tool-bmi": {
+    "en": {
+      "title": "Body Mass Index (BMI) & Ideal Weight",
+      "description": "Calculate WHO BMI classification, healthy weight target range, and weight difference."
+    },
+    "te": {
+      "title": "బాడీ మాస్ ఇండెక్స్ (BMI) & సరైన బరువు",
+      "description": "ఎత్తుకు తగ్గ బరువు సూచిక (WHO వర్గీకరణ), సరైన ఆరోగ్యకర బరువు పరిధి & వ్యత్యాసం."
+    }
+  },
+  "tool-borewell": {
+    "en": {
+      "title": "Borewell Drilling & Casing Cost",
+      "description": "Depth in feet, drilling rate, PVC casing pipes, and submersible motor cost."
+    },
+    "te": {
+      "title": "బోర్‌వెల్ తవ్వకం & కేసింగ్ పైపు ఖర్చు",
+      "description": "అడుగుల లోతు, తవ్వకం రేటు, PVC కేసింగ్ పైపులు మరియు మోటార్ ఖర్చు."
+    }
+  },
+  "tool-break-even": {
+    "en": {
+      "title": "Business Break-Even Calculator",
+      "description": "Find exact units and revenue needed to cover fixed & variable costs."
+    },
+    "te": {
+      "title": "వ్యాపార బ్రేక్-ఈవెన్ కాలిక్యులేటర్",
+      "description": "నష్టం లేకుండా లాభం మొదలయ్యే బ్రేక్-ఈవెన్ యూనిట్లు & అమ్మకాలు."
+    }
+  },
+  "tool-cagr": {
+    "en": {
+      "title": "Lump Sum & CAGR Return Calculator",
+      "description": "Calculate annualized CAGR %, absolute gain, and total return % for land, gold, or funds."
+    },
+    "te": {
+      "title": "లంప్‌సమ్ & CAGR రాబడి లెక్క",
+      "description": "భూమి, బంగారం లేదా మ్యూచువల్ ఫండ్స్ వార్షిక CAGR % రాబడి."
+    }
+  },
+  "tool-calc": {
+    "en": {
+      "title": "Standard & Scientific Calculator",
+      "description": "Trigonometry (Deg/Rad), powers, roots, log, ln, factorials, and constants."
+    },
+    "te": {
+      "title": "సాధారణ & సైంటిఫిక్ కాలిక్యులేటర్",
+      "description": "త్రికోణమితి (Deg/Rad), ఘాతాలు, వర్గమూలాలు, లాగరిథమ్స్, ఫ్యాక్టోరియల్స్."
+    }
+  },
+  "tool-calorie": {
+    "en": {
+      "title": "Daily Calorie Needs & TDEE Planner",
+      "description": "BMR metabolic rate, daily maintenance calories, and deficit/surplus for weight loss or gain."
+    },
+    "te": {
+      "title": "రోజువారీ క్యాలరీలు & డైట్ ప్లానర్",
+      "description": "BMR రేటు, రోజూ అవసరమైన క్యాలరీలు, బరువు తగ్గే లేదా పెరిగే డైట్ లెక్క."
+    }
+  },
+  "tool-car-loan": {
+    "en": {
+      "title": "Car & Bike Loan On-Road & EMI",
+      "description": "Ex-showroom price, RTO road tax, insurance, accessories, down payment, and monthly EMI."
+    },
+    "te": {
+      "title": "కార్ & బైక్ లోన్ ఆన్-రోడ్ ధర & ఈఎంఐ",
+      "description": "ఎక్స్-షోరూమ్ ధర, RTO రోడ్ టాక్స్, ఇన్సూరెన్స్, డౌన్ పేమెంట్ మరియు నెలవారీ ఈఎంఐ లెక్కింపు."
+    }
+  },
+  "tool-cattle-feed": {
+    "en": {
+      "title": "Cattle & Buffalo Daily Feed & Profit",
+      "description": "Murrah buffalo / Jersey cow feed ration: green fodder, dry straw, concentrate & net daily milk profit."
+    },
+    "te": {
+      "title": "పాడి పశువుల దాణా & పాల లాభం (Cattle Feed)",
+      "description": "ముర్రా గేదె / జెర్సీ ఆవు రోజువారీ దాణా: పచ్చి గడ్డి, ఎండు గడ్డి, దాణా & నికర పాల లాభం."
+    }
+  },
+  "tool-chit": {
+    "en": {
+      "title": "Chit Funds Calculator (Members & Funder)",
+      "description": "Complete chit fund calculation for members (prize money, dividend, net installment) and chit funder (foreman commission, turnover, profit)."
+    },
+    "te": {
+      "title": "చీటీ పాట & ఆర్గనైజర్ లాభం (Chit Fund: Members & Funder)",
+      "description": "చీటీ సభ్యులకు (పాట సొమ్ము, నెలవారీ డివిడెండ్, నికర వాయిదా) మరియు ఆర్గనైజర్ ఫోర్‌మన్ కమీషన్ & లాభం పూర్తి వివరాలు."
+    }
+  },
+  "tool-cold-storage": {
+    "en": {
+      "title": "Cold Storage & Warehouse Pledge",
+      "description": "Calculate Mirchi/Turmeric/Cotton storage rent, hamali & pledge loan settlement."
+    },
+    "te": {
+      "title": "కోల్డ్ స్టోరేజ్ & గిడ్డంగి రుణ లెక్క",
+      "description": "మిర్చి, పసుపు, పత్తి కోల్డ్ స్టోరేజ్ అద్దె, హమాలీ మరియు ప్లెడ్జ్ లోన్ లెక్క."
+    }
+  },
+  "tool-compost-pit": {
+    "en": {
+      "title": "Vermicompost & Silage Pit Volume",
+      "description": "Calculate pit volume (L × W × D ft), compost/silage metric tons & per-acre dosage."
+    },
+    "te": {
+      "title": "వర్మీకంపోస్ట్ & సైలేజ్ గుంట లెక్క",
+      "description": "గుంట కొలతల నుండి కంపోస్ట్/సైలేజ్ టన్నులు & ఎకరా మోతాదు."
+    }
+  },
+  "tool-compound": {
+    "en": {
+      "title": "Compound Interest Calculator",
+      "description": "Calculate compound interest with monthly, quarterly, or yearly compounding."
+    },
+    "te": {
+      "title": "చక్రవడ్డీ (Compound Interest)",
+      "description": "నెలవారీ, త్రైమాసిక లేదా వార్షిక చక్రవడ్డీ లెక్క."
+    }
+  },
+  "tool-concrete": {
+    "en": {
+      "title": "Concrete Mix Material Estimator",
+      "description": "Cement bags, sand tons, and gravel aggregate for 1:1.5:3 (M20) or 1:2:4 (M15) mixes."
+    },
+    "te": {
+      "title": "కాంక్రీట్ మిక్స్ మెటీరియల్ ఎస్టిమేటర్",
+      "description": "1:1.5:3 (M20) లేదా 1:2:4 మిశ్రమానికి సిమెంట్, ఇసుక, కంకర పరిమాణం."
+    }
+  },
+  "tool-converter": {
+    "en": {
+      "title": "Universal Unit Converter",
+      "description": "Global conversion: Land, Weight, Length, Volume, Temperature, Pressure, and Speed."
+    },
+    "te": {
+      "title": "కొలతల మార్పిడి (Unit Converter)",
+      "description": "భూమి (గజాలు, గుంటలు, ఎకరాలు), బరువు, పొడవు, ద్రవాలు, ఉష్ణోగ్రత."
+    }
+  },
+  "tool-cotton": {
+    "en": {
+      "title": "Cotton (Kapas) Yield & Revenue",
+      "description": "Cotton bags to quintals, picking labor charges, and total revenue at MSP rate."
+    },
+    "te": {
+      "title": "పత్తి (Kapas) దిగుబడి & ఆదాయం",
+      "description": "పత్తి బస్తాలు క్వింటాళ్లలోకి, కూలీ ఖర్చులు మరియు మద్దతు ధర (MSP) ఆదాయం."
+    }
+  },
+  "tool-crop-calendar": {
+    "en": {
+      "title": "Crop Sowing-to-Harvest Calendar",
+      "description": "Sowing date to nursery, fertilizer windows (20d/45d), irrigation stages & harvest date."
+    },
+    "te": {
+      "title": "పంట విత్తనం నుండి కోత క్యాలెండర్",
+      "description": "విత్తన తేదీ నుండి నారుమడి, ఎరువుల దశలు (20/45 రోజులు), నీటి తడులు & కోత తేదీ."
+    }
+  },
+  "tool-crop-profit": {
+    "en": {
+      "title": "Crop Profit & Break-Even Estimator",
+      "description": "Full seed-to-mandi input cost, net profit, break-even price/yield & ROI %."
+    },
+    "te": {
+      "title": "పంట లాభం & బ్రేక్-ఈవెన్ లెక్క",
+      "description": "పెట్టుబడి ఖర్చులు, దిగుబడి ఆదాయం, నికర లాభం & బ్రేక్-ఈవెన్ ధర."
+    }
+  },
+  "tool-currency": {
+    "en": {
+      "title": "Global Currency Converter",
+      "description": "Live online forex rates: USD, SGD, EUR, GBP, AED, SAR to INR & two-way swap with cached offline fallback."
+    },
+    "te": {
+      "title": "గ్లోబల్ కరెన్సీ ఎక్స్ఛేంజ్ కన్వర్టర్",
+      "description": "లైవ్ ఫారెక్స్ రేట్లతో USD, SGD, EUR, GBP, AED నుంచి INR మార్పిడి & 2-వే స్వాప్ (ఆఫ్‌లైన్ క్యాష్‌తో)."
+    }
+  },
+  "tool-dairy": {
+    "en": {
+      "title": "Monthly Milk Dairy Bill",
+      "description": "Morning/evening liters, rate per liter, absent days, and monthly total."
+    },
+    "te": {
+      "title": "నెల పాల డైరీ బిల్లు",
+      "description": "ఉదయం/సాయంత్రం లీటర్లు, ధర, సెలవు రోజుల మినహాయింపు మరియు మొత్తం బిల్లు."
+    }
+  },
+  "tool-date-calc": {
+    "en": {
+      "title": "Date Duration & Age Calculator",
+      "description": "Exact years, months, days, age, business working days vs weekends, and add/subtract days from a date."
+    },
+    "te": {
+      "title": "తేదీల వ్యవధి & వయస్సు లెక్కింపు (Date & Age)",
+      "description": "రెండు తేదీల మధ్య సంవత్సరాలు, నెలలు, రోజులు, వయస్సు, వర్కింగ్ డేస్ & తేదీకి రోజులు కలపడం."
+    }
+  },
+  "tool-dharani": {
+    "en": {
+      "title": "Dharani Land Unit Converter",
+      "description": "Instant conversion: Gunthas, Gajalu (Sq. Yd), Acres, Cents, Ankanam, and Bigha."
+    },
+    "te": {
+      "title": "ధరణి భూమి కొలతల మార్పిడి (Land Units)",
+      "description": "గుంటలు, గజాలు, ఎకరాలు, సెంట్లు, అంకణాలు మరియు బిఘాల మధ్య క్షణాల్లో మార్పిడి."
+    }
+  },
+  "tool-discount": {
+    "en": {
+      "title": "Discount & Final Price Calculator",
+      "description": "Calculate MRP discount, extra coupon % off, and final payable amount."
+    },
+    "te": {
+      "title": "డిస్కౌంట్ & తుది ధర లెక్క",
+      "description": "MRP పై డిస్కౌంట్ శాతం, కూపన్ తగ్గింపు మరియు తుది ధర లెక్క."
+    }
+  },
+  "tool-drip": {
+    "en": {
+      "title": "TSMIP Drip & Sprinkler Subsidy",
+      "description": "Telangana drip subsidy (100% SC/ST, 90% BC/small farmer, 80% others), pipe spacing & farmer share."
+    },
+    "te": {
+      "title": "TSMIP బిందు / తుంపర సేద్యం సబ్సిడీ (Drip)",
+      "description": "తెలంగాణ డ్రిప్ సబ్సిడీ (100% SC/ST, 90% BC/చిన్న సన్నకారు, 80% ఇతరులు), పైపుల ఖర్చు & రైతు వాటా."
+    }
+  },
+  "tool-epf": {
+    "en": {
+      "title": "EPF Retirement Corpus Calculator",
+      "description": "Estimate Employee + Employer EPF corpus with annual salary increments."
+    },
+    "te": {
+      "title": "EPF రిటైర్మెంట్ నిధి కాలిక్యులేటర్",
+      "description": "ఉద్యోగి 12% + సంస్థ 3.67% EPF జమ మరియు వార్షిక వేతన పెరుగుదల లెక్క."
+    }
+  },
+  "tool-fd": {
+    "en": {
+      "title": "Bank Fixed Deposit (FD)",
+      "description": "Lump-sum deposit with quarterly compounding interest or monthly payout & senior citizen rate."
+    },
+    "te": {
+      "title": "బ్యాంక్ ఫిక్స్‌డ్ డిపాజిట్ (FD)",
+      "description": "మొత్తం జమపై త్రైమాసిక చక్రవడ్డీ లేదా నెలవారీ వడ్డీ చెల్లింపు & సీనియర్ సిటిజన్ లాభం."
+    }
+  },
+  "tool-fencing": {
+    "en": {
+      "title": "Boundary Wall & Wire Fencing",
+      "description": "Perimeter boundary wall bricks/blocks or barbed wire fencing cost."
+    },
+    "te": {
+      "title": "సరిహద్దు గోడ & ముళ్లకంచె ఖర్చు",
+      "description": "ప్లాట్ చుట్టూ ఇటుకల కాంపౌండ్ వాల్ లేదా ఫెన్సింగ్ వైర్ ఖర్చు."
+    }
+  },
+  "tool-fertilizer": {
+    "en": {
+      "title": "Crop Fertilizer NPK Dosage",
+      "description": "Bags of Urea, DAP, Potash per acre and guntha for Paddy, Cotton, Mirchi, Maize."
+    },
+    "te": {
+      "title": "ఎరువుల ఎన్‌పీకే (NPK) మోతాదు",
+      "description": "వరి, పత్తి, మిర్చి, మొక్కజొన్నలకు ఎకరానికి/గుంటకు కావాల్సిన యూరియా, డీఏపీ, పొటాష్ బస్తాలు."
+    }
+  },
+  "tool-flat-loan": {
+    "en": {
+      "title": "Flat vs Reducing APR & Personal Loan",
+      "description": "Uncover hidden bank rates: convert quoted flat % into true reducing APR and EMI."
+    },
+    "te": {
+      "title": "ఫ్లాట్ వడ్డీ టు నిజమైన APR & పర్సనల్ లోన్",
+      "description": "బ్యాంకులు చెప్పే ఫ్లాట్ వడ్డీని నిజమైన రెడ్యూసింగ్ బ్యాలెన్స్ APR మరియు ఈఎంఐలోకి మార్చండి."
+    }
+  },
+  "tool-fraction-ratio": {
+    "en": {
+      "title": "Fraction, Ratio & Proportion",
+      "description": "Solve A : B = C : X proportions and simplify fractions step-by-step."
+    },
+    "te": {
+      "title": "భిన్నాలు & నిష్పత్తి కాలిక్యులేటర్",
+      "description": "A : B = C : X నిష్పత్తి మరియు భిన్నాల సూక్ష్మీకరణ."
+    }
+  },
+  "tool-fuel": {
+    "en": {
+      "title": "Fuel Trip Cost & Splitter",
+      "description": "Distance, fuel efficiency, fuel price, passengers, and toll charges per person."
+    },
+    "te": {
+      "title": "పెట్రోల్ ఖర్చు & ఫ్రెండ్స్ పంపకం",
+      "description": "ప్రయాణ దూరం, మైలేజ్, పెట్రోల్ ధర మరియు టోల్ గేట్ల ఖర్చుల పంపకం."
+    }
+  },
+  "tool-fuel-economy": {
+    "en": {
+      "title": "Vehicle Mileage & Fuel Economy",
+      "description": "Convert KM/L ⇄ US MPG ⇄ UK MPG ⇄ L/100km & calculate exact fuel running cost per KM."
+    },
+    "te": {
+      "title": "వాహన మైలేజ్ & ఇంధన పొదుపు",
+      "description": "KM/L ⇄ US MPG ⇄ UK MPG ⇄ L/100km మార్పిడి & కిలోమీటరుకు ఖర్చయ్యే పెట్రోల్/డీజిల్ డబ్బులు."
+    }
+  },
+  "tool-geom": {
+    "en": {
+      "title": "2D Area & 3D Volume Geometry",
+      "description": "Circle, Triangle, Rectangle, Cylinder, Sphere, Cube, Cone surface area and volume."
+    },
+    "te": {
+      "title": "2D వైశాల్యం & 3D ఘనపరిమాణం",
+      "description": "వృత్తం, త్రిభుజం, దీర్ఘచతురస్రం, స్థూపం, గోళం వైశాల్యం మరియు ఘనపరిమాణం."
+    }
+  },
+  "tool-gold": {
+    "en": {
+      "title": "Gold & Silver Jewellery Billing",
+      "description": "IBJA verified / local 22K & 24K rates, wastage (VA%), making charges, 3% GST & old gold exchange."
+    },
+    "te": {
+      "title": "బంగారం & వెండి కొనుగోలు బిల్లు",
+      "description": "IBJA / స్థానిక 22K, 24K బంగారం రేట్లు, తరుగు (VA%), కూలీ, 3% జీఎస్టీ మరియు పాత బంగారం ఎక్స్ఛేంజ్."
+    }
+  },
+  "tool-gold-chit": {
+    "en": {
+      "title": "Gold Chit Monthly Savings Scheme",
+      "description": "11+1 month bonus schemes, total cash deposited, and accumulated gold weight in grams."
+    },
+    "te": {
+      "title": "బంగారం నెలవారీ పొదుపు చీటీ",
+      "description": "11+1 నెలల బోనస్ స్కీమ్, జమ చేసిన మొత్తం మరియు వచ్చే బంగారం బరువు."
+    }
+  },
+  "tool-gold-exchange": {
+    "en": {
+      "title": "Old Gold Exchange & Melting Loss",
+      "description": "Gross weight, stone/wax deduction, melting purity loss %, and exchange valuation."
+    },
+    "te": {
+      "title": "పాత బంగారం మార్పిడి & కరిగించిన తరుగు",
+      "description": "రాయి/మైనం తరుగు, కరిగించిన స్వచ్ఛత నష్టం % మరియు నగదు/కొత్త నగ మార్పిడి విలువ."
+    }
+  },
+  "tool-gold-loan": {
+    "en": {
+      "title": "Gold Loan / Girvi (75% RBI LTV)",
+      "description": "Maximum eligible cash, 75% LTV, 18K/22K purity, monthly interest vs bullet repayment."
+    },
+    "te": {
+      "title": "బంగారం తాకట్టు రుణం (Gold Loan - 75% LTV)",
+      "description": "నగల నికర బరువు, క్యారెట్ నాణ్యత, RBI 75% LTV ప్రకారం గరిష్ట రుణం, నెలవారీ వడ్డీ లేదా బులెట్ రీపేమెంట్."
+    }
+  },
+  "tool-gratuity": {
+    "en": {
+      "title": "Gratuity Calculator",
+      "description": "Calculate statutory employee gratuity using the 15/26 monthly wage formula."
+    },
+    "te": {
+      "title": "గ్రాట్యుటీ కాలిక్యులేటర్",
+      "description": "15 × చివరి జీతం × సర్వీసు ఏళ్లు / 26 సూత్రంతో గ్రాట్యుటీ లెక్క."
+    }
+  },
+  "tool-grocery": {
+    "en": {
+      "title": "Grocery Market Bill",
+      "description": "Calculate total market grocery list items by kg/grams/packets."
+    },
+    "te": {
+      "title": "కిరాణా సరుకుల మార్కెట్ బిల్లు",
+      "description": "కిలోలు, గ్రాములు మరియు ప్యాకెట్లతో కిరాణా సరుకుల మొత్తం బిల్లు."
+    }
+  },
+  "tool-group-split": {
+    "en": {
+      "title": "Group Expense Splitter",
+      "description": "Split trip, event, or shared farm expenses equally and see net per-person balance."
+    },
+    "te": {
+      "title": "గ్రూప్ ఖర్చుల భాగస్వామ్య లెక్క",
+      "description": "ప్రయాణం లేదా ఉమ్మడి ఖర్చులను అందరి మధ్య సమానంగా పంచే లెక్క."
+    }
+  },
+  "tool-gst": {
+    "en": {
+      "title": "GST & Sales Tax (Add / Remove)",
+      "description": "5%, 12%, 18%, 28% GST with CGST + SGST breakdown or reverse tax deduction."
+    },
+    "te": {
+      "title": "జీఎస్టీ (GST) సేల్స్ టాక్స్",
+      "description": "5%, 12%, 18%, 28% జీఎస్టీతో CGST, SGST వివరాలు లేదా రివర్స్ టాక్స్."
+    }
+  },
+  "tool-house": {
+    "en": {
+      "title": "House Construction Estimator",
+      "description": "Estimate total budget, cement bags, steel tons, bricks, and contractor labor."
+    },
+    "te": {
+      "title": "ఇంటి నిర్మాణ ఖర్చు & మెటీరియల్",
+      "description": "నిర్మాణ స్థలం ఆధారంగా సిమెంట్ బస్తాలు, ఇనుము, ఇటుకలు మరియు లేబర్ బడ్జెట్."
+    }
+  },
+  "tool-house-tax": {
+    "en": {
+      "title": "Gram Panchayat & House Property Tax",
+      "description": "Plinth area, annual rental/capital value, 8% library cess, lighting & 5% early-bird rebate."
+    },
+    "te": {
+      "title": "గ్రామ పంచాయతీ & ఇంటి పన్ను (House Tax)",
+      "description": "ప్లింత్ ఏరియా, వార్షిక అద్దె/మూలధన విలువ, 8% లైబ్రరీ సెస్, లైటింగ్ & 5% ఎర్లీ బర్డ్ రాయితీ."
+    }
+  },
+  "tool-hra": {
+    "en": {
+      "title": "HRA Tax Exemption Calculator",
+      "description": "Calculate exempt vs taxable HRA using Metro 50% / Non-Metro 40% rules."
+    },
+    "te": {
+      "title": "HRA ఇంటి అద్దె పన్ను మినహాయింపు",
+      "description": "మెట్రో 50% / నాన్-మెట్రో 40% నియమాల ప్రకారం HRA మినహాయింపు."
+    }
+  },
+  "tool-income-tax": {
+    "en": {
+      "title": "Income Tax Comparator (New vs Old)",
+      "description": "Compare FY 2025-26 New Regime vs Old Regime with 80C, 80D, HRA & 4% Cess."
+    },
+    "te": {
+      "title": "ఆదాయపు పన్ను (కొత్త vs పాత విధానం)",
+      "description": "కొత్త మరియు పాత పన్ను విధానాల పోలిక (80C, 80D, HRA & 4% సెస్)."
+    }
+  },
+  "tool-inverter": {
+    "en": {
+      "title": "Inverter & Battery Backup Calculator",
+      "description": "Calculate total home load (Watts), recommended inverter VA & backup hours."
+    },
+    "te": {
+      "title": "ఇన్వర్టర్ & బ్యాటరీ బ్యాకప్",
+      "description": "ఫ్యాన్లు, లైట్లు, టీవీ లోడ్‌కు తగిన ఇన్వర్టర్ VA & బ్యాకప్ గంటలు."
+    }
+  },
+  "tool-irrigation": {
+    "en": {
+      "title": "Irrigation & Crop Water Requirement",
+      "description": "Crop water liters/day by soil & growth stage, drip vs flood savings & pump hours."
+    },
+    "te": {
+      "title": "నీటి పారుదల & మోటార్ రన్ టైమ్",
+      "description": "నేల రకం, పంట దశ ఆధారంగా నీటి అవసరం, డ్రిప్ ఆదా & మోటార్ నడిచే గంటలు."
+    }
+  },
+  "tool-kata": {
+    "en": {
+      "title": "Grain Kata, Moisture Cut & Hamali",
+      "description": "Net bag weight, tare deduction, moisture cut %, hamali charges, weighbridge fee & net farmer payout."
+    },
+    "te": {
+      "title": "వరి ధాన్యం కాటా, తేమ తగ్గింపు & హమాలీ",
+      "description": "బస్తాల తరుగు (గన్నీ తూకం), తేమ శాతం కట్, హమాలీ చార్జీలు, కాటా రుసుము మరియు రైతు నికర చెల్లింపు రశీదు."
+    }
+  },
+  "tool-kusum-pump": {
+    "en": {
+      "title": "PM-KUSUM Solar Agri Pump Subsidy",
+      "description": "Calculate 3–10 HP solar pump cost, 60%–90% subsidy, farmer share & diesel savings."
+    },
+    "te": {
+      "title": "PM-KUSUM సోలార్ పంపు సబ్సిడీ",
+      "description": "3–10 HP సోలార్ పంపు ధర, 60%–90% సబ్సిడీ, రైతు వాటా & డీజిల్ ఆదా లెక్క."
+    }
+  },
+  "tool-land-partition": {
+    "en": {
+      "title": "Joint Land Partition & Family Shares",
+      "description": "Divide family land among heirs/brothers with road frontage division & front vs back plot cash compensation."
+    },
+    "te": {
+      "title": "వారసత్వ భూమి వాటాల పంపకం (Joint Land Partition)",
+      "description": "అన్నదమ్ములు/వారసుల మధ్య వ్యవసాయ భూమి లేదా ప్లాట్ పంపకం, రోడ్డు ముఖభాగం మరియు ముందు/వెనుక ప్లాట్ల నగదు పరిహారం."
+    }
+  },
+  "tool-layout": {
+    "en": {
+      "title": "Layout Plotting & Road Deduction",
+      "description": "Net usable residential plotting area after DTCP/HMDA 30%-40% road & park space deductions."
+    },
+    "te": {
+      "title": "లేఅవుట్ ప్లాటింగ్ & రోడ్ల మినహాయింపు",
+      "description": "DTCP/HMDA నిబంధనల ప్రకారం 30%-40% రోడ్లు & పార్కుల మినహాయింపు పోను మిగిలే నికర ప్లాట్ల స్థలం."
+    }
+  },
+  "tool-leveling": {
+    "en": {
+      "title": "Land Leveling & Soil/Murrum Filling",
+      "description": "Plot filling depth in feet to cubic feet, brass, and tractor/tipper loads."
+    },
+    "te": {
+      "title": "భూమి లెవలింగ్ & మట్టి నింపడం",
+      "description": "ప్లాట్ నింపే లోతు, ఘనపుటడుగులు, బ్రాస్ మరియు ట్రాక్టర్/టిప్పర్ ట్రిప్పులు."
+    }
+  },
+  "tool-livestock": {
+    "en": {
+      "title": "Livestock Live Weight & Meat Yield",
+      "description": "Sheep/goat/cattle live weight to dressing meat percentage & trading market valuation."
+    },
+    "te": {
+      "title": "గొర్రెలు & పశువుల బరువు - మాంసం దిగుబడి",
+      "description": "జీవాల సజీవ బరువు (Live Weight) నుంచి డ్రెస్సింగ్ మాంసం శాతం & కబేళా/వ్యాపార విలువ."
+    }
+  },
+  "tool-loan": {
+    "en": {
+      "title": "Loan EMI & Mortgage Calculator",
+      "description": "Home, vehicle, or personal loan monthly EMI, total interest, and complete repayment."
+    },
+    "te": {
+      "title": "రుణం ఈఎంఐ (Loan EMI Calculator)",
+      "description": "ఇల్లు, బైక్, కార్ లోన్ నెలవారీ ఈఎంఐ, మొత్తం వడ్డీ మరియు చెల్లింపు."
+    }
+  },
+  "tool-loan-compare": {
+    "en": {
+      "title": "Loan Offer Comparator (A vs B)",
+      "description": "Compare two bank loan offers side-by-side including processing fees."
+    },
+    "te": {
+      "title": "లోన్ ఆఫర్ల పోలిక (బ్యాంక్ A vs B)",
+      "description": "రెండు బ్యాంకు రుణాల EMI, మొత్తం వడ్డీ మరియు ప్రాసెసింగ్ ఫీజు పోలిక."
+    }
+  },
+  "tool-lumpsum": {
+    "en": {
+      "title": "Lumpsum Mutual Fund Calculator",
+      "description": "Calculate compound growth on a one-time mutual fund investment."
+    },
+    "te": {
+      "title": "లంప్-సమ్ మ్యూచువల్ ఫండ్",
+      "description": "ఒకేసారి పెట్టిన పెట్టుబడిపై రాబడి మరియు మొత్తం విలువ లెక్క."
+    }
+  },
+  "tool-machinery-labour": {
+    "en": {
+      "title": "Machinery & Farm Labour Expense",
+      "description": "Combine ploughing, harvester, sprayer & men/women labour wages with per-acre cost."
+    },
+    "te": {
+      "title": "యంత్రాలు & వ్యవసాయ కూలీ ఖర్చు",
+      "description": "దుక్కి, హార్వెస్టర్, స్ప్రే మరియు కూలీల రోజువారీ ఖర్చుల పూర్తి లెక్క."
+    }
+  },
+  "tool-margin": {
+    "en": {
+      "title": "Profit, Margin & ROI",
+      "description": "Cost price, selling price, profit margin %, markup %, and Return on Investment (ROI)."
+    },
+    "te": {
+      "title": "లాభం, మార్జిన్ & ROI శాతం",
+      "description": "కొన్న ధర, అమ్మిన ధర, ప్రాఫిట్ మార్జిన్ %, మార్కప్ % మరియు ROI."
+    }
+  },
+  "tool-meter-vaddi": {
+    "en": {
+      "title": "Daily Loan / Meter Vaddi",
+      "description": "Market daily micro-loan interest (e.g. ₹1,000 repaid ₹100 daily for 12 days) & true APR."
+    },
+    "te": {
+      "title": "డైలీ లోన్ / మీటర్ వడ్డీ (Meter Vaddi)",
+      "description": "మార్కెట్ రోజువారీ చిన్న వ్యాపారాల వడ్డీ (ఉదా. ₹1,000 అప్పుకు రోజుకు ₹100 చొప్పున 12 రోజులు) & నిజమైన APR."
+    }
+  },
+  "tool-mirchi": {
+    "en": {
+      "title": "Cotton & Mirchi Market Kaata Deduction",
+      "description": "Warangal/Khammam yard standards: moisture deduction, tare, weighing hamali & net payment."
+    },
+    "te": {
+      "title": "పత్తి & మిర్చి మార్కెట్ కాటా తరుగు",
+      "description": "వరంగల్/ఖమ్మం యార్డుల పద్ధతి: తేమ శాతం, బస్తా తరుగు, హమాలీ చార్జీలు & రైతు చేతికొచ్చే నికర నగదు."
+    }
+  },
+  "tool-mudra": {
+    "en": {
+      "title": "PM Mudra Small Business Loan (PMMY)",
+      "description": "Shishu (₹50k), Kishore (₹5L), Tarun (₹10L) with zero collateral and CGTMSE guarantee."
+    },
+    "te": {
+      "title": "పీఎం ముద్రా చిన్న వ్యాపార రుణం (PMMY)",
+      "description": "శిశు (₹50k), కిషోర్ (₹5L), తరుణ్ (₹10L) పూచీకత్తు లేని ముద్రా లోన్ ఈఎంఐ లెక్కింపు."
+    }
+  },
+  "tool-multi-buy": {
+    "en": {
+      "title": "Multi-Buy Deal Check (3 for ₹199)",
+      "description": "Check real savings on combo packs vs individual piece price in shopping."
+    },
+    "te": {
+      "title": "మల్టీ-బై ఆఫర్ చెక్ (3 for ₹199)",
+      "description": "కాంబో ప్యాక్‌లలో నిజమైన ఆదా ఎంత? సింగిల్ పీస్ ధరతో పోల్చి సరైన కొనుగోలు ఎంచుకోండి."
+    }
+  },
+  "tool-nps": {
+    "en": {
+      "title": "NPS Pension & Corpus Calculator",
+      "description": "Calculate National Pension System corpus, 60% lump sum & monthly pension."
+    },
+    "te": {
+      "title": "NPS పెన్షన్ & నిధి కాలిక్యులేటర్",
+      "description": "NPS 60 ఏళ్ల నిధి, పన్ను రహిత లంప్-సమ్ మరియు నెలవారీ పెన్షన్ అంచనా."
+    }
+  },
+  "tool-number-base": {
+    "en": {
+      "title": "Number Base & Roman Converter",
+      "description": "Instant conversion between Decimal, Binary, Octal, Hex & Roman Numerals."
+    },
+    "te": {
+      "title": "బైనరీ, హెక్స్ & రోమన్ కన్వర్టర్",
+      "description": "డెసిమల్, బైనరీ, ఆక్టల్, హెక్సాడెసిమల్ & రోమన్ అంకెల మార్పిడి."
+    }
+  },
+  "tool-paddy": {
+    "en": {
+      "title": "Telangana Paddy & Rice Mill Yield",
+      "description": "40kg standard / 75kg bags, gunny tare, moisture %, MSP revenue, hamali & raw/boiled rice output."
+    },
+    "te": {
+      "title": "తెలంగాణ వరి & రైస్ మిల్లు దిగుబడి",
+      "description": "40kg/75kg బస్తాలు, తరుగు, తేమ శాతం, మద్దతు ధర (MSP) మరియు బియ్యం రికవరీ."
+    }
+  },
+  "tool-paint": {
+    "en": {
+      "title": "Wall Paint & Putty Estimator",
+      "description": "Paintable wall & ceiling area, primer liters, 2-coat paint buckets, and wall putty bags."
+    },
+    "te": {
+      "title": "గోడల రంగులు & పుట్టీ అంచనా",
+      "description": "గోడలు & పైకప్పు విస్తీర్ణం, ప్రైమర్ లీటర్లు, 2-కోట్ల రంగు బకెట్లు, పుట్టీ బస్తాలు."
+    }
+  },
+  "tool-percentage": {
+    "en": {
+      "title": "Percentage & Discount",
+      "description": "Calculate X% of Y, shopping discount sale prices, and % increase/decrease."
+    },
+    "te": {
+      "title": "శాతం & డిస్కౌంట్ లెక్కింపు",
+      "description": "డిస్కౌంట్ ధరలు, శాతాలు మరియు తగ్గిన/పెరిగిన విలువ సులభంగా లెక్కించండి."
+    }
+  },
+  "tool-plant-population": {
+    "en": {
+      "title": "Plant Population & Spacing Calculator",
+      "description": "Exact plants per acre, total seedlings with gap-filling % from row & plant spacing."
+    },
+    "te": {
+      "title": "మొక్కల సంఖ్య & వరుస దూరం",
+      "description": "వరుసల మధ్య, మొక్కల మధ్య దూరం ఆధారంగా ఎకరానికి పట్టే మొక్కల సంఖ్య."
+    }
+  },
+  "tool-plaster": {
+    "en": {
+      "title": "Wall Plastering & Mortar Calculator",
+      "description": "Calculate cement bags (50kg) and sand (CFT & tons) for 12mm/15mm/20mm plaster."
+    },
+    "te": {
+      "title": "గోడ ప్లాస్టరింగ్ & సిమెంట్ లెక్క",
+      "description": "గోడ ప్లాస్టరింగ్ కోసం సిమెంట్ బస్తాలు మరియు ఇసుక (CFT/టన్నులు) లెక్క."
+    }
+  },
+  "tool-plot": {
+    "en": {
+      "title": "Plot Area & Registration Breakdown",
+      "description": "Convert gajalu, gunthas and acres and estimate a plot budget using entered registration costs and brokerage."
+    },
+    "te": {
+      "title": "ప్లాట్ కొనుగోలు & రిజిస్ట్రేషన్ ఖర్చులు",
+      "description": "గజాలు, గుంటలు, ఎకరాలు మార్చి మీరు ఇచ్చిన రిజిస్ట్రేషన్ ఖర్చు, బ్రోకరేజీతో ప్లాట్ ధర అంచనా వేయండి."
+    }
+  },
+  "tool-post-office": {
+    "en": {
+      "title": "Post Office 5-Year RD",
+      "description": "National Savings 5-Year Recurring Deposit (6.7% p.a.) with quarterly compounding."
+    },
+    "te": {
+      "title": "పోస్ట్ ఆఫీస్ 5-ఏళ్ళ RD",
+      "description": "నేషనల్ సేవింగ్స్ 5 ఏళ్ల రికరింగ్ డిపాజిట్ (6.7%) త్రైమాసిక చక్రవడ్డీ లాభం."
+    }
+  },
+  "tool-power": {
+    "en": {
+      "title": "Electricity (Power) Bill",
+      "description": "Calculate domestic telescopic slab bill or commercial shop bill."
+    },
+    "te": {
+      "title": "కరెంట్ బిల్లు లెక్కింపు",
+      "description": "యూనిట్ల వినియోగం ఆధారంగా ఇంటి స్లాబ్ బిల్లు లేదా షాప్ కమర్షియల్ బిల్లు."
+    }
+  },
+  "tool-ppf": {
+    "en": {
+      "title": "PPF Calculator (15-Yr + Extensions)",
+      "description": "Calculate tax-free Public Provident Fund maturity over 15 to 30 years."
+    },
+    "te": {
+      "title": "PPF పబ్లిక్ ప్రావిడెంట్ ఫండ్",
+      "description": "15 నుండి 30 ఏళ్ల PPF మెచ్యూరిటీ మరియు పన్ను రహిత వడ్డీ లెక్క."
+    }
+  },
+  "tool-ppf-nps": {
+    "en": {
+      "title": "PPF (15-Yr) & NPS Pension Planner",
+      "description": "Compare 15-year PPF tax-free corpus and NPS 60% lump sum + 40% monthly pension."
+    },
+    "te": {
+      "title": "PPF (15 సం.) & NPS పెన్షన్ ప్లానర్",
+      "description": "15 ఏళ్ల PPF మొత్తం మరియు NPS 60% నగదు + 40% నెలవారీ పెన్షన్."
+    }
+  },
+  "tool-price-compare": {
+    "en": {
+      "title": "Daily-Life Price Comparison – Which Is Cheaper?",
+      "description": "Compare 2–5 packs with offers (BOGO, coupons, delivery), wastage, usage cost & smart pack combo."
+    },
+    "te": {
+      "title": "ధరల పోలిక – ఏది చవక?",
+      "description": "2–5 ఉత్పత్తులు, ఆఫర్లు (BOGO, కూపన్), డెలివరీ, వృథా, రోజువారీ/సంవత్సర ఖర్చు & స్మార్ట్ ప్యాక్ కలయిక."
+    }
+  },
+  "tool-rainwater": {
+    "en": {
+      "title": "Rainwater Harvesting Potential",
+      "description": "Estimate annual harvestable rainwater liters from roof area & rainfall."
+    },
+    "te": {
+      "title": "వర్షపు నీటి సంరక్షణ (ఇంకుడు గుంత)",
+      "description": "ఇంటి పైకప్పు విస్తీర్ణం & వర్షపాతం ద్వారా ఏటా సేకరించే నీరు (లీటర్లు)."
+    }
+  },
+  "tool-rebar": {
+    "en": {
+      "title": "Steel / Rebar Weight Calculator",
+      "description": "Calculate TMT steel bar weight in kg, quintals & tons using D² / 162."
+    },
+    "te": {
+      "title": "స్టీల్ / ఇనుప కడ్డీల బరువు",
+      "description": "D²/162 సూత్రంతో 8mm–32mm TMT కడ్డీల బరువు మరియు ఖర్చు లెక్క."
+    }
+  },
+  "tool-restaurant": {
+    "en": {
+      "title": "Restaurant Bill & Tip Splitter",
+      "description": "Split dining bills, service taxes, and tip percentages among diners."
+    },
+    "te": {
+      "title": "హోటల్ బిల్లు & టిప్ పంపకం",
+      "description": "భోజనం చేసినప్పుడు బిల్లు మరియు టిప్‌ను స్నేహితుల మధ్య సమానంగా పంచండి."
+    }
+  },
+  "tool-roi": {
+    "en": {
+      "title": "ROI & CAGR Calculator",
+      "description": "Calculate total Return on Investment (ROI %) and annualized CAGR %."
+    },
+    "te": {
+      "title": "ROI & CAGR రాబడి శాతం",
+      "description": "పెట్టుబడిపై మొత్తం రాబడి (ROI %) మరియు వార్షిక వృద్ధి (CAGR %)."
+    }
+  },
+  "tool-rythu-bharosa": {
+    "en": {
+      "title": "Rythu Bharosa & Paddy Bonus Estimator",
+      "description": "Estimate seasonal & annual Rythu Bharosa assistance plus Fine Paddy state bonus."
+    },
+    "te": {
+      "title": "రైతు భరోసా & వరి బోనస్ అంచనా",
+      "description": "ఎకరాలు, గుంటల ఆధారంగా రైతు భరోసా మరియు సన్న వడ్ల బోనస్ లెక్క."
+    }
+  },
+  "tool-salary": {
+    "en": {
+      "title": "Indian Salary In-Hand (Take-Home)",
+      "description": "Monthly take-home cash after PF, Professional Tax (PT), and income tax deductions."
+    },
+    "te": {
+      "title": "చేతికి వచ్చే నెల జీతం (In-Hand)",
+      "description": "పీఎఫ్, ప్రొఫెషనల్ టాక్స్ మరియు ఆదాయపు పన్ను పోనూ వచ్చే నికర జీతం."
+    }
+  },
+  "tool-seed-rate": {
+    "en": {
+      "title": "Seed Rate & Germination Calculator",
+      "description": "Calculate exact kg/acre seed needed with germination %, row spacing & seed treatment."
+    },
+    "te": {
+      "title": "విత్తన మోతాదు & మొలక శాతం",
+      "description": "పంటల వారీగా ఎకరానికి కావాల్సిన విత్తనాలు, మొలక శాతం & విత్తన శుద్ధి మందు."
+    }
+  },
+  "tool-sgb-gold": {
+    "en": {
+      "title": "SGB / Digital vs Physical Gold",
+      "description": "Compare net returns after making charges, VA%, 3% GST & 2.5% SGB interest."
+    },
+    "te": {
+      "title": "SGB / డిజిటల్ vs భౌతిక బంగారం పోలిక",
+      "description": "మేకింగ్ ఛార్జీలు, 3% GST మరియు 2.5% SGB వడ్డీతో బంగారం రాబడి పోలిక."
+    }
+  },
+  "tool-sip": {
+    "en": {
+      "title": "SIP & Compound Wealth Planner",
+      "description": "Calculate compounding wealth from monthly systematic investments over time."
+    },
+    "te": {
+      "title": "SIP మ్యూచువల్ ఫండ్ సంపద ప్లానర్",
+      "description": "నెలవారీ చిన్న మొత్తాల పొదుపుతో భవిష్యత్తులో సమకూరే సంపద."
+    }
+  },
+  "tool-solar": {
+    "en": {
+      "title": "Rooftop Solar & PM Surya Ghar Subsidy",
+      "description": "1kW-10kW plant generation, ₹78,000 central subsidy, net bill offset & payback years."
+    },
+    "te": {
+      "title": "రూఫ్‌టాప్ సోలార్ & పీఎం సూర్య ఘర్ రాయితీ",
+      "description": "1kW-10kW సోలార్ ప్లాంట్ ఉత్పత్తి, ₹78,000 కేంద్ర సబ్సిడీ, కరెంట్ బిల్లు ఆదా & పేబ్యాక్ కాలం."
+    }
+  },
+  "tool-speed": {
+    "en": {
+      "title": "Speed, Distance, Time & Pace",
+      "description": "Calculate travel time, required speed, distance, and running/walking pace."
+    },
+    "te": {
+      "title": "వేగం, దూరం, సమయం & పేస్",
+      "description": "ప్రయాణ సమయం, వేగం (KM/H, MPH), దూరం మరియు రన్నింగ్ పేస్."
+    }
+  },
+  "tool-spray": {
+    "en": {
+      "title": "Pesticide & Spray Pump Dosage",
+      "description": "Backpack 16L/20L spray tank count, chemical dosage (ml/gm per pump), and total water needed."
+    },
+    "te": {
+      "title": "పురుగుమందు మోతాదు & స్ప్రే పంపులు",
+      "description": "16L/20L వీపున తగిలించే స్ప్రే ట్యాంకుల సంఖ్య, పంపుకు మందు మోతాదు (మి.లీ/గ్రాములు), కావాల్సిన నీరు."
+    }
+  },
+  "tool-ssy": {
+    "en": {
+      "title": "Sukanya Samriddhi Yojana (SSY)",
+      "description": "Government girl-child savings scheme (8.2% p.a.) 15-year deposit & 21-year tax-free wealth."
+    },
+    "te": {
+      "title": "సుకన్య సమృద్ధి యోజన (SSY)",
+      "description": "కేంద్ర ప్రభుత్వ ఆడపిల్లల పథకం (8.2%) 15 ఏళ్ల పొదుపు & 21 ఏళ్లకు పన్నులేని సంపద."
+    }
+  },
+  "tool-stats": {
+    "en": {
+      "title": "Statistics & Data Analysis",
+      "description": "Average (Mean), Median, Mode, Standard Deviation, Variance, and Quartiles."
+    },
+    "te": {
+      "title": "గణాంకాలు (Statistics - సగటు, మధ్యగతం)",
+      "description": "సగటు (Mean), మధ్యగతం (Median), బహుళకం (Mode), ప్రామాణిక విచలనం (SD)."
+    }
+  },
+  "tool-stepup-sip": {
+    "en": {
+      "title": "Step-Up SIP Calculator",
+      "description": "Calculate wealth when increasing your monthly SIP by a fixed % each year."
+    },
+    "te": {
+      "title": "స్టెప్-అప్ SIP కాలిక్యులేటర్",
+      "description": "ప్రతి ఏటా SIP మొత్తం పెంచుతూ పొందే రాబడి లెక్క."
+    }
+  },
+  "tool-storage": {
+    "en": {
+      "title": "Digital Storage (Data)",
+      "description": "Bits, Bytes, KB, MB, GB, TB, PB, KiB, MiB (Decimal vs Binary) and download time estimator."
+    },
+    "te": {
+      "title": "డిజిటల్ స్టోరేజ్ & డేటా కన్వర్టర్ (Data)",
+      "description": "బిట్స్, బైట్స్, KB, MB, GB, TB, PB, KiB, MiB (డెసిమల్ vs బైనరీ) మరియు డౌన్‌లోడ్ సమయం."
+    }
+  },
+  "tool-survey": {
+    "en": {
+      "title": "Irregular 4-Sided Land Survey",
+      "description": "Calculate area for non-square plots with 4 boundary sides and diagonal into Gajalu & Gunthas."
+    },
+    "te": {
+      "title": "4 వైపుల సరిహద్దుల భూమి కొలత",
+      "description": "సమచతురస్రం కాని భూమిని 4 కొలతలతో గజాలు & గుంటల్లోకి మార్చండి."
+    }
+  },
+  "tool-swp": {
+    "en": {
+      "title": "SWP (Systematic Withdrawal Plan)",
+      "description": "Calculate remaining corpus after regular monthly withdrawals."
+    },
+    "te": {
+      "title": "SWP నెలవారీ ఉపసంహరణ లెక్క",
+      "description": "నెలవారీ పింఛన్/ఆదాయం తీసుకున్నాక మిగిలే అసలు లెక్క."
+    }
+  },
+  "tool-temp": {
+    "en": {
+      "title": "Temperature Converter",
+      "description": "Instant conversion between Celsius (°C), Fahrenheit (°F), Kelvin (K), and thermometer benchmarks."
+    },
+    "te": {
+      "title": "ఉష్ణోగ్రత మార్పిడి (Temperature)",
+      "description": "సెల్సియస్ (°C), ఫారెన్‌హీట్ (°F), కెల్విన్ (K) మధ్య తక్షణ మార్పిడి మరియు జ్వరం/వాతావరణ సూచికలు."
+    }
+  },
+  "tool-tiles": {
+    "en": {
+      "title": "Tiles Flooring & Skirting",
+      "description": "Room floor dimensions, tile sizes (2x2, 4x2), box packaging, wastage %, adhesive & grout."
+    },
+    "te": {
+      "title": "ఫ్లోరింగ్ టైల్స్ & స్కిర్టింగ్",
+      "description": "గది కొలతలు, టైల్ సైజులు (2x2, 4x2), బాక్స్‌ల లెక్క, వేస్టేజ్ %, జిగురు/సిమెంట్."
+    }
+  },
+  "tool-time-diff": {
+    "en": {
+      "title": "Time Difference & Clock Hours",
+      "description": "Calculate exact hours, minutes, seconds between two times, overnight shifts, decimal hours, and add/subtract time."
+    },
+    "te": {
+      "title": "సమయ వ్యత్యాసం & గంటల లెక్కింపు (Time Diff)",
+      "description": "రెండు సమయాల మధ్య గంటలు, నిమిషాలు, సెకన్లు, రాత్రి షిఫ్ట్, డెసిమల్ గంటలు & సమయం కూడిక/తీసివేత."
+    }
+  },
+  "tool-tractor": {
+    "en": {
+      "title": "Tractor, JCB & Harvester Rent",
+      "description": "Hourly with minutes or per-acre rate with Gunthas and driver batta."
+    },
+    "te": {
+      "title": "ట్రాక్టర్ & జేసీబీ అద్దె లెక్కింపు",
+      "description": "గంటలు/నిమిషాలు లేదా ఎకరాల లెక్కతో డ్రైవర్ బత్తా ఖర్చులు."
+    }
+  },
+  "tool-vaddi": {
+    "en": {
+      "title": "Village Monthly Interest (Vaddi)",
+      "description": "Calculate ₹1, ₹1.5, ₹2, ₹3 per ₹100 per month with exact calendar dates or months/days."
+    },
+    "te": {
+      "title": "గ్రామ వడ్డీ లెక్కింపు (Vaddi)",
+      "description": "రూపాయి, ₹1.5, ₹2, ₹3 వడ్డీ లేదా చక్రవడ్డీతో తేదీల వారీగా లెక్కించండి."
+    }
+  },
+  "tool-volume": {
+    "en": {
+      "title": "Liquid & Volume Converter",
+      "description": "Liters, Milliliters, Gallons (US/UK), Barrels, Cubic Feet (CFT), Brass, and water tank volume."
+    },
+    "te": {
+      "title": "ద్రవ & ఘనపరిమాణ కొలతలు (Liquid & Volume)",
+      "description": "లీటర్లు, మిల్లీలీటర్లు, గ్యాలన్లు, బారెల్స్, ఘనపు అడుగులు (CFT), బ్రాస్ మరియు వాటర్ ట్యాంక్ కెపాసిటీ."
+    }
+  },
+  "tool-water": {
+    "en": {
+      "title": "Water Tank Capacity & Motor Time",
+      "description": "Tank volume in liters/gallons and time taken by motor pump to fill."
+    },
+    "te": {
+      "title": "నీళ్ల ట్యాంక్ కెపాసిటీ & మోటార్ టైమ్",
+      "description": "ట్యాంక్ లీటర్లు మరియు మోటార్ ఎన్ని నిమిషాల్లో నింపుతుందో లెక్కించండి."
+    }
+  },
+  "tool-water-bill": {
+    "en": {
+      "title": "Water Bill (Domestic & Commercial)",
+      "description": "Municipal water supply monthly charges or metered consumption billing."
+    },
+    "te": {
+      "title": "మున్సిపల్ నీళ్ల బిల్లు",
+      "description": "నల్లా కనెక్షన్ నెలవారీ ఛార్జీలు లేదా వాటర్ మీటర్ బిల్లు లెక్కింపు."
+    }
+  },
+  "tool-weight": {
+    "en": {
+      "title": "Weight & Mass Converter",
+      "description": "Gram, kg, quintal, tonne, tola, sovereign (pavan), pav, ounce, and pound live conversion table."
+    },
+    "te": {
+      "title": "బరువు & ద్రవ్యరాశి (Weight & Mass)",
+      "description": "గ్రాములు, కిలోలు, క్వింటాళ్లు, టన్నులు, తులం, సవరన్, పావు, ఔన్సులు మరియు పౌండ్ల మార్పిడి పట్టిక."
+    }
+  },
+  "tool-words": {
+    "en": {
+      "title": "Indian Number to Words (Rupees)",
+      "description": "Convert numbers into written words with Lakhs, Crores, Rupees and Paise."
+    },
+    "te": {
+      "title": "అంకెలను అక్షరాల్లోకి మార్చండి (రూపాయలు)",
+      "description": "అంకెలను లక్షలు, కోట్లు, రూపాయలు మరియు పైసల్లో సులభంగా రాయండి."
+    }
+  },
+  "tool-work": {
+    "en": {
+      "title": "Work Shift & Overtime Pay",
+      "description": "Calculate standard hourly wages plus overtime 1.5x / 2.0x multipliers."
+    },
+    "te": {
+      "title": "పని షిఫ్ట్ & ఓవర్‌టైమ్ కూలీ",
+      "description": "సాధారణ గంటల వేతనం మరియు అదనపు గంటల (OT) డబుల్ కూలీ."
+    }
+  }
+}

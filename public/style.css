@@ -715,7 +715,7 @@ textarea:focus-visible {
 .cm-mini-card:hover { border-color: var(--primary); }
 .cm-mini-label { font-size: 0.76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
 .cm-mini-value { font-size: 1.35rem; font-weight: 800; color: var(--ink); line-height: 1.15; }
-.cm-mini-time { font-size: 0.72rem; color: var(--subtle); }
+.cm-mini-time { font-size: 0.72rem; color: var(--ink); }
 .skeleton-pill {
   display: inline-block;
   width: 84px;
@@ -1080,7 +1080,7 @@ textarea:focus-visible {
 .preset-pill:hover, .preset-pill.active {
   border-color: var(--primary);
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--ink);
 }
 
 .mode-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -1576,4 +1576,15 @@ button:active,
     padding: 0 !important;
   }
   .print-receipt-meta { display: block !important; border: 1px solid #CBD5E1; padding: 10px; margin-bottom: 12px; }
+}
+
+
+@media (max-width: 767px) {
+  .tool-detail-card:has(#tl-s) :is(input, select, button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .tool-detail-card:has(#tl-s) .form-grid-3 {
+    row-gap: 12px;
+  }
 }

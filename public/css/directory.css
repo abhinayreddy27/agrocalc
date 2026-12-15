@@ -1,0 +1,17 @@
+body { margin: 0; color: var(--workspace-ink, #172b22); font-family: system-ui, sans-serif; background: var(--workspace-bg, #f6f8f4); }
+.directory-hero {
+  padding: clamp(18px, 4vw, 32px);
+  border-radius: 18px;
+  background: #153b2c;
+  color: #fff;
+}
+.directory-hero label { display: block; margin-bottom: 6px; }
+.directory-hero input { width: min(100%, 30rem); box-sizing: border-box; padding: 10px 14px; min-height: 44px; border: 1px solid #9fb5a6; border-radius: 8px; font: inherit; }
+.directory-hero [role="status"]:empty { display: none; }
+.directory-categories a { display: inline-flex; align-items: center; min-height: 44px; }
+.directory-categories [hidden] { display: none; }
+.directory-section { scroll-margin-top: 16px; }
+.directory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.directory-grid li { min-width: 0; padding: 12px 16px; border: 1px solid var(--workspace-rule, #becdc1); border-radius: 12px; background: var(--workspace-paper, #fff); }
+.directory-grid a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.directory-grid p { margin: 0 0 6px; line-height: 1.55; overflow-wrap: anywhere; }

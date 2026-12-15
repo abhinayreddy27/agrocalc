@@ -14,6 +14,39 @@
     return (v < 0 ? '-₹' : '₹') + s;
   };
   const fmtNum = (n, d = 2) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString('en-IN', { maximumFractionDigits: d }) : '0');
+  const invalid = (formula) => ({ invalid: true, heroLabel: 'Check inputs', heroValue: '—', formula });
+
+  function validProjectionYears(years) {
+    return Number.isInteger(years) && years >= 1 && years <= 100;
+  }
+
+  function investmentReturn(initial, final, years) {
+    if (![initial, final, years].every(Number.isFinite) || initial <= 0 || final < 0 || years <= 0) return null;
+    const difference = final - initial;
+    const multiple = final / initial;
+    const roi = (difference / initial) * 100;
+    const logMultiple = multiple > 0 && Number.isFinite(multiple) ? Math.log(multiple) : Math.log(final) - Math.log(initial);
+    const cagr = final === 0 ? -100 : Math.expm1(logMultiple / years) * 100;
+    return Number.isFinite(roi) && Number.isFinite(cagr) ? { difference, multiple, roi, cagr } : null;
+  }
+
+  function simplifyRatio(left, right) {
+    const decimalParts = (value) => {
+      const [number, exponent = '0'] = String(value).split('e');
+      const decimalPlaces = (number.split('.')[1] || '').length;
+      return { integer: BigInt(number.replace('.', '')), exponent: Number(exponent) - decimalPlaces };
+    };
+    const a = decimalParts(left);
+    const b = decimalParts(right);
+    const exponent = Math.min(a.exponent, b.exponent);
+    let numerator = a.integer * 10n ** BigInt(a.exponent - exponent);
+    let denominator = b.integer * 10n ** BigInt(b.exponent - exponent);
+    if (denominator < 0n) { numerator = -numerator; denominator = -denominator; }
+    let x = numerator < 0n ? -numerator : numerator;
+    let y = denominator;
+    while (y) [x, y] = [y, x % y];
+    return `${numerator / x} : ${denominator / x}`;
+  }
 
   const CALCULATORS = [
     // 1. TELANGANA & AGRICULTURE
@@ -102,8 +135,8 @@
       icon: 'receipt',
       title: 'Income Tax Comparator (New vs Old)',
       titleTe: 'ఆదాయపు పన్ను (కొత్త vs పాత విధానం)',
-      desc: 'Compare FY 2025-26 New Regime vs Old Regime with 80C, 80D, HRA & 4% Cess.',
-      descTe: 'కొత్త మరియు పాత పన్ను విధానాల పోలిక (80C, 80D, HRA & 4% సెస్).',
+      desc: 'Estimate FY 2025–26 tax on salary for resident individuals under 60, up to ₹50 lakh gross.',
+      descTe: '2025–26 ఆర్థిక సంవత్సరంలో 60 ఏళ్లలోపు భారత నివాసుల ₹50 లక్షల లోపు జీతంపై పన్ను అంచనా.',
       keywords: ['income tax', 'new regime', 'old regime', '80c', 'cess', 'ఆదాయపు పన్ను'],
       inputs: [
         { id: 'gross', label: 'Annual Gross Income (₹)', labelTe: 'వార్షిక ఆదాయం (₹)', type: 'number', value: 1200000, min: 0, presets: [750000, 1000000, 1200000, 1800000] },
@@ -113,6 +146,10 @@
         { id: 'hraEx', label: 'Exempt HRA + Home Loan Int. (₹)', labelTe: 'HRA & హోమ్ లోన్ వడ్డీ (₹)', type: 'number', value: 100000, min: 0 }
       ],
       calculate(v) {
+        if (![v.gross, v.stdDed, v.sec80c, v.sec80d, v.hraEx].every((amount) => Number.isFinite(amount) && amount >= 0) ||
+            v.gross > 5000000) {
+          return invalid('Enter non-negative amounts and gross salary up to ₹50 lakh.');
+        }
         const calcNew = (inc) => {
           const ti = Math.max(0, inc - Math.min(75000, v.stdDed));
           const slabs = [[400000, 0], [400000, 0.05], [400000, 0.10], [400000, 0.15], [400000, 0.20], [400000, 0.25], [Infinity, 0.30]];
@@ -123,7 +160,7 @@
             rem -= take;
             if (rem <= 0) break;
           }
-          if (ti <= 1200000) tax = 0; // 87A rebate
+          tax = Math.min(tax, Math.max(0, ti - 1200000)); // Section 87A rebate and marginal relief before cess
           return Math.round(tax * 1.04);
         };
         const calcOld = (inc) => {
@@ -148,7 +185,7 @@
             ['Old Regime Tax', fmtInr(oldTax)],
             ['Effective Rate', `${(v.gross > 0 ? (Math.min(newTax, oldTax) / v.gross) * 100 : 0).toFixed(1)}%`]
           ],
-          formula: `New Regime applies ₹75k std deduction + FY25-26 slabs + 87A rebate up to ₹12L + 4% cess. Old Regime deducts ₹50k std + 80C + 80D + HRA/24b + 4% cess.`
+          formula: `FY 2025–26 (AY 2026–27), salary taxed at ordinary slab rates only. New regime includes section 87A rebate and marginal relief, then 4% cess. Old regime applies entered eligible deductions subject to applicable limits and 4% cess. Enter only qualifying 80D and HRA/24(b) amounts.`
         };
       }
     },
@@ -253,7 +290,7 @@
         const i = Math.max(0, v.retPct) / 1200;
         const n = Math.max(1, Math.round(v.years)) * 12;
         const p = Math.max(0, v.monthly);
-        const corpus = i > 0 ? p * (((Math.pow(1 + i, n) - 1) / i) * (1 + i)) : p * n;
+        const corpus = global.calculateAnnuityDue(p, i, n);
         const annFrac = Math.min(100, Math.max(40, v.annuityPct)) / 100;
         const annuityAmt = corpus * annFrac;
         const lumpSum = corpus - annuityAmt;
@@ -263,7 +300,7 @@
           heroValue: fmtInr(monthlyPension) + '/mo',
           metrics: [
             ['Total Corpus', fmtInr(Math.round(corpus))],
-            ['Lump-Sum (Tax-Free)', fmtInr(Math.round(lumpSum))],
+            ['Projected Lump Sum', fmtInr(Math.round(lumpSum))],
             ['Annuity Corpus', fmtInr(Math.round(annuityAmt))]
           ],
           formula: `Corpus = SIP FV at ${v.retPct}% over ${v.years}y. ${Math.round(annFrac * 100)}% goes to Annuity at ${v.annuityRate}% p.a. -> ${fmtInr(monthlyPension)}/month.`
@@ -284,7 +321,7 @@
       inputs: [
         { id: 'amount', label: 'One-Time Investment (₹)', labelTe: 'పెట్టుబడి మొత్తం (₹)', type: 'number', value: 100000, min: 500, presets: [50000, 100000, 500000, 1000000] },
         { id: 'rate', label: 'Expected Return (% p.a.)', labelTe: 'అంచనా రాబడి (%)', type: 'number', value: 12, min: 0, step: 0.5, presets: [8, 10, 12, 15] },
-        { id: 'years', label: 'Duration (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 10, min: 1, presets: [5, 10, 15, 20] }
+        { id: 'years', label: 'Duration (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 10, min: 1, max: 100, step: 1, presets: [5, 10, 15, 20] }
       ],
       calculate(v) {
         const fv = Math.round(Math.max(0, v.amount) * Math.pow(1 + Math.max(0, v.rate) / 100, Math.max(0, v.years)));
@@ -316,13 +353,16 @@
         { id: 'sip', label: 'Initial Monthly SIP (₹)', labelTe: 'ప్రారంభ నెలవారీ SIP (₹)', type: 'number', value: 10000, min: 500, presets: [5000, 10000, 25000] },
         { id: 'stepPct', label: 'Annual Step-Up (%)', labelTe: 'వార్షిక పెరుగుదల (%)', type: 'number', value: 10, min: 0, presets: [5, 10, 15] },
         { id: 'rate', label: 'Expected Return (% p.a.)', labelTe: 'అంచనా రాబడి (%)', type: 'number', value: 12, min: 0, step: 0.5 },
-        { id: 'years', label: 'Tenure (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 15, min: 1, presets: [10, 15, 20] }
+        { id: 'years', label: 'Tenure (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 15, min: 1, max: 100, step: 1, presets: [10, 15, 20] }
       ],
       calculate(v) {
         let curSip = Math.max(0, v.sip);
         let bal = 0, invested = 0;
         const mRate = Math.max(0, v.rate) / 1200;
-        const yrs = Math.max(1, Math.round(v.years));
+        if (!validProjectionYears(v.years) || ![v.sip, v.rate, v.stepPct].every((n) => Number.isFinite(n) && n >= 0)) {
+          return invalid('Enter non-negative amounts and rates and a duration of 1–100 whole years.');
+        }
+        const yrs = v.years;
         for (let y = 0; y < yrs; y++) {
           for (let m = 0; m < 12; m++) {
             bal = (bal + curSip) * (1 + mRate);
@@ -330,6 +370,7 @@
           }
           curSip *= 1 + Math.max(0, v.stepPct) / 100;
         }
+        if (!Number.isFinite(bal) || !Number.isFinite(invested)) return invalid('The projection exceeds the supported numeric range.');
         return {
           heroLabel: 'Step-Up SIP Corpus',
           heroValue: fmtInr(Math.round(bal)),
@@ -357,13 +398,16 @@
         { id: 'corpus', label: 'Initial Corpus (₹)', labelTe: 'ప్రారంభ నిధి (₹)', type: 'number', value: 1500000, min: 1000, presets: [1000000, 1500000, 2500000] },
         { id: 'withdraw', label: 'Monthly Withdrawal (₹)', labelTe: 'నెలవారీ తీసుకునే మొత్తం (₹)', type: 'number', value: 10000, min: 500, presets: [8000, 10000, 20000] },
         { id: 'rate', label: 'Expected Return (% p.a.)', labelTe: 'అంచనా రాబడి (%)', type: 'number', value: 8, min: 0, step: 0.5 },
-        { id: 'years', label: 'Duration (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 10, min: 1, presets: [5, 10, 15, 20] }
+        { id: 'years', label: 'Duration (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 10, min: 1, max: 100, step: 1, presets: [5, 10, 15, 20] }
       ],
       calculate(v) {
         let bal = Math.max(0, v.corpus);
         let withdrawn = 0;
         const mRate = Math.max(0, v.rate) / 1200;
-        const months = Math.max(1, Math.round(v.years)) * 12;
+        if (!validProjectionYears(v.years) || ![v.corpus, v.rate, v.withdraw].every((n) => Number.isFinite(n) && n >= 0)) {
+          return invalid('Enter non-negative amounts and rates and a duration of 1–100 whole years.');
+        }
+        const months = v.years * 12;
         for (let m = 0; m < months; m++) {
           bal = bal * (1 + mRate);
           const take = Math.min(bal, Math.max(0, v.withdraw));
@@ -371,6 +415,7 @@
           withdrawn += take;
           if (bal <= 0) break;
         }
+        if (!Number.isFinite(bal) || !Number.isFinite(withdrawn)) return invalid('The projection exceeds the supported numeric range.');
         return {
           heroLabel: 'Remaining Final Balance',
           heroValue: fmtInr(Math.round(bal)),
@@ -391,14 +436,14 @@
       icon: 'receipt',
       title: 'HRA Tax Exemption Calculator',
       titleTe: 'HRA ఇంటి అద్దె పన్ను మినహాయింపు',
-      desc: 'Calculate exempt vs taxable HRA using Metro 50% / Non-Metro 40% rules.',
-      descTe: 'మెట్రో 50% / నాన్-మెట్రో 40% నియమాల ప్రకారం HRA మినహాయింపు.',
+      desc: 'Estimate HRA under the old tax regime. The 50% salary cap applies only to Delhi, Mumbai, Kolkata and Chennai.',
+      descTe: 'పాత పన్ను విధానంలో HRA అంచనా. ఢిల్లీ, ముంబై, కోల్‌కతా, చెన్నైలో మాత్రమే జీతంపై 50% పరిమితి వర్తిస్తుంది.',
       keywords: ['hra', 'house rent', 'salary', 'exemption', 'ఇంటి అద్దె'],
       inputs: [
-        { id: 'basic', label: 'Annual Basic + DA (₹)', labelTe: 'వార్షిక బేసిక్ + DA (₹)', type: 'number', value: 600000, min: 0, presets: [400000, 600000, 900000] },
+        { id: 'basic', label: 'Annual salary eligible for HRA (₹)', labelTe: 'HRA లెక్కకు అర్హమైన వార్షిక జీతం (₹)', type: 'number', value: 600000, min: 0, presets: [400000, 600000, 900000] },
         { id: 'hraRec', label: 'Annual HRA Received (₹)', labelTe: 'వార్షిక HRA మొత్తం (₹)', type: 'number', value: 240000, min: 0 },
         { id: 'rent', label: 'Annual Rent Paid (₹)', labelTe: 'చెల్లించిన వార్షిక అద్దె (₹)', type: 'number', value: 180000, min: 0 },
-        { id: 'metro', label: 'City Tier', labelTe: 'నగర రకం', type: 'select', value: 'metro', options: [['metro', 'Metro (50% of Basic)'], ['nonmetro', 'Non-Metro (40% of Basic)']] }
+        { id: 'metro', label: 'City Tier', labelTe: 'నగర రకం', type: 'select', value: 'nonmetro', options: [['metro', 'Delhi / Mumbai / Kolkata / Chennai (50%)'], ['nonmetro', 'Other cities, including Hyderabad (40%)']] }
       ],
       calculate(v) {
         const pct = v.metro === 'metro' ? 0.5 : 0.4;
@@ -503,8 +548,12 @@
       ],
       calculate(v) {
         const contrib = v.price - v.varCost;
-        const units = contrib > 0 ? Math.ceil(v.fixed / contrib) : 0;
+        if (![v.fixed, v.price, v.varCost].every(Number.isFinite) || v.fixed < 0 || v.varCost < 0 || contrib <= 0) {
+          return invalid('Enter non-negative costs and a selling price greater than variable cost.');
+        }
+        const units = Math.ceil(v.fixed / contrib);
         const rev = units * v.price;
+        if (!Number.isSafeInteger(units) || !Number.isFinite(rev)) return invalid('Break-even output is outside the supported numeric range.');
         return {
           heroLabel: contrib > 0 ? 'Break-Even Units' : 'Selling Price must exceed Cost',
           heroValue: `${fmtNum(units, 0)} Units`,
@@ -534,16 +583,16 @@
         { id: 'years', label: 'Holding Years', labelTe: 'సంవత్సరాలు', type: 'number', value: 5, min: 0.1, step: 0.5, presets: [1, 3, 5, 10] }
       ],
       calculate(v) {
-        const gain = v.returned - v.invested;
-        const roi = v.invested > 0 ? (gain / v.invested) * 100 : 0;
-        const cagr = v.invested > 0 && v.returned > 0 && v.years > 0 ? (Math.pow(v.returned / v.invested, 1 / v.years) - 1) * 100 : 0;
+        const result = investmentReturn(v.invested, v.returned, v.years);
+        if (!result) return invalid('Enter a positive initial value and duration, and a non-negative final value.');
+        const { difference: gain, roi, cagr, multiple } = result;
         return {
           heroLabel: 'Annualized CAGR',
           heroValue: `${cagr.toFixed(2)}% p.a.`,
           metrics: [
             ['Total ROI', `${roi.toFixed(2)}%`],
             ['Net Gain', fmtInr(gain)],
-            ['Multiple', `${(v.invested > 0 ? v.returned / v.invested : 0).toFixed(2)}×`]
+            ['Multiple', `${multiple.toFixed(2)}×`]
           ],
           formula: `ROI = (${fmtNum(gain, 0)} / ${fmtNum(v.invested, 0)}) × 100 = ${roi.toFixed(2)}%. CAGR = ((Final/Initial)^(1/${v.years}) − 1) × 100 = ${cagr.toFixed(2)}%.`
         };
@@ -743,27 +792,31 @@
       keywords: ['loan compare', 'emi compare', 'bank offer', 'రుణ పోలిక'],
       inputs: [
         { id: 'p', label: 'Loan Amount (₹)', labelTe: 'రుణం మొత్తం (₹)', type: 'number', value: 500000, min: 1000, presets: [200000, 500000, 1000000] },
-        { id: 'r1', label: 'Offer A Rate (% p.a.)', labelTe: 'ఆఫర్ A వడ్డీ (%)', type: 'number', value: 9.5, min: 0.1, step: 0.1 },
+        { id: 'r1', label: 'Offer A Rate (% p.a.)', labelTe: 'ఆఫర్ A వడ్డీ (%)', type: 'number', value: 9.5, min: 0, step: 0.1 },
         { id: 'm1', label: 'Offer A Tenure (Months)', labelTe: 'ఆఫర్ A నెలలు', type: 'number', value: 36, min: 1 },
         { id: 'f1', label: 'Offer A Fee (₹)', labelTe: 'ఆఫర్ A ఫీజు (₹)', type: 'number', value: 5000, min: 0 },
-        { id: 'r2', label: 'Offer B Rate (% p.a.)', labelTe: 'ఆఫర్ B వడ్డీ (%)', type: 'number', value: 10.5, min: 0.1, step: 0.1 },
+        { id: 'r2', label: 'Offer B Rate (% p.a.)', labelTe: 'ఆఫర్ B వడ్డీ (%)', type: 'number', value: 10.5, min: 0, step: 0.1 },
         { id: 'm2', label: 'Offer B Tenure (Months)', labelTe: 'ఆఫర్ B నెలలు', type: 'number', value: 36, min: 1 },
         { id: 'f2', label: 'Offer B Fee (₹)', labelTe: 'ఆఫర్ B ఫీజు (₹)', type: 'number', value: 1000, min: 0 }
       ],
       calculate(v) {
         const calcLoan = (P, r, n, fee) => {
           const mr = r / 1200;
-          const emi = mr > 0 ? (P * mr * Math.pow(1 + mr, n)) / (Math.pow(1 + mr, n) - 1) : P / n;
+          const emi = global.calculateMonthlyPayment(P, mr, n);
           const total = emi * n + fee;
-          return { emi: Math.round(emi), total: Math.round(total), int: Math.round(total - P) };
+          return { emi, total };
         };
         const a = calcLoan(v.p, v.r1, v.m1, v.f1);
         const b = calcLoan(v.p, v.r2, v.m2, v.f2);
+        if (![a.total, b.total].every(Number.isFinite) || !(v.p > 0) || v.f1 < 0 || v.f2 < 0) {
+          return { heroLabel: 'Check loan inputs', heroValue: '—', formula: 'Enter a positive principal and terms, and non-negative rates and fees.' };
+        }
         const winner = a.total <= b.total ? 'Offer A' : 'Offer B';
+        const winnerPayment = a.total <= b.total ? a.emi : b.emi;
         const save = Math.abs(a.total - b.total);
         return {
-          heroLabel: `${winner} Saves ${fmtInr(save)}`,
-          heroValue: `EMI ${fmtInr(Math.min(a.emi, b.emi))}/mo`,
+          heroLabel: Math.round(save) === 0 ? 'Both offers cost the same to the nearest rupee' : `${winner} saves ${fmtInr(Math.round(save))}`,
+          heroValue: `${winner} EMI ${fmtInr(winnerPayment)}/mo`,
           metrics: [
             ['Offer A Total', `${fmtInr(a.total)} (${fmtInr(a.emi)}/m)`],
             ['Offer B Total', `${fmtInr(b.total)} (${fmtInr(b.emi)}/m)`],
@@ -790,19 +843,20 @@
         { id: 'c', label: 'C (Target Left in A:B = C:X)', labelTe: 'C విలువ', type: 'number', value: 15 }
       ],
       calculate(v) {
-        const gcd = (x, y) => (!y ? Math.abs(x) : gcd(y, x % y));
-        const g = gcd(Math.round(v.a), Math.round(v.b)) || 1;
-        const x = v.a !== 0 ? (v.b * v.c) / v.a : 0;
-        const pct = v.b !== 0 ? (v.a / v.b) * 100 : 0;
+        if (![v.a, v.b, v.c].every(Number.isFinite) || v.b === 0) return invalid('Enter finite values and a non-zero denominator.');
+        const x = v.a === 0 ? null : (v.b / v.a) * v.c;
+        const decimal = v.a / v.b;
+        const pct = decimal * 100;
+        if ((x !== null && !Number.isFinite(x)) || !Number.isFinite(pct)) return invalid('The proportion is outside the supported numeric range.');
         return {
           heroLabel: `Proportion X (in ${v.a}:${v.b} = ${v.c}:X)`,
-          heroValue: `X = ${fmtNum(x, 3)}`,
+          heroValue: x === null ? (v.c === 0 ? 'No unique X' : 'No solution') : `X = ${fmtNum(x, 3)}`,
           metrics: [
-            ['Simplified Ratio', `${Math.round(v.a / g)} : ${Math.round(v.b / g)}`],
-            ['Decimal Value', `${v.b !== 0 ? (v.a / v.b).toFixed(4) : '∞'}`],
+            ['Simplified Ratio', simplifyRatio(v.a, v.b)],
+            ['Decimal Value', decimal.toFixed(4)],
             ['Percentage', `${pct.toFixed(2)}%`]
           ],
-          formula: `X = (B × C) / A = (${v.b} × ${v.c}) / ${v.a} = ${fmtNum(x, 3)}. GCD(${v.a}, ${v.b}) = ${g}.`
+          formula: x === null ? 'A zero numerator cannot determine a unique X.' : `X = (B × C) / A = (${v.b} × ${v.c}) / ${v.a} = ${fmtNum(x, 3)}. Convert the ratio to integers on a common decimal scale and divide by their greatest common divisor.`
         };
       }
     },
@@ -821,7 +875,8 @@
         { id: 'dec', label: 'Decimal Integer (0 – 3999 for Roman)', labelTe: 'డెసిమల్ సంఖ్య', type: 'number', value: 2026, min: 0, step: 1, presets: [15, 255, 1024, 2026] }
       ],
       calculate(v) {
-        const n = Math.max(0, Math.floor(v.dec));
+        const n = v.dec;
+        if (!Number.isSafeInteger(n) || n < 0) return invalid('Enter a non-negative whole number no greater than 9,007,199,254,740,991.');
         const toRoman = (num) => {
           if (num <= 0 || num > 3999) return 'N/A (1–3999)';
           const map = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
@@ -859,20 +914,24 @@
         { id: 'exp3', label: 'Others Total Paid (₹)', labelTe: 'మిగిలిన వారు చెల్లించినది (₹)', type: 'number', value: 400, min: 0 }
       ],
       calculate(v) {
-        const ppl = Math.max(1, Math.round(v.people));
-        const total = Math.max(0, v.exp1) + Math.max(0, v.exp2) + Math.max(0, v.exp3);
+        const ppl = v.people;
+        if (!Number.isSafeInteger(ppl) || ppl < 1 || ![v.exp1, v.exp2, v.exp3].every((value) => Number.isFinite(value) && value >= 0)) {
+          return invalid('Enter a whole number of people and non-negative expenses.');
+        }
+        const total = v.exp1 + v.exp2 + v.exp3;
+        if (!Number.isFinite(total)) return invalid('The total exceeds the supported numeric range.');
         const share = total / ppl;
         const p1Net = v.exp1 - share;
         const p2Net = v.exp2 - share;
         return {
           heroLabel: 'Equal Share Per Person',
-          heroValue: fmtInr(Math.round(share)),
+          heroValue: fmtInr(share),
           metrics: [
             ['Total Group Spend', fmtInr(total)],
-            ['Person 1 Balance', `${p1Net >= 0 ? 'Gets ' : 'Owes '}${fmtInr(Math.abs(Math.round(p1Net)))}`],
-            ['Person 2 Balance', `${p2Net >= 0 ? 'Gets ' : 'Owes '}${fmtInr(Math.abs(Math.round(p2Net)))}`]
+            ['Person 1 Balance', `${p1Net >= 0 ? 'Gets ' : 'Owes '}${fmtInr(Math.abs(p1Net))}`],
+            ['Person 2 Balance', `${p2Net >= 0 ? 'Gets ' : 'Owes '}${fmtInr(Math.abs(p2Net))}`]
           ],
-          formula: `Total = ${fmtInr(total)} / ${ppl} people = ${fmtInr(Math.round(share))} each.`
+          formula: `Total = ${fmtInr(total)} / ${ppl} people = ${fmtInr(share)} each before allocating any rounding remainder.`
         };
       }
     },
@@ -893,9 +952,9 @@
         { id: 'disc2', label: 'Extra Coupon (% Off)', labelTe: 'అదనపు కూపన్ (%)', type: 'number', value: 5, min: 0, max: 100 }
       ],
       calculate(v) {
-        const after1 = Math.max(0, v.mrp) * (1 - Math.min(100, Math.max(0, v.disc1)) / 100);
-        const finalPrice = Math.round(after1 * (1 - Math.min(100, Math.max(0, v.disc2)) / 100));
-        const saved = Math.round(Math.max(0, v.mrp) - finalPrice);
+        const result = global.calculateDiscountPrice(v.mrp, v.disc1, v.disc2);
+        if (!result) return invalid('Enter a non-negative price and discounts from 0% to 100%.');
+        const { payable: finalPrice, saved } = result;
         return {
           heroLabel: 'Final Payable Price',
           heroValue: fmtInr(finalPrice),
@@ -958,9 +1017,17 @@
       ],
       calculate(v) {
         const durations = { paddy: 130, cotton: 165, mirchi: 180, maize: 110, redgram: 160, groundnut: 115 };
-        const days = durations[v.crop] || 130;
-        const base = v.sowDate ? new Date(v.sowDate) : new Date();
-        const addDays = (d) => { const x = new Date(base); x.setDate(x.getDate() + d); return x.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); };
+        const days = Object.hasOwn(durations, v.crop) ? durations[v.crop] : null;
+        const base = new Date(v.sowDate + 'T00:00:00Z');
+        if (!days || !/^\d{4}-\d{2}-\d{2}$/.test(v.sowDate) || !Number.isFinite(base.getTime()) ||
+            base.toISOString().slice(0, 10) !== v.sowDate) {
+          return invalid('Select a crop and enter a valid sowing date.');
+        }
+        const addDays = (offset) => {
+          const date = new Date(base);
+          date.setUTCDate(date.getUTCDate() + offset);
+          return date.toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' });
+        };
         return {
           heroLabel: 'Estimated Harvest Date',
           heroValue: addDays(days),
@@ -993,18 +1060,22 @@
       ],
       calculate(v) {
         const costs = { '3': 210000, '5': 295000, '7.5': 415000, '10': 540000 };
-        const totalCost = costs[String(v.hp)] || 295000;
-        const pct = Math.min(95, Math.max(0, Number(v.subPct) || 60));
+        const totalCost = Object.hasOwn(costs, v.hp) ? costs[v.hp] : null;
+        const pct = v.subPct;
+        if (!totalCost || !Number.isFinite(pct) || pct < 0 || pct > 95 || !Number.isFinite(v.dieselHrs) || v.dieselHrs < 0) {
+          return invalid('Select a supported pump and enter a subsidy from 0% to 95% and non-negative hours.');
+        }
         const subsidyAmt = Math.round(totalCost * (pct / 100));
         const farmerShare = totalCost - subsidyAmt;
         const annualDieselSaved = Math.round((Number(v.dieselHrs) || 0) * 1.2 * 96);
+        if (!Number.isSafeInteger(annualDieselSaved)) return invalid('Annual savings exceed the supported numeric range.');
         const paybackYears = annualDieselSaved > 0 ? (farmerShare / annualDieselSaved).toFixed(1) : '—';
         return {
           heroLabel: 'Farmer Contribution',
           heroValue: fmtInr(farmerShare),
           metrics: [
-            ['Benchmark Pump Cost', fmtInr(totalCost)],
-            [`Govt Subsidy (${pct}%)`, fmtInr(subsidyAmt)],
+            ['Illustrative Pump Cost', fmtInr(totalCost)],
+            [`Assumed Subsidy (${pct}%)`, fmtInr(subsidyAmt)],
             ['Est. Annual Diesel Savings', fmtInr(annualDieselSaved)],
             ['Farmer Payback Period', `${paybackYears} Years`]
           ],
@@ -1060,19 +1131,25 @@
       descTe: '15 ఏళ్ల PPF మొత్తం మరియు NPS 60% నగదు + 40% నెలవారీ పెన్షన్.',
       keywords: ['ppf', 'nps', 'pension', 'retirement', 'పెన్షన్'],
       inputs: [
-        { id: 'monthly', label: 'Monthly Investment (₹)', labelTe: 'నెలవారీ పొదుపు (₹)', type: 'number', value: 5000, min: 500, presets: [2500, 5000, 12500] },
+        { id: 'monthly', label: 'Monthly Investment (₹)', labelTe: 'నెలవారీ పొదుపు (₹)', type: 'number', value: 5000, min: 500, max: 12500, presets: [2500, 5000, 12500] },
         { id: 'years', label: 'Tenure (Years)', labelTe: 'కాలపరిమితి (సం.)', type: 'number', value: 15, min: 15, max: 40, presets: [15, 20, 25, 30] },
-        { id: 'npsRate', label: 'NPS Expected Return (%)', labelTe: 'NPS రాబడి (%)', type: 'number', value: 10, min: 6, max: 14, step: 0.5 }
+        { id: 'npsRate', label: 'NPS Expected Return (%)', labelTe: 'NPS రాబడి (%)', type: 'number', value: 10, min: 0, max: 14, step: 0.5 }
       ],
       calculate(v) {
-        const yrAmt = Math.max(0, v.monthly) * 12;
-        const yrs = Math.max(15, Number(v.years) || 15);
+        if (!Number.isFinite(v.monthly) || v.monthly < 0 || v.monthly > 12500 ||
+            !Number.isInteger(v.years) || v.years < 15 || v.years > 40 ||
+            !Number.isFinite(v.npsRate) || v.npsRate < 0) {
+          return invalid('Enter a monthly contribution up to ₹12,500, a duration of 15–40 whole years and a non-negative projection rate.');
+        }
+        const yrAmt = v.monthly * 12;
+        const yrs = v.years;
         const ppfRate = 0.071;
         let ppfCorpus = 0;
         for (let y = 0; y < yrs; y++) ppfCorpus = (ppfCorpus + yrAmt) * (1 + ppfRate);
-        const rM = (Number(v.npsRate) || 10) / 1200;
+        const rM = v.npsRate / 1200;
         const nM = yrs * 12;
-        const npsCorpus = Math.round(v.monthly * ((Math.pow(1 + rM, nM) - 1) / rM) * (1 + rM));
+        const npsCorpus = Math.round(global.calculateAnnuityDue(v.monthly, rM, nM));
+        if (!Number.isFinite(npsCorpus)) return invalid('The projection exceeds the supported numeric range.');
         const npsLump = Math.round(npsCorpus * 0.6);
         const npsAnnuity = Math.round(npsCorpus * 0.4);
         const monthlyPension = Math.round((npsAnnuity * 0.062) / 12);
@@ -1082,7 +1159,7 @@
           metrics: [
             ['Total Invested', fmtInr(yrAmt * yrs)],
             ['NPS Total Corpus', fmtInr(npsCorpus)],
-            ['NPS 60% Tax-Free Lump Sum', fmtInr(npsLump)],
+            ['Projected NPS Lump Sum (60%)', fmtInr(npsLump)],
             ['NPS 40% Est. Monthly Pension', `${fmtInr(monthlyPension)} / mo`]
           ],
           formula: `PPF @ 7.1% p.a. over ${yrs}y = ${fmtInr(Math.round(ppfCorpus))}; NPS @ ${v.npsRate}% = ${fmtInr(npsCorpus)}.`
@@ -1102,23 +1179,21 @@
       keywords: ['cagr', 'return', 'lump sum', 'growth', 'రాబడి'],
       inputs: [
         { id: 'startVal', label: 'Initial Investment (₹)', labelTe: 'ప్రారంభ పెట్టుబడి (₹)', type: 'number', value: 100000, min: 1, presets: [50000, 100000, 500000] },
-        { id: 'endVal', label: 'Final / Current Value (₹)', labelTe: 'ప్రస్తుత విలువ (₹)', type: 'number', value: 250000, min: 1 },
+        { id: 'endVal', label: 'Final / Current Value (₹)', labelTe: 'ప్రస్తుత విలువ (₹)', type: 'number', value: 250000, min: 0 },
         { id: 'years', label: 'Holding Period (Years)', labelTe: 'సంవత్సరాలు', type: 'number', value: 5, min: 0.25, step: 0.25, presets: [3, 5, 10] }
       ],
       calculate(v) {
-        const s = Math.max(1, Number(v.startVal) || 1);
-        const e = Math.max(0, Number(v.endVal) || 0);
-        const y = Math.max(0.1, Number(v.years) || 1);
-        const cagr = (Math.pow(e / s, 1 / y) - 1) * 100;
-        const absGain = e - s;
-        const totalPct = (absGain / s) * 100;
+        const { startVal: s, endVal: e, years: y } = v;
+        const result = investmentReturn(s, e, y);
+        if (!result) return invalid('Enter a positive initial value and duration, and a non-negative final value.');
+        const { cagr, difference: absGain, roi: totalPct, multiple } = result;
         return {
           heroLabel: 'Annualized Return (CAGR)',
           heroValue: `${cagr.toFixed(2)}% p.a.`,
           metrics: [
             ['Absolute Gain / Loss', fmtInr(absGain)],
             ['Total Return (%)', `${totalPct.toFixed(1)}%`],
-            ['Wealth Multiplier', `${(e / s).toFixed(2)}×`]
+            ['Wealth Multiplier', `${multiple.toFixed(2)}×`]
           ],
           formula: `CAGR = ((${fmtNum(e, 0)} / ${fmtNum(s, 0)})^(1/${y}) - 1) × 100 = ${cagr.toFixed(2)}%.`
         };
@@ -1231,14 +1306,22 @@
     `;
 
     const recompute = () => {
+      let missingNumber = false;
       calc.inputs.forEach((inp) => {
         const el = document.getElementById(`ex-${inp.id}`);
         if (!el) return;
-        state[inp.id] = (inp.type === 'select' || inp.type === 'date' || inp.type === 'text') ? el.value : (parseFloat(el.value) || 0);
+        if (inp.type === 'select' || inp.type === 'date' || inp.type === 'text') state[inp.id] = el.value;
+        else {
+          state[inp.id] = el.valueAsNumber;
+          if (!Number.isFinite(state[inp.id])) missingNumber = true;
+        }
       });
-      const res = calc.calculate(state);
-      document.getElementById('ex-hero-lbl').textContent = res.heroLabel;
+      const res = missingNumber
+        ? invalid(isTe ? 'అన్ని సంఖ్యా విలువలను నమోదు చేయండి.' : 'Enter all numeric values.')
+        : calc.calculate(state);
+      document.getElementById('ex-hero-lbl').textContent = res.invalid && isTe ? 'ఇన్‌పుట్ విలువలను తనిఖీ చేయండి' : res.heroLabel;
       document.getElementById('ex-hero-val').textContent = res.heroValue;
+      document.getElementById('ex-output').dataset.resultValid = String(!res.invalid);
       document.getElementById('ex-metrics').innerHTML = (res.metrics || []).map(([k, v]) => `
         <div class="breakdown-item">
           <span class="breakdown-label">${esc(k)}</span>
@@ -1246,6 +1329,9 @@
         </div>
       `).join('');
       document.getElementById('ex-formula').innerHTML = `<strong>${isTe ? 'లెక్కింపు విధానం:' : 'Step-by-Step Breakdown:'}</strong> ${esc(res.formula)}`;
+      for (const id of ['ex-save', 'ex-copy', 'ex-wa', 'ex-pdf', 'ex-xls']) {
+        document.getElementById(id).disabled = Boolean(res.invalid);
+      }
 
       const summary = `🌾 AgroCalc — ${calc.title}\nResult: ${res.heroValue}\n${(res.metrics || []).map(([k, v]) => `${k}: ${v}`).join('\n')}`;
       document.getElementById('ex-save').onclick = () => global.saveHistory?.(calc.title, res.heroValue);
@@ -1253,12 +1339,12 @@
       document.getElementById('ex-wa').onclick = () => global.shareWhatsApp?.(summary);
       document.getElementById('ex-pdf').onclick = () => {
         if (!global.AgroExports) return;
-        const blob = global.AgroExports.buildPdfBlob(calc.title, 'AgroCalc Calculation Receipt', [{ heading: res.heroLabel, rows: res.metrics || [] }]);
+        const blob = global.AgroExports.buildPdfBlob(calc.title, 'AgroCalc Calculation Receipt', [{ heading: 'Results', rows: [[res.heroLabel, res.heroValue], ...(res.metrics || [])] }]);
         global.AgroExports.triggerDownload(blob, `${calc.id}.pdf`);
       };
       document.getElementById('ex-xls').onclick = () => {
         if (!global.AgroExports) return;
-        const blob = global.AgroExports.buildExcelBlob(calc.id, ['Metric', 'Value'], res.metrics || []);
+        const blob = global.AgroExports.buildExcelBlob(calc.id, ['Metric', 'Value'], [[res.heroLabel, res.heroValue], ...(res.metrics || [])]);
         global.AgroExports.triggerDownload(blob, `${calc.id}.xls`);
       };
     };
@@ -1311,7 +1397,7 @@
 
       if (global.AgroShell?.wrapToolIntoTwoPanel) global.AgroShell.wrapToolIntoTwoPanel(toolId);
       if (global.AgroShell?.recordRecentTool) global.AgroShell.recordRecentTool(toolId);
-      if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+      if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'instant' });
     };
     wrapped.__extraWrapped = true;
     global.openTool = wrapped;

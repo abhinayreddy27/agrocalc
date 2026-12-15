@@ -164,7 +164,7 @@ export default async (req: Request) => {
   const cacheKey = `mandi:${state}:${district}:${market}:${commodity}:${limit}`.toLowerCase();
 
   // Official Telangana Agricultural Marketing Dept fallback (no API key needed)
-  if (!apiKey && (!state || state.toLowerCase() === "telangana")) {
+  if (!apiKey && (!state || state.toLowerCase() === "telangana") && readEnv("ENABLE_TELANGANA_PUBLIC_FEED") === "true") {
     try {
       const resObj = await getCachedOrFetch(`tg:${cacheKey}`, 1800, "tgmarketing", async () => {
         return fetchTelanganaMarketingMandi(market || district, commodity, limit);
@@ -210,7 +210,7 @@ export default async (req: Request) => {
       lastUpdated: null,
       records: [],
       message:
-        "Live all-India Mandi API requires DATA_GOV_API_KEY configured on Netlify (Telangana state works directly via Govt. of Telangana Marketing portal).",
+        "Live market quotes are unavailable for this selection.",
     });
   }
 

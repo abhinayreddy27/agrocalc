@@ -23,6 +23,11 @@
   };
 
   let latestPayload = null;
+  let latestRequest = null;
+  let nextBenchmarkCheck = 0;
+  let retailRequest = null;
+  let retailQuote = null;
+  let nextRetailCheck = 0;
   let historyState = { range: '30d', metal: 'gold', purity: '916', session: 'ALL', data: null };
 
   const esc = (str) => {
@@ -248,12 +253,62 @@
     return null;
   }
 
+  async function renderRetailRate() {
+    const slot = document.getElementById('ibja-retail-quote');
+    if (!slot || !isLocalHostEnv() || global.location.protocol === 'file:') return;
+    if (!retailRequest && Date.now() >= nextRetailCheck) {
+      retailRequest = fetch('/api/bullion/retail', { signal: global.AbortSignal?.timeout?.(8000) })
+        .then((response) => response.ok ? response.json() : null)
+        .then((data) => { if (data?.ok && data.unit === 'INR/g') retailQuote = data; })
+        .catch(() => {})
+        .finally(() => {
+          retailRequest = null;
+          nextRetailCheck = Date.now() + 5 * 60 * 1000;
+        });
+    }
+    await retailRequest;
+    if (!retailQuote || !slot.isConnected) return;
+    const isTe = global.STATE?.lang === 'te';
+    const quote = retailQuote;
+    slot.innerHTML = `
+      <div class="retail-quote-head">
+        <div>
+          <h3>${isTe ? 'IBJA సూచనాత్మక బంగారం రిటైల్ ధరలు' : 'IBJA indicative retail gold'}</h3>
+          <p>${esc(formatShortDate(quote.rateDate))} · ${esc(quote.session)}${quote.cached ? (isTe ? ' · సేవ్ చేసిన ధరలు' : ' · Cached') : ''}</p>
+        </div>
+        <a href="https://ibja.co/">${isTe ? 'IBJA మూలం' : 'IBJA source'}</a>
+      </div>
+      <dl class="retail-quote-grid">
+        ${quote.prices.map(({ karat, rupeesPerGram }) => `
+          <div><dt>${Number(karat)}K</dt><dd>${formatInr(rupeesPerGram)} <small>${isTe ? '/ గ్రా.' : '/ g'}</small></dd></div>
+        `).join('')}
+      </dl>
+      <p>${isTe ? 'గ్రాముకు ధర. GST, మేకింగ్ ఛార్జీలు అదనం.' : 'Per gram, before GST and making charges.'}</p>
+    `;
+    slot.hidden = false;
+  }
+
   async function fetchLatestBullion() {
+    if (latestRequest) return latestRequest;
+    if (latestPayload && Date.now() < nextBenchmarkCheck) return latestPayload;
+    latestRequest = readLatestBullion();
+    try { return await latestRequest; }
+    finally {
+      nextBenchmarkCheck = Date.now() + 5 * 60 * 1000;
+      latestRequest = null;
+    }
+  }
+
+  async function readLatestBullion() {
     if (global.location?.protocol !== 'file:') {
       try {
-        const res = await fetch('/api/bullion/latest?live=1', { cache: 'default' });
+        const res = await fetch('/api/bullion/latest?live=1', { cache: 'default', signal: global.AbortSignal?.timeout?.(6500) });
+        const data = await res.json();
+        if (data?.status === 'disabled') {
+          latestPayload = data;
+          return data;
+        }
         if (res.ok) {
-          const data = await res.json();
           if (data && data.ok && Array.isArray(data.rates) && data.rates.length > 0) {
             safeStorageSet(LATEST_CACHE_KEY, data);
             latestPayload = data;
@@ -307,8 +362,9 @@
     if (global.location?.protocol !== 'file:') {
       try {
         const res = await fetch(`/api/bullion/history?${qs.toString()}`, { cache: 'no-cache' });
+        const json = await res.json();
+        if (json?.status === 'disabled') return json;
         if (res.ok) {
-          const json = await res.json();
           if (json && json.ok && Array.isArray(json.records) && json.records.length > 0) {
             safeStorageSet(cacheKey, json);
             return json;
@@ -373,54 +429,56 @@
 
     mount.innerHTML = `
       <div class="bullion-home-card rates-hero-card">
-        <div class="bullion-home-top">
+        <div class="rates-hero-top">
           <div>
-            <div class="bullion-badge-row">
-              <span class="ibja-verified-pill" id="home-ibja-badge">IBJA Verified</span>
-              <span class="session-pill" id="home-ibja-session">Live</span>
+            <div class="rates-status-row">
+              <span class="ibja-verified-pill" id="home-ibja-badge">IBJA</span>
+              <span class="session-pill" id="home-ibja-session">${isTe ? 'లోడ్ అవుతోంది' : 'Loading'}</span>
             </div>
             <h2 class="bullion-home-title bento-serif-title">${isTe ? 'బంగారం మరియు వెండి ధరలు' : 'Gold and Silver Rates'}</h2>
-            <p class="bullion-home-sub" id="home-ibja-date">${isTe ? 'రేట్లు లోడ్ అవుతున్నాయి...' : 'Loading IBJA publication time...'}</p>
+            <p class="rates-hero-meta" id="home-ibja-date">${isTe ? 'రేట్లు లోడ్ అవుతున్నాయి...' : 'Loading IBJA publication time...'}</p>
           </div>
-          <a href="./gold-silver-rates.html" class="btn-view-all-bullion" id="btn-view-all-bullion">
+          <a href="./gold-silver-rates.html" class="rates-cta-btn" id="btn-view-all-bullion">
             <span>${isTe ? 'అన్ని రేట్లు చూడండి' : 'View all rates'}</span>
           </a>
         </div>
 
-        <div class="bullion-home-grid rates-glass-grid">
-          <div class="bullion-tile rates-glass-tile">
+        <div class="rates-metrics-grid">
+          <div class="rate-metric-tile">
             <div class="bullion-tile-head">
-              <span class="bullion-metal-tag">Gold 24K • per 10g</span>
+              <span class="rate-metric-label">${isTe ? '24 క్యారెట్ల బంగారం · 10 గ్రా.' : '24K gold · per 10 g'}</span>
             </div>
-            <div class="bullion-price-val serif-num" id="home-gold-999"><span class="skeleton-pill"></span></div>
-            <div class="bullion-diff-line" id="home-gold-999-diff"></div>
+            <div class="rate-metric-value" id="home-gold-999"><span class="skeleton-pill"></span></div>
+            <div class="rate-metric-sub" id="home-gold-999-diff"></div>
           </div>
 
-          <div class="bullion-tile rates-glass-tile">
+          <div class="rate-metric-tile">
             <div class="bullion-tile-head">
-              <span class="bullion-metal-tag">Gold 22K • per 10g</span>
+              <span class="rate-metric-label">${isTe ? '22 క్యారెట్ల బంగారం · 10 గ్రా.' : '22K gold · per 10 g'}</span>
             </div>
-            <div class="bullion-price-val serif-num" id="home-gold-916"><span class="skeleton-pill"></span></div>
-            <div class="bullion-diff-line" id="home-gold-916-diff"></div>
+            <div class="rate-metric-value" id="home-gold-916"><span class="skeleton-pill"></span></div>
+            <div class="rate-metric-sub" id="home-gold-916-diff"></div>
           </div>
 
-          <div class="bullion-tile rates-glass-tile">
+          <div class="rate-metric-tile">
             <div class="bullion-tile-head">
-              <span class="bullion-metal-tag">Silver • per kg</span>
+              <span class="rate-metric-label">${isTe ? 'వెండి · కిలోకు' : 'Silver · per kg'}</span>
             </div>
-            <div class="bullion-price-val serif-num" id="home-silver-999"><span class="skeleton-pill"></span></div>
-            <div class="bullion-diff-line" id="home-silver-999-diff"></div>
+            <div class="rate-metric-value" id="home-silver-999"><span class="skeleton-pill"></span></div>
+            <div class="rate-metric-sub" id="home-silver-999-diff"></div>
           </div>
         </div>
 
         <details class="rates-tip-collapsible">
           <summary>${isTe ? 'రైతు బంగారం కొనుగోలు సూచన' : 'Farmer Gold Buying Tip'}</summary>
-          <div id="home-farmer-gold-tip" style="margin-top:0.45rem; font-size:0.84rem;"></div>
+          <p id="home-farmer-gold-tip">${isTe ? 'కొనే ముందు గ్రాము ధర, స్వచ్ఛత, మేకింగ్ ఛార్జీలు, పన్నులు పోల్చండి.' : 'Compare the price per gram, purity, making charges and taxes before buying.'}</p>
         </details>
       </div>
     `;
 
+    const card = mount.firstElementChild;
     const data = await fetchLatestBullion();
+    if (card !== mount.firstElementChild) return;
     const badge = document.getElementById('home-ibja-badge');
     const sessEl = document.getElementById('home-ibja-session');
     const dateEl = document.getElementById('home-ibja-date');
@@ -437,29 +495,17 @@
     const market = detectMarketStatus(data);
 
     if (!data || !data.ok || !Array.isArray(data.rates) || data.rates.length === 0) {
-      const hhmm = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
-      if (badge) badge.textContent = market.isHoliday ? (isTe ? 'IBJA • మార్కెట్ సెలవు' : 'IBJA • Market Holiday') : 'IBJA Verified';
-      if (sessEl) {
-        if (market.isHoliday) {
-          sessEl.classList.add('holiday-pill');
-          sessEl.textContent = isTe
-            ? `ఈరోజు మార్కెట్ సెలవు (${market.weekday})`
-            : `Today Market Holiday (${market.weekday})`;
-        } else {
-          sessEl.textContent = `Offline – last updated ${hhmm}`;
-        }
-      }
+      if (sessEl) sessEl.textContent = isTe ? 'ధరలు అందుబాటులో లేవు' : 'Rates unavailable';
       if (dateEl) {
-        dateEl.textContent = market.isHoliday
-          ? (isTe
-            ? `ఈరోజు (${formatShortDate(market.kolkataDate)}) మార్కెట్ సెలవు • నిన్నటి రేట్లు పొందడానికి ఆన్‌లైన్ కనెక్ట్ చేయండి.`
-            : `Today (${formatShortDate(market.kolkataDate)}) is a Market Holiday • Connect online to load last trading day's IBJA close.`)
-          : `Offline – last updated ${hhmm} • Open Gold Billing to enter a local quote.`;
+        dateEl.textContent = data?.status === 'disabled'
+          ? (isTe ? 'ఈ వెర్షన్‌లో ప్రత్యక్ష IBJA ధరలు నిలిపివేయబడ్డాయి.' : 'The live IBJA feed is disabled in this version.')
+          : (isTe ? 'ప్రస్తుతం ధృవీకరించిన IBJA ధరలు అందుబాటులో లేవు.' : 'Verified IBJA rates are currently unavailable.');
       }
-      if (gVal) gVal.textContent = market.isHoliday ? (isTe ? 'సెలవు' : 'Holiday') : 'Offline';
-      if (g995Val) g995Val.textContent = market.isHoliday ? (isTe ? 'సెలవు' : 'Holiday') : 'Offline';
-      if (g916Val) g916Val.textContent = market.isHoliday ? (isTe ? 'సెలవు' : 'Holiday') : 'Offline';
-      if (sVal) sVal.textContent = market.isHoliday ? (isTe ? 'సెలవు' : 'Holiday') : 'Offline';
+      [gVal, g995Val, g916Val, sVal].forEach((value) => {
+        if (!value) return;
+        value.textContent = '—';
+        value.setAttribute('aria-label', isTe ? 'ధర అందుబాటులో లేదు' : 'Rate unavailable');
+      });
       return;
     }
 
@@ -637,6 +683,13 @@
 
     const data = await fetchLatestBullion();
     const isTe = global.STATE?.lang === 'te';
+    const benchmark = JSON.stringify([isTe, data?.status, data?.rateDate, data?.activeSession, data?.rates]);
+    if (root.dataset.benchmark === benchmark) return;
+    root.dataset.benchmark = benchmark;
+    const inputIds = ['jc-spec', 'jc-session', 'jc-weight', 'jc-making', 'jc-making-mode', 'jc-gst', 'bh-metal', 'bh-purity', 'bh-session'];
+    const previousInputs = new Map(inputIds.map((id) => [id, document.getElementById(id)?.value]));
+    const oldRate = document.getElementById('jc-rate');
+    const manualRate = oldRate?.dataset.manual === '1' ? oldRate.value : null;
 
     const specs = [
       { metal: 'gold', purity: '999', label: 'Gold 999 (24K)', unit: '10g' },
@@ -674,7 +727,13 @@
 
     const statusBanner = !data?.ok || !(data?.rates || []).length
       ? `<div class="bullion-alert-box">
-           ⚠️ <strong>${market.isHoliday ? (isTe ? 'మార్కెట్ సెలవు' : 'Market Holiday') : esc(data?.status || 'unconfigured')}:</strong> ${esc(data?.message || 'IBJA verified rates unavailable. No placeholder amounts are displayed.')}
+           <strong>${isTe ? 'ధృవీకరించిన IBJA ధరలు అందుబాటులో లేవు.' : 'Verified IBJA rates are unavailable.'}</strong>
+           ${isTe ? 'ఆభరణాల అంచనా కోసం స్థానిక ధరను నమోదు చేయండి.' : 'Enter a local quote to estimate your jewellery bill.'}
+           <div class="bullion-alert-actions">
+             <a href="#jc-rate">${isTe ? 'స్థానిక ధర నమోదు చేయండి' : 'Enter a local quote'}</a>
+             <a href="https://www.ibjarates.com/">${isTe ? 'బెంచ్‌మార్క్ ధరలు' : 'Gold and silver benchmarks'}</a>
+             <a href="https://ibja.co/">${isTe ? 'బంగారం రిటైల్ ధరలు' : 'IBJA retail gold rates'}</a>
+           </div>
          </div>`
       : `${holidayNotice}<div class="source-badge-strip">
            <span><strong>Official Attribution:</strong> ${esc(data.source)} • <strong>Benchmark Date:</strong> ${esc(shortRateDate || data.rateDate)} • <strong>Last Updated:</strong> ${esc(formatIstDateTime(data.lastPublishedAt))}</span>
@@ -695,6 +754,7 @@
         <p>${isTe ? 'బంగారం 999, 995, 916, 750, 585 (10 గ్రాములు) మరియు వెండి 999 (1 కిలో) AM & PM రేట్లు, చారిత్రక చార్ట్ & ఆభరణాల కాలిక్యులేటర్.' : 'Verified AM & PM rates for Gold (999, 995, 916, 750, 585 per 10g) and Silver (999 per 1kg), historical charts, and GST jewellery calculator.'}</p>
       </div>
 
+      <section id="ibja-retail-quote" class="platform-card" hidden></section>
       ${statusBanner}
 
       <!-- SECTION B: IBJA GOLD PULSE BENCHMARK CARDS -->
@@ -753,14 +813,14 @@
 
         <div class="form-grid-3" style="margin-top:0.75rem;">
           <div class="form-group">
-            <label>${isTe ? 'లోహం (Metal)' : 'Metal'}</label>
+            <label for="bh-metal">${isTe ? 'లోహం (Metal)' : 'Metal'}</label>
             <select id="bh-metal" class="select-control">
               <option value="gold" selected>${isTe ? 'బంగారం (₹ / 10g)' : 'Gold (₹ / 10g)'}</option>
               <option value="silver">${isTe ? 'వెండి (₹ / 1kg)' : 'Silver (₹ / 1kg)'}</option>
             </select>
           </div>
           <div class="form-group">
-            <label>${isTe ? 'నాణ్యత (Purity)' : 'Purity'}</label>
+            <label for="bh-purity">${isTe ? 'నాణ్యత (Purity)' : 'Purity'}</label>
             <select id="bh-purity" class="select-control">
               <option value="999">999 (24K)</option>
               <option value="995">995 (24K)</option>
@@ -770,7 +830,7 @@
             </select>
           </div>
           <div class="form-group">
-            <label>${isTe ? 'సెషన్ (AM / PM)' : 'Session (AM / PM)'}</label>
+            <label for="bh-session">${isTe ? 'సెషన్ (AM / PM)' : 'Session (AM / PM)'}</label>
             <select id="bh-session" class="select-control">
               <option value="ALL" selected>${isTe ? 'AM & PM రెండూ' : 'Both AM & PM'}</option>
               <option value="AM">${isTe ? 'AM ఉదయం' : 'AM Opening'}</option>
@@ -791,7 +851,7 @@
 
         <div class="form-grid-3" style="margin-top:0.75rem;">
           <div class="form-group">
-            <label>${isTe ? 'లోహం & నాణ్యత' : 'Metal & Purity'}</label>
+            <label for="jc-spec">${isTe ? 'లోహం & నాణ్యత' : 'Metal & Purity'}</label>
             <select id="jc-spec" class="select-control">
               <option value="gold:999">Gold 999 (24K - per 10g)</option>
               <option value="gold:995">Gold 995 (24K - per 10g)</option>
@@ -802,35 +862,35 @@
             </select>
           </div>
           <div class="form-group">
-            <label>${isTe ? 'IBJA సెషన్' : 'IBJA Session'}</label>
+            <label for="jc-session">${isTe ? 'IBJA సెషన్' : 'IBJA Session'}</label>
             <select id="jc-session" class="select-control">
               <option value="PM" ${data?.activeSession === 'AM' ? '' : 'selected'}>${isTe ? 'PM సెషన్' : 'PM Session'}</option>
               <option value="AM" ${data?.activeSession === 'AM' ? 'selected' : ''}>${isTe ? 'AM సెషన్' : 'AM Session'}</option>
             </select>
           </div>
           <div class="form-group">
-            <label id="jc-rate-label">${isTe ? 'బెంచ్‌మార్క్ రేటు (₹ / 10g)' : 'Benchmark Rate (₹ per 10g)'}</label>
+            <label id="jc-rate-label" for="jc-rate">${isTe ? 'బెంచ్‌మార్క్ రేటు (₹ / 10g)' : 'Benchmark Rate (₹ per 10g)'}</label>
             <input type="number" id="jc-rate" class="form-control" min="0" step="0.01" placeholder="${isTe ? 'మాన్యువల్ రేటు నమోదు చేయండి' : 'Enter rate if IBJA unverified'}">
           </div>
         </div>
 
         <div class="form-grid-3">
           <div class="form-group">
-            <label>${isTe ? 'బరువు (గ్రాములు)' : 'Weight (Grams)'}</label>
+            <label for="jc-weight">${isTe ? 'బరువు (గ్రాములు)' : 'Weight (Grams)'}</label>
             <input type="number" id="jc-weight" class="form-control" value="10" min="0.01" step="0.01">
           </div>
           <div class="form-group">
-            <label>${isTe ? 'మేకింగ్ ఛార్జీలు / తరుగు' : 'Making Charges'}</label>
+            <label for="jc-making">${isTe ? 'మేకింగ్ ఛార్జీలు / తరుగు' : 'Making Charges'}</label>
             <div style="display:flex; gap:0.4rem;">
               <input type="number" id="jc-making" class="form-control" value="350" min="0" step="1">
-              <select id="jc-making-mode" class="select-control" style="max-width:120px;">
+              <select aria-label="${isTe ? 'మేకింగ్ ఛార్జీల యూనిట్' : 'Making charge unit'}" id="jc-making-mode" class="select-control" style="max-width:120px;">
                 <option value="per_g" selected>₹ / gram</option>
                 <option value="pct">% of Metal</option>
               </select>
             </div>
           </div>
           <div class="form-group">
-            <label>${isTe ? 'GST (%)' : 'Applicable GST (%)'}</label>
+            <label for="jc-gst">${isTe ? 'GST (%)' : 'Applicable GST (%)'}</label>
             <input type="number" id="jc-gst" class="form-control" value="${(global.AGRO_RATES_CONFIG?.gstSlabs?.jewelleryPct) ?? 3}" min="0" max="28" step="0.1">
           </div>
         </div>
@@ -857,6 +917,11 @@
           <option value="585">585 (14K)</option>
         `;
       }
+      const previousPurity = previousInputs.get('bh-purity');
+      if (previousPurity && Array.from(purityEl.options).some((option) => option.value === previousPurity)) {
+        purityEl.value = previousPurity;
+      }
+      previousInputs.delete('bh-purity');
       historyState.metal = metalEl.value;
       historyState.purity = purityEl.value;
       historyState.session = sessEl.value;
@@ -877,6 +942,9 @@
     document.getElementById('bh-metal').onchange = refreshChart;
     document.getElementById('bh-purity').onchange = refreshChart;
     document.getElementById('bh-session').onchange = refreshChart;
+    previousInputs.forEach((value, id) => {
+      if (value !== undefined && id !== 'bh-purity') document.getElementById(id).value = value;
+    });
     refreshChart();
 
     // Wire Calculator
@@ -889,6 +957,7 @@
 
       rateLbl.textContent = metal === 'silver' ? 'Benchmark Rate (₹ per 1kg)' : 'Benchmark Rate (₹ per 10g)';
       const match = byKey(metal, purity, sess);
+      delete rateInput.dataset.manual;
       if (match) {
         rateInput.value = match.rate;
         badge.textContent = `✓ Verified IBJA ${sess} Rate (${match.rateDate})`;
@@ -994,6 +1063,16 @@
       document.getElementById(id).addEventListener('input', computeJewellery);
     });
     syncCalcRateFromIbja();
+    const rateInput = document.getElementById('jc-rate');
+    rateInput.addEventListener('input', () => {
+      rateInput.dataset.manual = '1';
+      document.getElementById('jc-rate-source-badge').textContent = isTe ? 'మీరు నమోదు చేసిన ధర' : 'Manually entered quote';
+    });
+    if (manualRate !== null) {
+      rateInput.value = manualRate;
+      rateInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    renderRetailRate();
   }
 
   global.AgroBullion = {
@@ -1009,10 +1088,12 @@
       renderHomepageBullionCard();
       initBullionPage();
       if (!global.__agroBullionPollTimer) {
-        const pollMs = isLocalHostEnv() ? 60 * 1000 : 15 * 60 * 1000;
+        const pollMs = 5 * 60 * 1000;
         global.__agroBullionPollTimer = setInterval(() => {
-          if (typeof document !== 'undefined' && !document.hidden) {
-            renderHomepageBullionCard();
+          if (!document.hidden && global.navigator.onLine !== false) {
+            if (!document.activeElement?.closest('#gold-silver-page-root')) initBullionPage();
+            if (!document.activeElement?.closest('#ibja-retail-quote')) renderRetailRate();
+            if (!document.activeElement?.closest('#homepage-bullion-section')) renderHomepageBullionCard();
           }
         }, pollMs);
       }

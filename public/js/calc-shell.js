@@ -15,11 +15,53 @@
     role: 'agrocalc_user_role_v1'
   };
 
+  const BACKUP_LISTS = new Set([
+    'omni_history', 'omni_favorites', 'omni_favs', 'agro_farm_records_v1',
+    'agrocalc_saved_comparisons_v1', 'agrocalc_price_compares_v1',
+    'agro_quick_tiles_v1', STORAGE_KEYS.quickTiles
+  ]);
+  const BACKUP_SETTINGS = {
+    omni_lang: /^(en|te)$/,
+    omni_theme: /^(light|dark|amoled|sunlight)$/,
+    omni_color_theme: /^[a-z-]{1,32}$/,
+    [STORAGE_KEYS.themeMode]: /^(light|dark|amoled|sunlight)$/
+  };
+  const BACKUP_KEYS = [...BACKUP_LISTS, ...Object.keys(BACKUP_SETTINGS)];
+
   const ROLE_QUICK_TILES = {
-    farmer: ['tool-vaddi', 'tool-dharani', 'tool-gold', 'tool-paddy', 'tool-fertilizer', 'tool-loan', 'tool-kata', 'tool-gst'],
+    farmer: ['tool-vaddi', 'tool-dharani', 'tool-gold', 'tool-loan', 'tool-paddy', 'tool-gst', 'tool-fertilizer', 'tool-kata'],
     shop: ['tool-gst', 'tool-margin', 'tool-discount', 'tool-vaddi', 'tool-gold', 'tool-calc', 'tool-loan', 'tool-words'],
     student: ['tool-calc', 'tool-percent', 'tool-stats', 'tool-geometry', 'tool-currency', 'tool-unit', 'tool-speed', 'tool-temp']
   };
+  const SHORTCUT_LABELS = {
+    'tool-vaddi': ['Vaddi', 'వడ్డీ'],
+    'tool-dharani': ['Land', 'భూమి'],
+    'tool-gold': ['Gold', 'బంగారం'],
+    'tool-loan': ['EMI', 'ఈఎంఐ'],
+    'tool-paddy': ['Paddy', 'వరి'],
+    'tool-gst': ['GST', 'జీఎస్టీ']
+  };
+
+  function mountCalculatorModes(content, toolId) {
+    if (content.querySelector('.calculator-modes')) return;
+    const group = global.AgroCalculatorGroups?.find((modes) => modes.some((mode) => `tool-${mode}` === toolId));
+    if (!group) return;
+    const labels = new Map(getAllToolEntries().map(({ id, title }) => [id, title]));
+    const nav = document.createElement('nav');
+    nav.className = 'calculator-modes';
+    nav.setAttribute('aria-label', getLang() === 'te' ? 'సంబంధిత లెక్కలు' : 'Calculator modes');
+    for (const mode of group) {
+      const id = `tool-${mode}`;
+      if (!labels.has(id)) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = labels.get(id);
+      if (toolId === id) button.setAttribute('aria-current', 'true');
+      else button.addEventListener('click', () => global.openTool(id));
+      nav.appendChild(button);
+    }
+    if (nav.childElementCount > 1) content.prepend(nav);
+  }
 
   const CATEGORIES = [
     { id: 'farm', en: 'Farm & Crops', te: 'వ్యవసాయం & పంటలు', icon: 'leaf', tone: 'farm' },
@@ -249,6 +291,7 @@
         title: titleEl ? titleEl.textContent.trim() : id,
         desc: descEl ? descEl.textContent.trim() : '',
         region: region === 'telangana' || region === 'intl' ? region : 'india',
+        searchText: global.AgroCore?.getCardSearchBlob(card) || card.textContent,
         category: getToolCategory(id),
         iconName: getToolIconName(id)
       });
@@ -311,14 +354,12 @@
       const iconSvg = global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 22 }) : '';
       const bi = getCardBilingual(t.id, t.title, t.desc);
       const esc = global.escapeHtml || ((s) => s);
-      const mainTitle = lang === 'te' ? bi.teTitle : bi.enTitle;
-      const subHtml = lang === 'te' ? `<span class="popular-en-sub">${esc(bi.enTitle)}</span>` : '';
+      const title = lang === 'te' ? bi.teTitle : bi.enTitle;
+      const mainTitle = SHORTCUT_LABELS[t.id]?.[lang === 'te' ? 1 : 0] || title;
       return `
-        <button type="button" class="quick-tile-card popular-scroll-card" data-open-tool="${t.id}">
-          <span class="quick-tile-icon">${iconSvg}</span>
+        <button type="button" class="quick-tile-card popular-scroll-card" data-open-tool="${t.id}" aria-label="${esc(title)}">
+          <span class="quick-tile-icon" aria-hidden="true">${iconSvg}</span>
           <span class="popular-te-title ${lang === 'te' ? 'te-main' : ''}">${esc(mainTitle)}</span>
-          ${subHtml}
-          <span class="popular-desc">${esc(bi.desc)}</span>
         </button>
       `;
     }).join('');
@@ -361,7 +402,7 @@
       ids = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]');
     } catch { ids = []; }
     if (!Array.isArray(ids) || ids.length === 0) {
-      sec.style.display = 'none';
+      sec.hidden = true;
       sec.innerHTML = '';
       return;
     }
@@ -370,7 +411,7 @@
     const items = ids.slice(0, 3).map((id) => byId[id]).filter(Boolean);
     if (items.length === 0) {
       const lang = getLang();
-      sec.style.display = 'block';
+      sec.hidden = false;
       sec.innerHTML = `
         <div class="section-head-row">
           <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి' : 'Recently Used'}</h3>
@@ -387,7 +428,7 @@
     }
     const lang = getLang();
     const esc = global.escapeHtml || ((s) => s);
-    sec.style.display = 'block';
+    sec.hidden = false;
     sec.innerHTML = `
       <div class="section-head-row">
         <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి' : 'Recently Used'}</h3>
@@ -482,6 +523,7 @@
     container.innerHTML = `
       <div class="section-head-row" style="margin-bottom:0.75rem;">
         <h3 class="section-head-title">${lang === 'te' ? 'విభాగాల వారీగా' : 'Browse by Category'}</h3>
+        <span class="signature-count">${getAllToolEntries().length} ${lang === 'te' ? 'కాలిక్యులేటర్లు' : 'calculators'}</span>
         <button type="button" class="btn-text-action" id="btn-cat-open-all">${lang === 'te' ? 'అన్ని కాలిక్యులేటర్లు' : 'All Calculators'} →</button>
       </div>
       <div class="category-tiles-grid">${cardsHtml}</div>
@@ -494,28 +536,26 @@
   }
 
   function setActiveNav(tabKey) {
-    document.querySelectorAll('.app-sidebar [data-side-nav], .app-sidebar .sidebar-link').forEach((b) => b.classList.remove('active'));
-    document.querySelectorAll('.bottom-nav .nav-item').forEach((b) => b.classList.remove('active'));
-    if (tabKey === 'home') {
-      document.querySelector('.app-sidebar [data-side-nav="home"]')?.classList.add('active');
-      document.querySelector('.bottom-nav .nav-item[data-nav="home"]')?.classList.add('active');
-    } else if (tabKey === 'all-tools' || tabKey === 'tools') {
-      document.querySelector('.app-sidebar [data-side-nav="all-tools"]')?.classList.add('active');
-      document.querySelector('.bottom-nav .nav-item[data-nav="tools"]')?.classList.add('active');
-    } else if (tabKey === 'weather' || tabKey === 'mandi' || tabKey === 'live-agri') {
-      document.querySelector(`.app-sidebar [data-side-nav="${tabKey === 'mandi' ? 'mandi' : 'weather'}"]`)?.classList.add('active');
-    } else if (tabKey === 'farm-manager') {
-      document.querySelector('.bottom-nav .nav-item[data-nav="farm-manager"]')?.classList.add('active');
-    }
+    const key = tabKey === 'live-agri' ? 'weather' : tabKey;
+    document.querySelectorAll('.app-sidebar .sidebar-link, .bottom-nav .nav-item').forEach((button) => {
+      const target = button.dataset.open === 'tool-calc' ? 'calc'
+        : button.id === 'sidebar-favorites-btn' ? 'favorites' : button.dataset.sideNav || button.dataset.nav;
+      const active = target === key || (target === 'tools' && (key === 'all-tools' || key === 'favorites'));
+      button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
   }
 
   let activeRegionFilter = 'all';
   let activeCatFilter = 'all';
+  let activeModuleFilter = 'all';
   let activeSortAz = false;
   let dirSearchQuery = '';
   let dirPageLimit = 18;
 
-  function openCategoryView(catId) {
+  function openCategoryView(catId, moduleFilter = null) {
+    activeModuleFilter = moduleFilter || 'all';
     activeCatFilter = catId || 'all';
     dirPageLimit = 18;
     const dash = document.getElementById('view-dashboard');
@@ -523,18 +563,20 @@
       dash.classList.add('is-directory-mode');
       dash.classList.remove('is-searching');
     }
-    setActiveNav('all-tools');
+    setActiveNav(catId === 'favorites' ? 'favorites' : 'all-tools');
     const view = document.getElementById('category-tools-view');
     if (!view) return;
     renderCategoryToolsView();
     view.style.display = 'block';
-    if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+    global.scrollTo?.({ top: 0, behavior: 'instant' });
+    view.querySelector('#directory-title')?.focus({ preventScroll: true });
   }
 
   function renderCategoryToolsView() {
     const view = document.getElementById('category-tools-view');
     if (!view) return;
     const lang = getLang();
+    const isTe = lang === 'te';
     const tools = getAllToolEntries();
     let favIds = [];
     let recentIds = [];
@@ -545,7 +587,16 @@
     } catch {}
     try { recentIds = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]'); } catch {}
 
+    document.querySelectorAll('#section-split-bar [data-split]').forEach((button) => {
+      const selected = document.getElementById('view-dashboard')?.classList.contains('is-directory-mode') && button.dataset.split === activeModuleFilter;
+      button.setAttribute('aria-pressed', String(selected));
+    });
+
     let filtered = tools.slice();
+    const farmerTools = global.AgroCore?.FARMER_TOOL_IDS;
+    if (farmerTools && activeModuleFilter !== 'all') {
+      filtered = filtered.filter((tool) => farmerTools.has(tool.id) === (activeModuleFilter === 'farmer'));
+    }
     if (activeRegionFilter !== 'all') {
       filtered = filtered.filter((t) => t.region === activeRegionFilter);
     }
@@ -561,7 +612,8 @@
 
     if (dirSearchQuery.trim()) {
       const q = dirSearchQuery.toLowerCase().trim();
-      filtered = filtered.filter((t) => `${t.title} ${t.desc} ${t.id}`.toLowerCase().includes(q));
+      const matches = global.AgroCore?.matchesSearch || ((text, query) => text.toLowerCase().includes(query));
+      filtered = filtered.filter((t) => matches(t.searchText, q));
     }
 
     if (activeSortAz) filtered.sort((a, b) => a.title.localeCompare(b.title));
@@ -571,14 +623,14 @@
       { id: 'telangana', label: lang === 'te' ? 'తెలంగాణ & రైతు' : 'Telangana & Farm' },
       { id: 'india', label: lang === 'te' ? 'భారతదేశం' : 'All-India' },
       { id: 'intl', label: lang === 'te' ? 'యూనివర్సల్' : 'Universal' }
-    ].map((r) => `<button type="button" class="dir-region-tab ${activeRegionFilter === r.id ? 'active' : ''}" data-region-tab="${r.id}">${r.label}</button>`).join('');
+    ].map((r) => `<button type="button" class="dir-region-tab ${activeRegionFilter === r.id ? 'active' : ''}" aria-pressed="${activeRegionFilter === r.id}" data-region-tab="${r.id}">${r.label}</button>`).join('');
 
     const chipsHtml = [
       { id: 'all', label: lang === 'te' ? 'అన్ని విభాగాలు' : 'All Categories' },
       { id: 'favorites', label: lang === 'te' ? 'ఇష్టమైనవి' : 'Favourites' },
       { id: 'recent', label: lang === 'te' ? 'ఇటీవలి' : 'Recently Used' },
       ...CATEGORIES.map((c) => ({ id: c.id, label: lang === 'te' ? c.te : c.en }))
-    ].map((c) => `<button type="button" class="cat-filter-chip ${activeCatFilter === c.id ? 'active' : ''}" data-cat-chip="${c.id}">${c.label}</button>`).join('');
+    ].map((c) => `<button type="button" class="cat-filter-chip ${activeCatFilter === c.id ? 'active' : ''}" aria-pressed="${activeCatFilter === c.id}" data-cat-chip="${c.id}">${c.label}</button>`).join('');
 
     const visibleSlice = filtered.slice(0, dirPageLimit);
     const favSet = new Set(favIds);
@@ -602,16 +654,19 @@
     const hasMore = filtered.length > dirPageLimit;
     view.innerHTML = `
       <div class="cat-view-toolbar">
-        <div class="cat-view-top" style="flex-wrap:wrap; gap:0.65rem;">
-          <button type="button" class="btn-text-action dir-home-back" id="btn-close-cat-view">← ${lang === 'te' ? 'హోమ్' : 'Home'}</button>
-          <div class="dir-region-tabs" role="tablist" aria-label="Region scope">${regionTabsHtml}</div>
-          <div style="display:flex;gap:0.5rem;align-items:center;margin-left:auto;flex-wrap:wrap;">
-            <input type="text" id="dir-search-input" class="form-control" style="max-width:240px; min-height:40px !important; padding:0.35rem 0.75rem;" value="${global.escapeHtml ? global.escapeHtml(dirSearchQuery) : dirSearchQuery}" placeholder="${lang === 'te' ? 'డైరెక్టరీలో వెతకండి...' : 'Filter directory...'}">
-            <span style="font-size:0.84rem;font-weight:700;color:var(--text-muted);">${filtered.length} ${lang === 'te' ? 'టూల్స్' : 'calculators'}</span>
-            <button type="button" class="btn-text-action" id="btn-toggle-az">${activeSortAz ? 'A–Z ✓' : 'Sort A–Z'}</button>
-          </div>
+        <div class="dir-heading-row">
+          <h1 id="directory-title" tabindex="-1">${isTe ? 'కాలిక్యులేటర్లు' : 'Calculators'}</h1>
+          <button type="button" class="btn-text-action dir-home-back" id="btn-close-cat-view">← ${isTe ? 'హోమ్' : 'Home'}</button>
         </div>
-        <div class="cat-filter-chips">${chipsHtml}</div>
+        <div class="dir-search-row">
+          <label for="dir-search-input">${isTe ? 'కాలిక్యులేటర్లను వెతకండి' : 'Search calculators'}</label>
+          <input type="search" id="dir-search-input" class="form-control" autocomplete="off" value="${global.escapeHtml(dirSearchQuery)}" placeholder="${isTe ? 'ఉదా: వడ్డీ' : 'e.g. Vaddi or వడ్డీ'}">
+          <button type="button" class="btn-text-action" id="btn-toggle-az" aria-pressed="${activeSortAz}">${isTe ? 'పేరు ప్రకారం' : 'Sort A–Z'}</button>
+          <button type="button" class="btn-text-action" id="btn-reset-dir-filters">${isTe ? 'ఫిల్టర్లు తీసివేయండి' : 'Clear filters'}</button>
+        </div>
+        <div class="dir-region-tabs" role="group" aria-label="${isTe ? 'ప్రాంతం' : 'Region'}">${regionTabsHtml}</div>
+        <div class="cat-filter-chips" role="group" aria-label="${isTe ? 'విభాగం' : 'Category'}">${chipsHtml}</div>
+        <p class="dir-result-count" role="status">${filtered.length} ${isTe ? 'కాలిక్యులేటర్లు' : (filtered.length === 1 ? 'calculator' : 'calculators')}</p>
       </div>
       <div class="tools-grid">${cardsHtml}</div>
       ${hasMore ? `<div style="display:flex;justify-content:center;margin-top:1rem;"><button type="button" class="btn-text-action" id="btn-dir-load-more">${lang === 'te' ? `మరిన్ని చూడండి (${filtered.length - dirPageLimit} మిగిలి ఉన్నాయి)` : `Show More (${filtered.length - dirPageLimit} remaining)`}</button></div>` : ''}
@@ -625,14 +680,31 @@
         activeRegionFilter = tab.getAttribute('data-region-tab') || 'all';
         dirPageLimit = 18;
         renderCategoryToolsView();
+        view.querySelector('.dir-region-tab[aria-pressed="true"]')?.focus({ preventScroll: true });
       });
     });
-    document.getElementById('dir-search-input')?.addEventListener('input', (e) => {
-      dirSearchQuery = e.target.value || '';
+    const updateQuery = (event) => {
+      const input = event.target;
+      if (event.isComposing || dirSearchQuery === input.value) return;
+      dirSearchQuery = input.value;
+      const selection = [input.selectionStart, input.selectionEnd];
       dirPageLimit = 18;
       renderCategoryToolsView();
       const inp = document.getElementById('dir-search-input');
-      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      inp?.focus({ preventScroll: true });
+      inp?.setSelectionRange(...selection);
+    };
+    document.getElementById('dir-search-input')?.addEventListener('input', updateQuery);
+    document.getElementById('dir-search-input')?.addEventListener('compositionend', updateQuery);
+    document.getElementById('btn-reset-dir-filters')?.addEventListener('click', () => {
+      dirSearchQuery = '';
+      activeModuleFilter = 'all';
+      activeRegionFilter = 'all';
+      activeCatFilter = 'all';
+      activeSortAz = false;
+      dirPageLimit = 18;
+      renderCategoryToolsView();
+      view.querySelector('#dir-search-input')?.focus();
     });
     document.getElementById('dir-search-input')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -645,18 +717,22 @@
       }
     });
     document.getElementById('btn-dir-load-more')?.addEventListener('click', () => {
+      const nextIndex = dirPageLimit;
       dirPageLimit += 18;
       renderCategoryToolsView();
+      view.querySelectorAll('.tool-card[data-tool]')[nextIndex]?.focus();
     });
     document.getElementById('btn-toggle-az')?.addEventListener('click', () => {
       activeSortAz = !activeSortAz;
       renderCategoryToolsView();
+      view.querySelector('#btn-toggle-az')?.focus({ preventScroll: true });
     });
     view.querySelectorAll('[data-cat-chip]').forEach((chip) => {
       chip.addEventListener('click', () => {
         activeCatFilter = chip.getAttribute('data-cat-chip');
         dirPageLimit = 18;
         renderCategoryToolsView();
+        view.querySelector('.cat-filter-chip[aria-pressed="true"]')?.focus({ preventScroll: true });
       });
     });
     view.querySelectorAll('[data-fav-toggle]').forEach((star) => {
@@ -666,13 +742,14 @@
         if (tid && typeof global.toggleFavorite === 'function') {
           global.toggleFavorite(tid);
           renderCategoryToolsView();
+          const updated = Array.from(view.querySelectorAll('[data-fav-toggle]')).find((button) => button.dataset.favToggle === tid);
+          (updated || view.querySelector('#dir-search-input'))?.focus({ preventScroll: true });
         }
       });
     });
     view.querySelectorAll('.tool-card[data-tool]').forEach((card) => {
-      card.addEventListener('click', () => global.openTool && global.openTool(card.getAttribute('data-tool')));
       card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target === card && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           global.openTool && global.openTool(card.getAttribute('data-tool'));
         }
@@ -688,7 +765,9 @@
     document.body.classList.toggle('dark-theme', isDark);
     document.body.classList.toggle('light-theme', !isDark);
     document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-theme-choice') === valid);
+      const selected = btn.getAttribute('data-theme-choice') === valid;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
     });
   }
 
@@ -700,15 +779,40 @@
     if (lbl) lbl.textContent = `${Math.round(clamped * 100)}%`;
   }
 
+  let settingsTrigger = null;
+
+  function toggleSettings(trigger) {
+    const sheet = document.getElementById('settings-sheet');
+    if (!sheet) return;
+    if (sheet.style.display !== 'none') {
+      closeSettings();
+      return;
+    }
+    settingsTrigger = trigger;
+    sheet.style.display = 'flex';
+    trigger?.setAttribute('aria-expanded', 'true');
+    document.getElementById('btn-settings-close')?.focus();
+  }
+
+  function closeSettings(restoreFocus = true) {
+    const sheet = document.getElementById('settings-sheet');
+    if (!sheet || sheet.style.display === 'none') return false;
+    sheet.style.display = 'none';
+    settingsTrigger?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) settingsTrigger?.focus();
+    settingsTrigger = null;
+    return true;
+  }
+
   function initSettingsSheet() {
     const sheet = document.getElementById('settings-sheet');
-    const openBtns = [document.getElementById('btn-settings-open'), document.getElementById('sidebar-settings-btn')];
-    const closeBtn = document.getElementById('btn-settings-close');
-
-    openBtns.forEach((b) => b?.addEventListener('click', () => {
-      if (sheet) sheet.style.display = sheet.style.display === 'none' ? 'flex' : 'none';
-    }));
-    closeBtn?.addEventListener('click', () => { if (sheet) sheet.style.display = 'none'; });
+    const headerTriggers = document.querySelectorAll('#btn-settings-open, #sidebar-settings-btn, [data-nav="more"]');
+    headerTriggers.forEach((button) => {
+      button.setAttribute('aria-controls', 'settings-sheet');
+      button.setAttribute('aria-expanded', 'false');
+      if (button.dataset.nav !== 'more') button.addEventListener('click', () => toggleSettings(button));
+    });
+    document.getElementById('btn-settings-close')?.addEventListener('click', () => closeSettings());
 
     const savedTheme = localStorage.getItem(STORAGE_KEYS.themeMode) || (document.body.classList.contains('dark-theme') ? 'dark' : 'light');
     applyThemeMode(savedTheme);
@@ -726,17 +830,15 @@
     });
 
     document.getElementById('btn-customize-quick-tiles')?.addEventListener('click', () => {
-      if (sheet) sheet.style.display = 'none';
+      closeSettings(false);
       openQuickTilesPicker();
     });
     document.getElementById('btn-replay-onboarding')?.addEventListener('click', () => {
-      if (sheet) sheet.style.display = 'none';
+      closeSettings(false);
       showOnboarding(1);
     });
     sheet?.querySelectorAll('[data-platform], [data-open-news], #history-toggle-btn, #palette-toggle-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        sheet.style.display = 'none';
-      });
+      btn.addEventListener('click', () => closeSettings(false));
     });
     document.getElementById('btn-quick-tiles-close')?.addEventListener('click', () => {
       const m = document.getElementById('quick-tiles-modal');
@@ -747,17 +849,19 @@
     const sheetBody = sheet?.querySelector('.settings-sheet-body') || sheet?.querySelector('.settings-sheet') || sheet;
     if (sheetBody && !document.getElementById('btn-json-backup')) {
       const backupWrap = document.createElement('div');
-      backupWrap.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px solid var(--card-border);';
+      backupWrap.className = 'settings-group settings-backup';
       backupWrap.innerHTML = `
-        <button type="button" class="settings-chip" id="btn-json-backup" style="flex:1; padding:8px 10px;">💾 Export JSON Backup</button>
-        <label class="settings-chip" style="flex:1; padding:8px 10px; text-align:center; cursor:pointer;">📂 Restore JSON<input type="file" id="inp-json-restore" accept="application/json,.json" style="display:none;"></label>
+        <h4 class="settings-label" data-en="Device backup" data-te="పరికర బ్యాకప్">Device backup</h4>
+        <button type="button" class="settings-chip" id="btn-json-backup" data-en="Export JSON backup" data-te="JSON బ్యాకప్ ఎగుమతి">Export JSON backup</button>
+        <label class="settings-file"><span data-en="Restore JSON backup" data-te="JSON బ్యాకప్ పునరుద్ధరణ">Restore JSON backup</span>
+          <input type="file" id="inp-json-restore" accept="application/json,.json">
+        </label>
       `;
       sheetBody.appendChild(backupWrap);
 
       document.getElementById('btn-json-backup')?.addEventListener('click', () => {
-        const keys = ['omni_history', 'omni_favs', 'agro_farm_records_v1', 'agrocalc_saved_comparisons_v1', 'agro_quick_tiles_v1', 'omni_lang', 'omni_theme', 'omni_color_theme'];
         const dump = { exportedAt: new Date().toISOString(), app: 'AgroCalc', data: {} };
-        keys.forEach((k) => {
+        BACKUP_KEYS.forEach((k) => {
           try {
             const raw = localStorage.getItem(k);
             if (raw !== null) dump.data[k] = raw;
@@ -777,16 +881,34 @@
         const file = e.target.files?.[0];
         if (!file) return;
         try {
+          if (file.size > 5 * 1024 * 1024) throw new Error('Backup is too large.');
           const text = await file.text();
           const parsed = JSON.parse(text);
-          const payload = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-          Object.entries(payload).forEach(([k, v]) => {
-            if (typeof v === 'string') localStorage.setItem(k, v);
-          });
+          const payload = parsed?.data ?? parsed;
+          if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid backup.');
+          const keys = BACKUP_KEYS.filter((key) => Object.hasOwn(payload, key));
+          if (!keys.length || keys.some((key) => typeof payload[key] !== 'string' || (BACKUP_LISTS.has(key)
+            ? !Array.isArray(JSON.parse(payload[key])) : !BACKUP_SETTINGS[key].test(payload[key])))) {
+            throw new Error('Invalid backup values.');
+          }
+          const confirmText = getLang() === 'te' ? 'ఈ బ్యాకప్‌లో ఉన్న రికార్డులతో ప్రస్తుత రికార్డులను మార్చాలా?' : 'Replace current records with the records in this backup?';
+          if (!global.confirm(confirmText)) return;
+          const previous = new Map(keys.map((key) => [key, localStorage.getItem(key)]));
+          try {
+            for (const key of keys) localStorage.setItem(key, payload[key]);
+          } catch (error) {
+            for (const [key, value] of previous) {
+              if (value === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, value);
+            }
+            throw error;
+          }
           global.AgroLegacy?.showToast?.('✓ Backup restored! Reloading...');
           setTimeout(() => global.location?.reload(), 600);
         } catch {
           global.AgroLegacy?.showToast?.('⚠️ Invalid JSON backup file.');
+        } finally {
+          e.target.value = '';
         }
       });
     }
@@ -825,45 +947,77 @@
     const parseAndPrefillAsk = (rawText) => {
       const q = String(rawText || '').trim();
       if (!q) return;
-      const lower = q.toLowerCase();
-      const nums = (q.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+      const lower = q.normalize('NFKC').toLowerCase()
+        .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0x0C66))
+        .replace(/(?<=\d),(?=\d)/g, '');
+      const status = document.getElementById('ask-agro-status');
+      if (status) status.textContent = '';
+      const number = '(-?\\d+(?:\\.\\d+)?)';
+      const units = { lakh: 100000, lac: 100000, crore: 10000000, cr: 10000000, thousand: 1000, k: 1000, 'లక్ష': 100000, 'కోటి': 10000000 };
+      const amountOf = (value, unit) => Number(value) * (units[unit] || 1);
+      const amount = lower.match(new RegExp('^\\s*₹?\\s*' + number + '\\s*(lakhs?|lacs?|crores?|cr\\b|thousand|k\\b|లక్షలు|లక్ష|కోట్లు|కోటి)?'));
+      const principal = amount ? amountOf(amount[1], ({ 'లక్షలు': 'లక్ష', 'కోట్లు': 'కోటి' })[amount[2]] || amount[2]?.replace(/s$/, '')) : NaN;
+      const set = (id, value) => {
+        const field = document.getElementById(id);
+        if (field) field.value = String(value);
+        return field;
+      };
+      const notice = (en, te) => {
+        if (status) status.textContent = getLang() === 'te' ? te : en;
+      };
 
       if (/vaddi|interest|వడ్డీ/.test(lower)) {
+        const rate = lower.match(new RegExp(number + '\\s*(?:rupees?|rs\\.?|రూపాయలు)'));
+        const months = lower.match(new RegExp(number + '\\s*(?:months?\\b|నెలలు|నెల)'));
+        const monthlyRate = Number(rate?.[1]);
+        const duration = Number(months?.[1]);
+        if (!(principal > 0 && Number.isFinite(principal) && monthlyRate > 0 && monthlyRate <= 10 && duration > 0 && Number.isSafeInteger(duration))) {
+          notice('Enter the principal, rupees of interest per ₹100 per month, and whole months. Example: 50000 ki 2 rupees vaddi 8 months.',
+            'అసలు, నెలకు ₹100కి వడ్డీ రూపాయలు, పూర్తి నెలల సంఖ్య నమోదు చేయండి.');
+          return;
+        }
         global.openTool?.('tool-vaddi');
-        setTimeout(() => {
-          const pEl = document.getElementById('v-p');
-          const rEl = document.getElementById('v-r');
-          const mEl = document.getElementById('v-mode');
-          const mdEl = document.getElementById('v-m-direct');
-          if (pEl && nums[0]) pEl.value = String(nums[0]);
-          if (rEl && nums[1] && nums[1] <= 10) rEl.value = String(nums[1]);
-          if (mEl && nums[2]) {
-            mEl.value = 'direct';
-            mEl.dispatchEvent(new Event('change', { bubbles: true }));
-            if (mdEl) mdEl.value = String(nums[2]);
-          }
-          pEl?.dispatchEvent(new Event('input', { bubbles: true }));
-        }, 40);
+        const pEl = set('v-p', principal);
+        set('v-r', monthlyRate);
+        const mode = set('v-mode', 'direct');
+        mode?.dispatchEvent(new Event('change', { bubbles: true }));
+        set('v-m-direct', duration);
+        pEl?.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+      if (/\b(?:emi|loan)\b|రుణ/.test(lower)) {
+        const rate = lower.match(new RegExp(number + '\\s*(?:%|percent\\b|శాతం)'));
+        const tenure = lower.match(new RegExp(number + '\\s*(?:years?\\b|yrs?\\b|సంవత్సరాలు|ఏళ్లు)'));
+        const annualRate = Number(rate?.[1]);
+        const years = Number(tenure?.[1]);
+        if (!(principal > 0 && Number.isFinite(principal) && annualRate >= 0 && annualRate <= 100 && years > 0 && years <= 50 && Number.isInteger(years))) {
+          notice('Enter loan amount, annual interest percent and whole years. Example: 2 lakhs loan 12 percent 3 years EMI.',
+            'రుణ మొత్తం, వార్షిక వడ్డీ శాతం, పూర్తి సంవత్సరాల సంఖ్య నమోదు చేయండి.');
+          return;
+        }
+        global.openTool?.('tool-loan');
+        set('ln-a', principal);
+        set('ln-r', annualRate);
+        set('ln-y', years);
+        set('ln-extra', 0);
         return;
       }
       if (/gunth|gunta|gaja|acre|dharani|land|గుంట|గజ|ఎకర/.test(lower)) {
+        const source = lower.match(new RegExp(number + '\\s*(acre[s]?|gunth?as?|gajam|gajalu|gaja|ఎకరాలు|ఎకరం|గుంటలు|గుంట|గజాలు|గజం)'));
+        if (!source || !(Number(source[1]) > 0 && Number.isFinite(Number(source[1])))) {
+          notice('Enter a positive area and its current unit. Example: 1 acre in guntas.',
+            'ధనాత్మక విస్తీర్ణం మరియు దాని యూనిట్ నమోదు చేయండి. ఉదాహరణకు 1 ఎకరం గుంటల్లో.');
+          return;
+        }
         global.openTool?.('tool-dharani');
-        setTimeout(() => {
-          const vEl = document.getElementById('dh-val');
-          const uEl = document.getElementById('dh-unit');
-          if (vEl && nums[0]) vEl.value = String(nums[0]);
-          if (uEl) {
-            if (/acre|ఎకర/.test(lower)) uEl.value = 'acre';
-            else if (/gaja|గజ/.test(lower)) uEl.value = 'gajam';
-            else uEl.value = 'gunta';
-          }
-        }, 40);
+        set('dh-val', Number(source[1]));
+        set('dh-unit', /acre|ఎకర/.test(source[2]) ? 'acre' : /gaja|గజ/.test(source[2]) ? 'gajam' : 'gunta');
+        set('dh-rate', '');
         return;
       }
       if (/gold|silver|jewel|బంగార/.test(lower)) { global.openTool?.('tool-gold'); return; }
       if (/paddy|rice|వరి/.test(lower)) { global.openTool?.('tool-paddy'); return; }
       if (/fert|urea|dap|ఎరువ/.test(lower)) { global.openTool?.('tool-fertilizer'); return; }
-      if (/emi|loan|రుణ/.test(lower)) { global.openTool?.('tool-loan'); return; }
       if (/cheap|compare|value|పోలిక|చవక/.test(lower)) { global.openTool?.('tool-price-compare'); return; }
       if (/weather|rain|వాతావరణ/.test(lower)) { global.openPlatformSection?.('weather'); return; }
       if (/mandi|cotton|mirchi|మండి/.test(lower)) { global.openPlatformSection?.('mandi'); return; }
@@ -875,6 +1029,22 @@
       }
     };
 
+    document.querySelectorAll('#section-split-bar [data-split]').forEach((button) => {
+      button.addEventListener('click', () => {
+        activeRegionFilter = 'all';
+        dirSearchQuery = '';
+        openCategoryView('all', button.dataset.split);
+      });
+    });
+
+    const askInput = document.getElementById('ask-agro-input');
+    if (askInput) {
+      const syncAskPlaceholder = () => {
+        askInput.placeholder = getLang() === 'te' ? 'ఉదా: 2 రూపాయల వడ్డీ' : 'e.g. 2 rupees vaddi';
+      };
+      syncAskPlaceholder();
+      new MutationObserver(syncAskPlaceholder).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    }
     document.getElementById('ask-agro-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       parseAndPrefillAsk(document.getElementById('ask-agro-input')?.value);
@@ -1074,6 +1244,7 @@
   function wrapToolIntoTwoPanel(toolId) {
     const content = document.getElementById('tool-view-content');
     if (!content) return;
+    mountCalculatorModes(content, toolId);
     const card = content.querySelector('.tool-detail-card, .calc-card');
     if (!card || card.dataset.twoPanelApplied) return;
 
@@ -1118,14 +1289,14 @@
       bc.innerHTML = `
         <nav class="tool-breadcrumbs" aria-label="Breadcrumb">
           <button type="button" class="bc-link" id="bc-home-link">${getLang() === 'te' ? 'హోమ్' : 'Home'}</button>
-          <span>›</span>
+          <span aria-hidden="true">›</span>
           <button type="button" class="bc-link" id="bc-cat-link">${esc(catLabel)}</button>
-          <span>›</span>
-          <span class="bc-current">${esc(toolLabel)}</span>
+          <span aria-hidden="true">›</span>
+          <span class="bc-current" aria-current="page">${esc(toolLabel)}</span>
         </nav>
         <div style="display:flex; gap:0.4rem;">
-          <button type="button" class="btn-text-action" id="btn-tool-reset">${getLang() === 'te' ? 'రీసెట్' : 'Reset'}</button>
-          <button type="button" class="btn-text-action" id="btn-tool-print">${getLang() === 'te' ? 'ప్రింట్' : 'Print'}</button>
+          ${content.querySelector('[data-tool-reset]') ? '' : `<button type="button" class="btn-text-action" id="btn-tool-reset">${getLang() === 'te' ? 'రీసెట్' : 'Reset'}</button>`}
+          ${content.querySelector('[data-export-print]') ? '' : `<button type="button" class="btn-text-action" id="btn-tool-print">${getLang() === 'te' ? 'ప్రింట్' : 'Print'}</button>`}
         </div>
       `;
       content.prepend(bc);
@@ -1138,7 +1309,7 @@
         if (typeof global.openTool === 'function') global.openTool(toolId);
       });
       bc.querySelector('#btn-tool-print')?.addEventListener('click', () => {
-        if (typeof global.print === 'function') global.print();
+        if (global.AgroExports?.collectActiveToolReport(content)) global.print();
       });
     }
 
@@ -1167,9 +1338,6 @@
     const calcBtn = content.querySelector('.calc-panel-left .btn-calc-large, .tool-detail-card .btn-calc-large');
     if (calcBtn && !calcBtn.dataset.liveWired) {
       calcBtn.dataset.liveWired = '1';
-      if (/calculate|లెక్కించు/i.test(calcBtn.textContent || '')) {
-        calcBtn.innerHTML = `<span>💾</span> ${getLang() === 'te' ? 'రికార్డ్ సేవ్ చేయి' : 'Save Record'}`;
-      }
       const leftPanel = content.querySelector('.calc-panel-left') || content;
       leftPanel.querySelectorAll('input, select').forEach((inp) => {
         const triggerLive = () => {
@@ -1195,12 +1363,18 @@
       printMeta.style.display = 'none';
       rightPanel.prepend(printMeta);
 
+      const result = rightPanel.querySelector('.output-card, .result-box, .res-box, .calc-result-card, [id$="-output"]');
+      const hasResult = () => {
+        if (!result || result.hidden || result.dataset.resultValid === 'false' || global.getComputedStyle(result).display === 'none') return false;
+        const value = result.querySelector('.output-hero-val, .res-hero-val, .res-hero-main, .res-main-value, .result-value, .breakdown-val') || result;
+        return /[0-9౦-౯]/.test(value.textContent || '');
+      };
       const rcptBox = document.createElement('div');
       rcptBox.className = 'receipt-tools-bar';
       rcptBox.style.cssText = 'margin-top:10px; padding-top:10px; border-top:1px solid var(--card-border);';
       rcptBox.innerHTML = `
         <details class="surface-subtle" style="padding:8px 10px; margin-bottom:8px;">
-          <summary style="cursor:pointer; font-size:0.8rem; font-weight:700;">🧾 ${isTeLang ? 'రసీదు వివరాలు (ఐచ్ఛికం)' : 'Receipt Slip Details (Optional)'}</summary>
+          <summary style="cursor:pointer; font-size:0.8rem; font-weight:700;">${global.AgroIcons?.render('receipt') || ''} ${isTeLang ? 'రసీదు వివరాలు (ఐచ్ఛికం)' : 'Receipt Slip Details (Optional)'}</summary>
           <div class="form-grid-3" style="margin-top:8px; gap:6px;">
             <input type="text" id="rcpt-party" class="form-control" placeholder="${isTeLang ? 'రైతు / పేరు' : 'Farmer / Party Name'}" style="min-height:38px; font-size:0.82rem;">
             <input type="text" id="rcpt-village" class="form-control" placeholder="${isTeLang ? 'గ్రామం' : 'Village'}" style="min-height:38px; font-size:0.82rem;">
@@ -1208,11 +1382,17 @@
           </div>
         </details>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn-export-pill" id="btn-tool-receipt-png" style="flex:1;">🖼️ ${isTeLang ? 'రసీదు PNG' : 'Receipt PNG'}</button>
-          <button type="button" class="btn-export-pill" id="btn-tool-copy-link" style="flex:1;">🔗 ${isTeLang ? 'లింక్ కాపీ' : 'Copy Link'}</button>
+          <button type="button" class="btn-export-pill" id="btn-tool-receipt-png" style="flex:1;">${global.AgroIcons?.render('receipt') || ''} ${isTeLang ? 'రసీదు PNG' : 'Receipt PNG'}</button>
+          <button type="button" class="btn-export-pill" id="btn-tool-copy-link" style="flex:1;">${global.AgroIcons?.render('share') || ''} ${isTeLang ? 'లింక్ కాపీ' : 'Copy Link'}</button>
         </div>
       `;
       rightPanel.appendChild(rcptBox);
+      const syncResultActions = () => {
+        const valid = hasResult();
+        rcptBox.querySelectorAll('button').forEach(button => { button.disabled = !valid; });
+      };
+      if (result) new MutationObserver(syncResultActions).observe(result, { subtree: true, childList: true, characterData: true, attributes: true });
+      syncResultActions();
 
       const syncPrintMeta = () => {
         const p = document.getElementById('rcpt-party')?.value?.trim() || '';
@@ -1228,6 +1408,7 @@
       syncPrintMeta();
 
       document.getElementById('btn-tool-copy-link')?.addEventListener('click', () => {
+        if (!hasResult()) return;
         const slug = toolId.replace(/^tool-/, '');
         const qs = new URLSearchParams({ tool: slug });
         content.querySelectorAll('.calc-panel-left input[id], .calc-panel-left select[id]').forEach((el) => {
@@ -1239,6 +1420,7 @@
       });
 
       document.getElementById('btn-tool-receipt-png')?.addEventListener('click', async () => {
+        if (!hasResult()) return;
         try {
           const canvas = document.createElement('canvas');
           const rows = Array.from(rightPanel.querySelectorAll('.breakdown-table-row, .breakdown-item')).slice(0, 10);
@@ -1334,7 +1516,7 @@
         const strip = document.createElement('div');
         strip.className = 'related-tools-strip';
         strip.innerHTML = `
-          <div style="font-size:0.82rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;">Related Calculators</div>
+          <div style="font-size:0.82rem;font-weight:800;color:var(--text-muted);">${getLang() === 'te' ? 'ఇతర సంబంధిత లెక్కలు' : 'Related calculators'}</div>
           <div class="related-tools-row">
             ${related.map((r) => `<button type="button" class="cat-filter-chip" data-related-tool="${r.id}">${global.escapeHtml ? global.escapeHtml(r.title) : r.title}</button>`).join('')}
           </div>
@@ -1415,6 +1597,7 @@
         renderQuickTiles();
         renderRecentTools();
         renderCategoryCards();
+        if (document.querySelector('#view-dashboard.is-directory-mode')) renderCategoryToolsView();
         injectShellIcons();
         return res;
       };
@@ -1442,6 +1625,9 @@
       const origOpenTool = global.openTool;
       const wrappedOpen = function (toolId) {
         const res = origOpenTool.apply(this, arguments);
+        setActiveNav(toolId === 'tool-calc' ? 'calc' : 'all-tools');
+        const platform = document.getElementById('view-platform');
+        if (platform) { platform.classList.remove('view-active'); platform.classList.add('view-hidden'); }
         wrapToolIntoTwoPanel(toolId);
         recordRecentTool(toolId);
         return res;
@@ -1454,16 +1640,12 @@
   function initKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) || '';
-      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
-        e.preventDefault();
-        document.getElementById('tool-search')?.focus();
-      } else if (e.key === 'Escape') {
-        const settings = document.getElementById('settings-sheet');
-        if (settings && settings.style.display !== 'none') { settings.style.display = 'none'; return; }
+      if (e.key === 'Escape') {
+        if (closeSettings()) return;
         const onb = document.getElementById('onboarding-modal');
         if (onb && onb.style.display !== 'none') { onb.style.display = 'none'; return; }
         if (global.STATE?.currentTool) {
-          document.getElementById('btn-back-dashboard')?.click();
+          document.getElementById('btn-back-home')?.click();
         }
       } else if (e.key === 'Enter' && tag === 'INPUT' && e.target.closest('#tool-view-content')) {
         const calcBtn = document.querySelector('#tool-view-content .btn-calc-large, #tool-view-content .btn-primary');
@@ -1481,7 +1663,14 @@
     if (searchInput && !searchInput.dataset.compactBound) {
       searchInput.dataset.compactBound = '1';
       searchInput.addEventListener('input', () => {
-        dash.classList.toggle('is-searching', searchInput.value.trim().length > 0);
+        const searching = searchInput.value.trim().length > 0;
+        dash.classList.toggle('is-searching', searching);
+        if (searching && dash.classList.contains('is-directory-mode')) {
+          dash.classList.remove('is-directory-mode');
+          document.getElementById('category-tools-view').style.display = 'none';
+          document.querySelectorAll('#section-split-bar [data-split]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+          setActiveNav('all-tools');
+        }
       });
     }
 
@@ -1503,6 +1692,9 @@
       dash.classList.remove('is-searching', 'is-directory-mode');
       activeRegionFilter = 'all';
       activeCatFilter = 'all';
+      activeModuleFilter = 'all';
+      dirSearchQuery = '';
+      document.querySelectorAll('#section-split-bar [data-split]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
       dirPageLimit = 18;
       setActiveNav('home');
       const catView = document.getElementById('category-tools-view');
@@ -1514,6 +1706,24 @@
   function initCalcShell() {
     if (initCalcShell.__done) return;
     initCalcShell.__done = true;
+    const search = document.getElementById('signature-search');
+    const dashboard = document.getElementById('view-dashboard');
+    const homeSearch = document.getElementById('signature-home-search');
+    const headerSearch = document.getElementById('signature-header-search');
+    if (search && dashboard && homeSearch && headerSearch) {
+      const syncSearchDock = () => {
+        if (!dashboard.isConnected) return;
+        const dockInHeader = dashboard.classList.contains('view-hidden') || dashboard.classList.contains('is-directory-mode');
+        const target = dockInHeader ? headerSearch : homeSearch;
+        if (search.parentElement !== target) {
+          const focused = search.contains(document.activeElement) ? document.activeElement : null;
+          target.appendChild(search);
+          focused?.focus({ preventScroll: true });
+        }
+      };
+      new MutationObserver(syncSearchDock).observe(dashboard, { attributes: true, attributeFilter: ['class'] });
+      syncSearchDock();
+    }
     injectShellIcons();
     renderQuickTiles();
     renderRecentTools();
@@ -1524,28 +1734,14 @@
     hookLanguageAndToolShell();
     initKeyboardShortcuts();
     syncHomeCompactMode();
-
-    document.querySelectorAll('.bottom-nav .nav-item[data-nav]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.getAttribute('data-nav');
-        document.querySelectorAll('.bottom-nav .nav-item').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        if (target === 'home') {
-          document.getElementById('brand-home-btn')?.click();
-        } else if (target === 'tools') {
-          document.getElementById('brand-home-btn')?.click();
-          openCategoryView('all');
-        } else if (target === 'weather' || target === 'mandi' || target === 'live-agri') {
-          global.openPlatformSection && global.openPlatformSection(target);
-        } else if (target === 'farm-manager') {
-          global.openPlatformSection && global.openPlatformSection('farm-manager');
-        } else if (target === 'saved') {
-          document.getElementById('history-toggle-btn')?.click();
-        } else if (target === 'more') {
-          document.getElementById('btn-settings-open')?.click();
-        }
-      });
-    });
+    const openToolId = global.STATE?.currentTool;
+    if (openToolId) setActiveNav(openToolId === 'tool-calc' ? 'calc' : 'all-tools');
+    else if (dashboard?.classList.contains('view-active')) setActiveNav('home');
+    else if (document.querySelector('#view-farmers-news.view-active')) setActiveNav('news');
+    else if (document.querySelector('#view-platform.view-active')) {
+      const view = /^#\/?admin$/i.test(global.location.hash) ? 'admin' : new URLSearchParams(global.location.search).get('view');
+      if (view) setActiveNav(view);
+    }
 
     document.getElementById('btn-hero-explore')?.addEventListener('click', () => openCategoryView('all'));
     document.getElementById('btn-top-dashboard')?.addEventListener('click', () => {
@@ -1619,7 +1815,13 @@
     if (countChip && totalTools > 0) countChip.textContent = `${totalTools} Calculators`;
   }
 
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { CATEGORIES, getToolCategory };
+    return;
+  }
+
   global.AgroShell = {
+    setActiveNav,
     init: initCalcShell,
     CATEGORIES,
     getToolCategory,
@@ -1631,6 +1833,7 @@
     renderCategoryCards,
     applyThemeMode,
     applyFontScale,
+    toggleSettings,
     numberToIndianWords,
     showOnboarding
   };

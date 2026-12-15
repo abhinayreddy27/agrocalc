@@ -23,6 +23,12 @@ function validateHttpUrl(raw: unknown): string {
 export default async (req: Request) => {
   const url = new URL(req.url);
   const path = url.pathname;
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    const origin = req.headers.get("origin");
+    if ((origin && origin !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site") {
+      return jsonResponse({ ok: false, error: "Cross-origin request denied." }, 403, { "Cache-Control": "no-store" });
+    }
+  }
   const db = getOptionalDb();
 
   // 1. Session Status
@@ -34,7 +40,7 @@ export default async (req: Request) => {
       authenticated: Boolean(session),
       role: session?.role ?? null,
       expiresAt: session?.exp ? new Date(session.exp).toISOString() : null,
-    });
+    }, 200, { "Cache-Control": "no-store" });
   }
 
   // 2. Login (Server-side password verification + HMAC HttpOnly cookie)
@@ -57,7 +63,10 @@ export default async (req: Request) => {
       return jsonResponse({ ok: false, error: "Invalid JSON payload" }, 400);
     }
 
-    const password = String(body.password || "");
+    if (!body || typeof body.password !== "string" || body.password.length > 1024) {
+      return jsonResponse({ ok: false, error: "Invalid admin credentials." }, 401, { "Cache-Control": "no-store" });
+    }
+    const password = body.password;
     const role = verifyPasswordAndGetRole(password);
     if (!role) {
       return jsonResponse({ ok: false, error: "Invalid admin credentials." }, 401);
@@ -73,7 +82,7 @@ export default async (req: Request) => {
         token,
       },
       200,
-      { "Set-Cookie": buildSessionCookie(token) }
+      { "Set-Cookie": buildSessionCookie(token), "Cache-Control": "no-store" }
     );
   }
 
@@ -81,6 +90,7 @@ export default async (req: Request) => {
   if (path === "/api/admin/logout" && req.method === "POST") {
     return jsonResponse({ ok: true, authenticated: false }, 200, {
       "Set-Cookie": buildClearCookie(),
+      "Cache-Control": "no-store",
     });
   }
 
@@ -91,8 +101,8 @@ export default async (req: Request) => {
       try {
         const items = await db.sql`SELECT * FROM admin_news ORDER BY created_at DESC LIMIT 50`;
         return jsonResponse({ ok: true, dbConnected: true, items });
-      } catch (err) {
-        return jsonResponse({ ok: true, dbConnected: false, items: [], note: String(err) });
+      } catch {
+        return jsonResponse({ ok: false, dbConnected: false, items: [], error: "Published news is temporarily unavailable." }, 503);
       }
     }
 

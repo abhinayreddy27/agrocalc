@@ -15,6 +15,10 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/tokens.css?v=50">
   <link rel="stylesheet" href="style.css?v=50">
+  <link rel="stylesheet" href="css/workspace.css?v=58">
+  <link rel="stylesheet" href="css/signature.css?v=64">
+  <link rel="stylesheet" href="css/studio.css?v=3">
+  <link rel="stylesheet" href="css/home-widgets.css?v=8">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -26,7 +30,7 @@
   }
   </script>
 </head>
-<body class="light-theme">
+<body class="light-theme agro-workspace signature-app standalone-bullion">
   <div class="app-container">
     <header class="app-header">
       <div class="header-main-bar">
@@ -55,7 +59,7 @@
   <script>
     window.STATE = window.STATE || {
       lang: localStorage.getItem('omni_lang') || 'en',
-      theme: localStorage.getItem('omni_theme') || 'light',
+      theme: localStorage.getItem('agrocalc_theme_mode') || localStorage.getItem('omni_theme') || 'light',
       colorTheme: localStorage.getItem('omni_color_theme') || 'emerald'
     };
     (function () {
@@ -89,13 +93,14 @@
           const next = isDark ? 'dark' : 'light';
           document.documentElement.setAttribute('data-theme', next);
           localStorage.setItem('omni_theme', next);
+          localStorage.setItem('agrocalc_theme_mode', next);
           btn.textContent = isDark ? '☀️' : '🌙';
         };
       }
     })();
   </script>
-  <script src="js/rates.config.js"></script>
-  <script src="js/exports.js"></script>
-  <script defer src="js/bullion.js?v=44"></script>
+  <script src="js/rates.config.js?v=68"></script>
+  <script src="js/exports.js?v=45"></script>
+  <script defer src="js/bullion.js?v=66"></script>
 </body>
 </html>

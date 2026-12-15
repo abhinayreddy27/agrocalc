@@ -9,7 +9,8 @@
     "test:functions": "node tests/functions.test.js",
     "dev": "netlify dev",
     "build": "node scripts/verify-build.js",
-    "build:vite": "vite build --config vite.config.mjs"
+    "build:vite": "vite build --config vite.config.mjs",
+    "dev:local": "node --env-file-if-exists=.env.local scripts/local-server.js"
   },
   "dependencies": {
     "@netlify/database": "^1.0.0",

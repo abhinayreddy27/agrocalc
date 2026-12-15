@@ -1,55 +1,77 @@
-const CACHE_NAME = 'agrocalc-v52';
+const CACHE_NAME = 'agrocalc-v98';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
+  './css/workspace.css?v=58',
+  './css/signature.css?v=70',
+  './css/studio.css?v=3',
+  './css/home-widgets.css?v=8',
   './css/tokens.css?v=51',
   './style.css',
-  './style.css?v=51',
-  './app.js?v=52',
+  './style.css?v=72',
+  './app.js?v=92',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
+  './icons/signature.svg',
   './icons/favicon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './screenshots/screenshot-wide.png',
   './screenshots/screenshot-narrow.png',
   './images/hero-farmer.svg',
+  './images/signature-fields.svg',
   './js/db.js?v=44',
-  './js/rates.config.js?v=44',
+  './js/rates.config.js?v=68',
+  './js/rates.config.js',
   './js/icons.js?v=44',
-  './js/core.js?v=44',
-  './js/exports.js?v=44',
+  './js/core.js?v=79',
+  './js/exports.js?v=45',
+  './js/exports.js',
   './js/agri-tools.js?v=44',
-  './js/extra-tools.js?v=45',
+  './js/extra-tools.js?v=78',
   './js/price-compare.js?v=44',
-  './js/live-agri.js?v=44',
-  './js/farm-manager.js?v=44',
+  './js/live-agri.js?v=75',
+  './js/farm-manager.js?v=78',
   './js/disease-schemes.js?v=44',
-  './js/admin-panel.js?v=44',
-  './js/bullion.js?v=44',
-  './js/platform.js?v=48',
-  './js/calc-shell.js?v=51',
+  './js/admin-panel.js?v=77',
+  './js/bullion.js?v=66',
+  './js/platform.js?v=65',
+  './js/calc-shell.js?v=69',
+  './js/calculator-modes.js?v=56',
+  './calculators/',
+  './css/directory.css?v=1',
+  './js/directory.js?v=1',
+  './about/',
+  './privacy/',
+  './terms/',
+  './contact/',
   './gold-silver-rates.html'
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return Promise.allSettled(
-        STATIC_ASSETS.map((url) => cache.add(url).catch(() => null))
-      );
-    })
-  );
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const entry = new URL('./index.html', self.location.href);
+    const response = await fetch(entry, { cache: 'reload' });
+    if (!response.ok) throw new Error('Application shell unavailable');
+    const html = await response.clone().text();
+    const bundle = [...html.matchAll(/(?:href|src)="([^"]+\.(?:css|js|png|svg|webp)(?:\?[^"]*)?)"/g)]
+      .map((match) => new URL(match[1], entry))
+      .filter((url) => url.origin === self.location.origin)
+      .map((url) => url.href);
+    await cache.put(entry, response);
+    await Promise.all([...new Set(bundle)].map((url) => cache.add(url)));
+    await Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)));
+  })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.filter((key) => key.startsWith('agrocalc-v') && key !== CACHE_NAME).map((key) => caches.delete(key))
       );
     })
   );
@@ -84,18 +106,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network-first with cached index.html offline fallback
+  // Preserve the identity of visited documents during offline navigation.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
-        .then((res) => {
+        .then(async (res) => {
           if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+            try {
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(request, res.clone());
+            } catch {}
           }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(async () => {
+          const cached = await caches.match(request, { cacheName: CACHE_NAME });
+          if (cached) return cached;
+          if (url.pathname === '/' || url.pathname === '/index.html') {
+            const home = await caches.match('./index.html', { cacheName: CACHE_NAME });
+            if (home) return home;
+          }
+          return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page unavailable offline</title><main><h1>Page unavailable offline</h1><p>Reconnect to open this page, or return to your cached calculators.</p><a href="/">Open AgroCalc</a></main></html>', {
+            status: 503,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' }
+          });
+        })
     );
     return;
   }
@@ -104,7 +139,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
     if (url.search && url.search.includes('v=')) {
       event.respondWith(
-        caches.match(request).then((cached) => {
+        caches.match(request, { cacheName: CACHE_NAME }).then((cached) => {
           if (cached) return cached;
           return fetch(request).then((networkRes) => {
             if (networkRes && networkRes.ok) {
@@ -118,7 +153,7 @@ self.addEventListener('fetch', (event) => {
       return;
     }
     event.respondWith(
-      caches.match(request).then((cached) => {
+      caches.match(request, { cacheName: CACHE_NAME }).then((cached) => {
         const net = fetch(request)
           .then((networkRes) => {
             if (networkRes && networkRes.ok) {
@@ -136,7 +171,7 @@ self.addEventListener('fetch', (event) => {
 
   // Static images/icons: cache-first with background revalidation
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, { cacheName: CACHE_NAME }).then((cached) => {
       const fetchPromise = fetch(request)
         .then((networkRes) => {
           if (networkRes && networkRes.ok) {
