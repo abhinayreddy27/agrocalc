@@ -61,6 +61,7 @@
     if (!/^ca-pub-\d{10,}$/.test(publisherId)) return false;
     if (typeof document === 'undefined') return false;
     if (global.location?.pathname?.startsWith('/admin')) return false;
+    if (document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')) return true;
     const s = document.createElement('script');
     s.async = true;
     s.crossOrigin = 'anonymous';

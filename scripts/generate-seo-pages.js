@@ -613,7 +613,9 @@ function renderHead({ lang, title, desc, canonical, altEn, altTe, keywords, sche
   <meta name="google-site-verification" content="${VERIFY_TOKEN}">
   <meta name="agro-ga-id" content="">
   <meta name="agro-clarity-id" content="">
-  <meta name="agro-adsense-id" content="">
+  <meta name="agro-adsense-id" content="ca-pub-4357800227466407">
+  <meta name="google-adsense-account" content="ca-pub-4357800227466407">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4357800227466407" crossorigin="anonymous"></script>
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">
   <meta name="keywords" content="${esc(keywords)}">
