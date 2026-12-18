@@ -536,7 +536,7 @@
 
   function injectPriceCompareCard() {
     if (typeof document === 'undefined') return;
-    const grid = document.querySelector('#view-dashboard .dashboard-category[data-region-group="india"] .tools-grid');
+    const grid = document.querySelector('.dashboard-category[data-region-group="india"] .tools-grid');
     if (!grid) return;
     const isTe = global.STATE?.lang === 'te';
     let card = grid.querySelector('.tool-card[data-open="tool-price-compare"]');
@@ -544,16 +544,17 @@
       card = document.createElement('div');
       card.className = 'tool-card';
       card.setAttribute('data-open', 'tool-price-compare');
-      card.setAttribute('data-cat', 'money');
+      card.setAttribute('data-cat', 'conv');
       card.setAttribute('data-subcat', 'Daily Shopping & Value');
       card.setAttribute('data-keywords', 'price compare cheaper best value groceries rice oil soap thread bogo coupon delivery wastage ధరల పోలిక చవక');
+      const slug = (global.AGRO_SEO_ROUTES && global.AGRO_SEO_ROUTES['tool-price-compare']) || 'price-comparison-calculator';
       card.innerHTML = `
         <div class="tool-card-icon tool-svg-badge"></div>
         <div class="tool-card-info">
           <h4></h4>
           <p></p>
         </div>
-        <span class="arrow-indicator">➔</span>
+        <a href="/${slug}" class="arrow-indicator" data-open="tool-price-compare" aria-label="Open Price Comparison Calculator">➔</a>
       `;
       grid.prepend(card);
     }
@@ -1138,7 +1139,7 @@
       if (toolId !== 'tool-price-compare') return prevOpen.apply(this, arguments);
 
       if (global.STATE) global.STATE.currentTool = 'tool-price-compare';
-      ['view-dashboard', 'view-farmers-news', 'view-platform'].forEach((vid) => {
+      ['view-dashboard', 'view-all-tools', 'view-farmers-news', 'view-platform'].forEach((vid) => {
         const el = document.getElementById(vid);
         if (el) { el.classList.remove('view-active'); el.classList.add('view-hidden'); }
       });
@@ -1155,6 +1156,9 @@
       }
       const content = document.getElementById('tool-view-content');
       if (content) renderPriceCompare(content);
+      if (typeof global.syncFocusedToolHeader === 'function') global.syncFocusedToolHeader('tool-price-compare', isTe ? 'ధరల పోలిక – ఏది చవక?' : 'Price Comparison – Which Is Cheaper?');
+      if (global.AgroCore?.enhanceOpenedTool) global.AgroCore.enhanceOpenedTool('tool-price-compare');
+      if (global.AgroShell?.wrapToolIntoTwoPanel) global.AgroShell.wrapToolIntoTwoPanel('tool-price-compare');
 
       if (global.AgroShell?.recordRecentTool) global.AgroShell.recordRecentTool('tool-price-compare');
       if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });

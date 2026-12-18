@@ -22,7 +22,7 @@
   };
 
   function hideAllMainViews() {
-    ['view-dashboard', 'view-tool-detail', 'view-farmers-news', 'view-platform'].forEach((id) => {
+    ['view-dashboard', 'view-all-tools', 'view-tool-detail', 'view-farmers-news', 'view-platform'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.classList.remove('view-active');
@@ -38,6 +38,7 @@
   function openPlatformSection(sectionId) {
     activePlatformSection = sectionId;
     if (global.STATE) global.STATE.currentTool = null;
+    if (typeof document !== 'undefined' && document.body) document.body.classList.remove('in-calculator-view');
 
     hideAllMainViews();
     const catView = document.getElementById('category-tools-view');
@@ -87,6 +88,20 @@
     });
 
     const isTe = global.STATE?.lang === 'te';
+    const pageMeta = {
+      weather: ['Village Weather', 'గ్రామ వాతావరణం'],
+      'live-agri': ['Village Weather', 'గ్రామ వాతావరణం'],
+      mandi: ['Mandi Prices', 'మండి ధరలు'],
+      'farm-manager': ['My Farm Manager', 'నా ఫామ్ మేనేజర్'],
+      'crop-disease': ['Crop Disease Guide', 'పంట రోగాల గైడ్'],
+      schemes: ['Government Schemes', 'ప్రభుత్వ పథకాలు'],
+      admin: ['Admin Panel', 'అడ్మిన్ ప్యానెల్'],
+      feedback: ['Report / Suggest', 'ఫీడ్‌బ్యాక్']
+    };
+    const mTitle = pageMeta[sectionId];
+    if (mTitle && global.AgroShell?.syncTopPageTitle) {
+      global.AgroShell.syncTopPageTitle(mTitle[0], mTitle[1], 'AgroCalc Farmer & Utility Platform', 'రైతు మరియు ఆర్థిక కాలిక్యులేటర్ ప్లాట్‌ఫామ్');
+    }
     if (sectionId === 'weather' || sectionId === 'live-agri') {
       if (badge) badge.textContent = isTe ? '🌦️ గ్రామ వాతావరణం' : '🌦️ Village Weather';
       if (global.AgroLiveAgri?.renderWeatherView) global.AgroLiveAgri.renderWeatherView(pContent);
@@ -113,22 +128,64 @@
     }
   }
 
+  function closeMobileSheets() {
+    const backdrop = document.getElementById('mobile-sheet-backdrop');
+    const moreSheet = document.getElementById('mobile-more-sheet');
+    const mkSheet = document.getElementById('mobile-markets-sheet');
+    if (backdrop) backdrop.style.display = 'none';
+    if (moreSheet) moreSheet.style.display = 'none';
+    if (mkSheet) mkSheet.style.display = 'none';
+  }
+
+  function openMobileSheet(sheetId) {
+    closeMobileSheets();
+    const backdrop = document.getElementById('mobile-sheet-backdrop');
+    const sheet = document.getElementById(sheetId);
+    if (backdrop) backdrop.style.display = 'block';
+    if (sheet) sheet.style.display = 'block';
+  }
+
   function wirePlatformNavigation() {
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-platform]');
       if (btn) {
         e.preventDefault();
+        closeMobileSheets();
         openPlatformSection(btn.getAttribute('data-platform'));
+      }
+      const openNews = e.target.closest('[data-open-news]');
+      if (openNews) {
+        closeMobileSheets();
       }
     });
 
-    // Ensure bottom-nav items for live-agri & farm-manager open platform views cleanly
+    document.getElementById('mobile-sheet-backdrop')?.addEventListener('click', closeMobileSheets);
+    document.getElementById('btn-close-more-sheet')?.addEventListener('click', closeMobileSheets);
+    document.getElementById('btn-close-markets-sheet')?.addEventListener('click', closeMobileSheets);
+
+    // Ensure bottom-nav 5-item bar works seamlessly (Home, Tools, Markets, My Farm, More)
     document.querySelectorAll('.bottom-nav .nav-item').forEach((item) => {
       const nav = item.getAttribute('data-nav');
       if (nav === 'live-agri' || nav === 'farm-manager') {
-        item.addEventListener('click', () => openPlatformSection(nav));
+        item.addEventListener('click', () => {
+          closeMobileSheets();
+          openPlatformSection(nav);
+        });
+      } else if (nav === 'markets') {
+        item.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          openMobileSheet('mobile-markets-sheet');
+        });
+      } else if (nav === 'more') {
+        item.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          openMobileSheet('mobile-more-sheet');
+        });
       } else {
         item.addEventListener('click', () => {
+          closeMobileSheets();
           const pView = document.getElementById('view-platform');
           if (pView) {
             pView.classList.remove('view-active');
@@ -137,6 +194,28 @@
           activePlatformSection = null;
         });
       }
+    });
+
+    // Wire Mobile More Sheet personal actions
+    document.getElementById('sheet-btn-history')?.addEventListener('click', () => {
+      closeMobileSheets();
+      document.getElementById('history-toggle-btn')?.click();
+    });
+    document.getElementById('sheet-btn-settings')?.addEventListener('click', () => {
+      closeMobileSheets();
+      document.getElementById('btn-settings-open')?.click();
+    });
+    document.getElementById('sheet-btn-favorites')?.addEventListener('click', () => {
+      closeMobileSheets();
+      global.AgroShell?.openFavoritesView?.() || document.getElementById('btn-customize-quick-tiles')?.click();
+    });
+    document.getElementById('sheet-btn-backup')?.addEventListener('click', () => {
+      closeMobileSheets();
+      document.getElementById('btn-open-backup-restore')?.click();
+    });
+    document.getElementById('sheet-btn-compare')?.addEventListener('click', () => {
+      closeMobileSheets();
+      document.getElementById('btn-open-scenario-compare')?.click();
     });
 
     // Ensure region tabs & back buttons hide #view-platform
@@ -210,10 +289,12 @@
     setTxt('#txt-recent-title', isTe ? 'ఇటీవల ఉపయోగించినవి' : 'Recently Used');
     setTxt('#txt-recent-desc', isTe ? 'మీరు ఇటీవల తెరిచిన కాలిక్యులేటర్లు' : 'Quickly resume calculators you opened recently');
     setTxt('#lbl-nav-home', isTe ? 'హోమ్' : 'Home');
-    setTxt('#lbl-nav-tools', isTe ? 'లెక్కలు' : 'Calculators');
-    setTxt('#lbl-nav-rates', isTe ? 'ధరలు' : 'Rates');
+    setTxt('#lbl-nav-tools', isTe ? 'టూల్స్' : 'Tools');
+    setTxt('#lbl-nav-rates', isTe ? 'మార్కెట్లు' : 'Markets');
     setTxt('#lbl-nav-farm', isTe ? 'నా ఫామ్' : 'My Farm');
     setTxt('#lbl-nav-more', isTe ? 'మరిన్ని' : 'More');
+    setTxt('#sw-update-text', isTe ? 'కొత్త AgroCalc అప్‌డేట్ సిద్ధంగా ఉంది' : 'New AgroCalc update ready');
+    setTxt('#btn-sw-reload', isTe ? 'ఇప్పుడే నవీకరించండి' : 'Update Now');
     setTxt('#txt-back-platform', isTe ? 'హోమ్‌కి తిరిగి వెళ్ళండి' : 'Back to All Tools');
     setTxt('#btn-footer-feedback', isTe ? 'తప్పు నివేదించు / కొత్త టూల్ సూచించు' : 'Report Wrong Value / Suggest Calculator');
     setTxt('#footer-privacy-note', isTe
@@ -301,19 +382,38 @@
     }
 
     if (global.navigator?.serviceWorker && typeof global.navigator.serviceWorker.getRegistration === 'function') {
+      let dismissedUpdateVersion = null;
+      let refreshing = false;
+      global.navigator.serviceWorker.addEventListener?.('controllerchange', () => {
+        if (!refreshing) {
+          refreshing = true;
+          global.location?.reload?.();
+        }
+      });
+
       const showUpdateBanner = (worker) => {
+        if (!worker || !global.navigator.serviceWorker.controller) return;
+        const workerId = worker.scriptURL || 'waiting';
+        if (dismissedUpdateVersion === workerId) return;
         const banner = document.getElementById('sw-update-banner');
         const btn = document.getElementById('btn-sw-reload');
+        const dismissBtnSw = document.getElementById('btn-sw-dismiss');
         if (!banner || !btn) return;
-        banner.style.display = 'block';
+        banner.style.display = 'inline-flex';
         btn.onclick = () => {
-          worker?.postMessage({ type: 'SKIP_WAITING' });
-          global.location?.reload?.();
+          banner.style.display = 'none';
+          worker.postMessage({ type: 'SKIP_WAITING' });
         };
+        if (dismissBtnSw) {
+          dismissBtnSw.onclick = () => {
+            dismissedUpdateVersion = workerId;
+            banner.style.display = 'none';
+          };
+        }
       };
       global.navigator.serviceWorker.getRegistration().then((reg) => {
         if (!reg) return;
-        if (reg.waiting) showUpdateBanner(reg.waiting);
+        if (reg.waiting && global.navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if (!nw) return;

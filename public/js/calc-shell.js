@@ -16,59 +16,80 @@
   };
 
   const ROLE_QUICK_TILES = {
-    farmer: ['tool-vaddi', 'tool-dharani', 'tool-gold', 'tool-paddy', 'tool-fertilizer', 'tool-loan', 'tool-kata', 'tool-gst'],
-    shop: ['tool-gst', 'tool-margin', 'tool-discount', 'tool-vaddi', 'tool-gold', 'tool-calc', 'tool-loan', 'tool-words'],
-    student: ['tool-calc', 'tool-percent', 'tool-stats', 'tool-geometry', 'tool-currency', 'tool-unit', 'tool-speed', 'tool-temp']
+    farmer: ['tool-vaddi', 'tool-dharani', 'tool-paddy', 'tool-fertilizer', 'tool-crop-profit', 'tool-gold'],
+    finance: ['tool-loan', 'tool-vaddi', 'tool-gst', 'tool-sip', 'tool-gold', 'tool-margin'],
+    shop: ['tool-gst', 'tool-margin', 'tool-discount', 'tool-vaddi', 'tool-gold', 'tool-calc'],
+    everyday: ['tool-calc', 'tool-percent', 'tool-currency', 'tool-fuel-economy', 'tool-unit', 'tool-bmi'],
+    student: ['tool-calc', 'tool-percent', 'tool-stats', 'tool-geometry', 'tool-currency', 'tool-unit'],
+    all: ['tool-vaddi', 'tool-dharani', 'tool-gold', 'tool-paddy', 'tool-loan', 'tool-gst']
   };
 
   const CATEGORIES = [
     { id: 'farm', en: 'Farm & Crops', te: 'వ్యవసాయం & పంటలు', icon: 'leaf', tone: 'farm' },
-    { id: 'land', en: 'Land & Registration', te: 'భూమి & రిజిస్ట్రేషన్', icon: 'map', tone: 'earth' },
+    { id: 'land', en: 'Land & Property', te: 'భూమి & రిజిస్ట్రేషన్', icon: 'map', tone: 'earth' },
     { id: 'money', en: 'Money & Loans', te: 'డబ్బు & రుణాలు', icon: 'rupee', tone: 'money' },
     { id: 'gold', en: 'Gold & Silver', te: 'బంగారం & వెండి', icon: 'gem', tone: 'gold' },
     { id: 'home', en: 'Home & Construction', te: 'ఇల్లు & నిర్మాణం', icon: 'brick', tone: 'orange' },
-    { id: 'conv', en: 'Everyday', te: 'నిత్య లెక్కలు', icon: 'convert', tone: 'conv' },
+    { id: 'conv', en: 'Everyday & Conversions', te: 'నిత్య లెక్కలు & కొలతలు', icon: 'convert', tone: 'conv' },
     { id: 'health', en: 'Health', te: 'ఆరోగ్యం', icon: 'health', tone: 'health' },
-    { id: 'sci', en: 'Scientific', te: 'సైంటిఫిక్', icon: 'calc', tone: 'conv' }
+    { id: 'sci', en: 'Math & Science', te: 'సైంటిఫిక్ & గణితం', icon: 'calc', tone: 'conv' }
   ];
 
+  // Exact single-category map for all 110 unique calculators (24+7+32+5+14+20+2+6 = 110)
   const TOOL_CATEGORY_MAP = {
-    'tool-vaddi': 'money', 'tool-meter-vaddi': 'money', 'tool-emi': 'money', 'tool-car-loan': 'money',
-    'tool-home-loan': 'money', 'tool-gold-loan': 'money', 'tool-flat-loan': 'money', 'tool-loan': 'money',
-    'tool-mudra': 'money', 'tool-sip': 'money', 'tool-fd': 'money', 'tool-rd': 'money',
-    'tool-bank-rd': 'money', 'tool-po-rd': 'money', 'tool-post-office': 'money', 'tool-ssy': 'money',
-    'tool-ppf': 'money', 'tool-epf': 'money', 'tool-nps': 'money', 'tool-ppf-nps': 'money', 'tool-lumpsum': 'money', 'tool-cagr': 'money',
-    'tool-stepup-sip': 'money', 'tool-swp': 'money', 'tool-hra': 'money', 'tool-gratuity': 'money',
-    'tool-loan-compare': 'money', 'tool-break-even': 'money', 'tool-roi': 'money', 'tool-compound': 'money',
-    'tool-chit': 'money', 'tool-margin': 'money', 'tool-discount': 'conv', 'tool-salary': 'money',
-    'tool-pension': 'money', 'tool-simple-interest': 'money', 'tool-work': 'money',
-    'tool-currency': 'money', 'tool-tip': 'money', 'tool-grocery': 'money', 'tool-multi-buy': 'conv',
-    'tool-restaurant': 'conv', 'tool-group-split': 'conv',
-    'tool-gold': 'gold', 'tool-gold-exchange': 'gold', 'tool-gold-chit': 'gold',
-    'tool-gst': 'gold', 'tool-income-tax': 'gold', 'tool-inflation': 'gold', 'tool-sgb-gold': 'gold',
+    // 1. FARM & CROPS (24)
+    'tool-paddy': 'farm', 'tool-cotton': 'farm', 'tool-mirchi': 'farm', 'tool-kata': 'farm',
+    'tool-fertilizer': 'farm', 'tool-spray': 'farm', 'tool-seed-rate': 'farm', 'tool-irrigation': 'farm',
+    'tool-crop-profit': 'farm', 'tool-crop-calendar': 'farm', 'tool-tractor': 'farm', 'tool-machinery-labour': 'farm',
+    'tool-drip': 'farm', 'tool-kusum-pump': 'farm', 'tool-borewell': 'farm', 'tool-rainwater': 'farm',
+    'tool-compost-pit': 'farm', 'tool-cold-storage': 'farm', 'tool-plant-population': 'farm', 'tool-livestock': 'farm',
+    'tool-dairy': 'farm', 'tool-cattle-feed': 'farm', 'tool-rythu-bharosa': 'farm', 'tool-pmfby-insurance': 'farm',
+
+    // 2. LAND & PROPERTY (7)
     'tool-dharani': 'land', 'tool-land-partition': 'land', 'tool-plot': 'land', 'tool-land-area': 'land',
     'tool-layout': 'land', 'tool-survey': 'land', 'tool-leveling': 'land', 'tool-ts-reg': 'land',
-    'tool-fertilizer': 'farm', 'tool-spray': 'farm', 'tool-paddy': 'farm', 'tool-kata': 'farm',
-    'tool-mirchi': 'farm', 'tool-cotton': 'farm', 'tool-tractor': 'farm', 'tool-drip': 'farm',
-    'tool-borewell': 'farm', 'tool-livestock': 'farm', 'tool-dairy': 'farm', 'tool-cattle-feed': 'farm',
-    'tool-house-tax': 'home', 'tool-agri-loan': 'farm', 'tool-seed-rate': 'farm', 'tool-irrigation': 'farm',
-    'tool-crop-profit': 'farm', 'tool-plant-population': 'farm', 'tool-machinery-labour': 'farm',
-    'tool-rythu-bharosa': 'farm', 'tool-cold-storage': 'farm', 'tool-rainwater': 'farm',
-    'tool-crop-calendar': 'farm', 'tool-kusum-pump': 'farm', 'tool-compost-pit': 'farm',
-    'tool-house': 'home', 'tool-fencing': 'home', 'tool-power': 'home', 'tool-appliances': 'home',
-    'tool-water': 'home', 'tool-brick': 'home', 'tool-concrete': 'home', 'tool-paint': 'home',
-    'tool-tile': 'home', 'tool-tiles': 'home', 'tool-plaster': 'home', 'tool-rebar': 'home',
-    'tool-inverter': 'home', 'tool-electricity': 'home', 'tool-solar': 'home', 'tool-water-bill': 'home',
+    'tool-house-tax': 'land',
+
+    // 3. MONEY & LOANS (32)
+    'tool-vaddi': 'money', 'tool-meter-vaddi': 'money', 'tool-loan': 'money', 'tool-emi': 'money',
+    'tool-flat-loan': 'money', 'tool-mudra': 'money', 'tool-car-loan': 'money', 'tool-home-loan': 'money',
+    'tool-agri-loan': 'money', 'tool-loan-compare': 'money', 'tool-chit': 'money', 'tool-compound': 'money',
+    'tool-simple-interest': 'money', 'tool-sip': 'money', 'tool-stepup-sip': 'money', 'tool-lumpsum': 'money',
+    'tool-cagr': 'money', 'tool-swp': 'money', 'tool-roi': 'money', 'tool-fd': 'money',
+    'tool-rd': 'money', 'tool-bank-rd': 'money', 'tool-po-rd': 'money', 'tool-post-office': 'money',
+    'tool-ssy': 'money', 'tool-ppf': 'money', 'tool-epf': 'money', 'tool-nps': 'money',
+    'tool-ppf-nps': 'money', 'tool-gratuity': 'money', 'tool-hra': 'money', 'tool-salary': 'money',
+    'tool-pension': 'money', 'tool-income-tax': 'money', 'tool-gst': 'money', 'tool-margin': 'money',
+    'tool-break-even': 'money', 'tool-inflation': 'money', 'tool-work': 'money',
+
+    // 4. GOLD & SILVER (5)
+    'tool-gold': 'gold', 'tool-gold-loan': 'gold', 'tool-gold-chit': 'gold',
+    'tool-gold-exchange': 'gold', 'tool-sgb-gold': 'gold',
+
+    // 5. HOME & CONSTRUCTION (14)
+    'tool-house': 'home', 'tool-concrete': 'home', 'tool-fencing': 'home', 'tool-power': 'home',
+    'tool-electricity': 'home', 'tool-solar': 'home', 'tool-appliances': 'home', 'tool-water-bill': 'home',
+    'tool-water': 'home', 'tool-brick': 'home', 'tool-plaster': 'home', 'tool-tile': 'home',
+    'tool-tiles': 'home', 'tool-paint': 'home', 'tool-rebar': 'home', 'tool-inverter': 'home',
     'tool-ac-ton': 'home',
-    'tool-calc': 'sci', 'tool-percent': 'conv', 'tool-percentage': 'conv', 'tool-words': 'conv',
-    'tool-weight': 'conv', 'tool-volume': 'conv', 'tool-temp': 'conv', 'tool-data': 'conv',
-    'tool-storage': 'conv', 'tool-unit': 'conv', 'tool-converter': 'conv', 'tool-speed': 'conv',
-    'tool-fuel': 'conv', 'tool-fuel-economy': 'conv', 'tool-fuel-cost': 'conv', 'tool-time-diff': 'conv',
-    'tool-date-calc': 'conv', 'tool-date-diff': 'conv', 'tool-password': 'conv',
-    'tool-ratio': 'sci', 'tool-fraction-ratio': 'sci', 'tool-number-base': 'sci',
-    'tool-cgpa': 'sci', 'tool-stats': 'sci', 'tool-geometry': 'sci', 'tool-geom': 'sci', 'tool-roman': 'sci',
+
+    // 6. EVERYDAY & CONVERSIONS (20)
+    'tool-currency': 'conv', 'tool-weight': 'conv', 'tool-volume': 'conv', 'tool-temp': 'conv',
+    'tool-speed': 'conv', 'tool-data': 'conv', 'tool-storage': 'conv', 'tool-fuel': 'conv',
+    'tool-fuel-economy': 'conv', 'tool-fuel-cost': 'conv', 'tool-ev-vs-petrol': 'conv',
+    'tool-unit': 'conv', 'tool-converter': 'conv', 'tool-percent': 'conv', 'tool-percentage': 'conv',
+    'tool-discount': 'conv', 'tool-price-compare': 'conv', 'tool-multi-buy': 'conv', 'tool-grocery': 'conv',
+    'tool-tip': 'conv', 'tool-restaurant': 'conv', 'tool-group-split': 'conv', 'tool-time-diff': 'conv',
+    'tool-date-calc': 'conv', 'tool-date-diff': 'conv', 'tool-words': 'conv', 'tool-password': 'conv',
+
+    // 7. HEALTH (2)
     'tool-bmi': 'health', 'tool-bmr': 'health', 'tool-calorie': 'health', 'tool-health': 'health',
-    'tool-water-intake': 'health', 'tool-age': 'health'
+    'tool-water-intake': 'health', 'tool-age': 'health',
+
+    // 8. MATH & SCIENCE (6)
+    'tool-calc': 'sci', 'tool-stats': 'sci', 'tool-geometry': 'sci', 'tool-geom': 'sci',
+    'tool-ratio': 'sci', 'tool-fraction-ratio': 'sci', 'tool-number-base': 'sci',
+    'tool-roman': 'sci', 'tool-cgpa': 'sci', 'tool-cgpa-marks': 'sci'
   };
 
   function getLang() {
@@ -237,17 +258,26 @@
   function getAllToolEntries() {
     const seen = new Set();
     const list = [];
-    document.querySelectorAll('#view-dashboard .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-open], #view-dashboard .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-tool]').forEach((card) => {
+    document.querySelectorAll('.dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-open], .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-tool]').forEach((card) => {
       const id = card.getAttribute('data-open') || card.getAttribute('data-tool');
       if (!id || seen.has(id)) return;
       seen.add(id);
       const titleEl = card.querySelector('.tool-card-info h4, .tool-info h4, h4');
       const descEl = card.querySelector('.tool-card-info p, .tool-info p, p');
       const region = card.closest('.dashboard-category')?.getAttribute('data-region-group') || 'india';
+      const titleKey = titleEl?.getAttribute('data-i18n');
+      const descKey = descEl?.getAttribute('data-i18n');
+      const lang = getLang();
+      const rawTitle = (lang === 'te' && titleKey && global.I18N?.te?.[titleKey]) || (titleEl ? titleEl.textContent.trim() : id);
+      const rawDesc = (lang === 'te' && descKey && global.I18N?.te?.[descKey]) || (descEl ? descEl.textContent.trim() : '');
+      const slug = (global.AGRO_SEO_ROUTES && global.AGRO_SEO_ROUTES[id]) || card.querySelector('a[href]')?.getAttribute('href')?.replace(/^\//, '') || '';
+      const kw = (global.AgroCore?.TOOL_KEYWORDS?.[id]) || card.getAttribute('data-keywords') || '';
       list.push({
         id,
-        title: titleEl ? titleEl.textContent.trim() : id,
-        desc: descEl ? descEl.textContent.trim() : '',
+        slug,
+        title: rawTitle,
+        desc: rawDesc,
+        kw,
         region: region === 'telangana' || region === 'intl' ? region : 'india',
         category: getToolCategory(id),
         iconName: getToolIconName(id)
@@ -308,20 +338,41 @@
     const selected = getSavedQuickTiles().map((id) => byId[id]).filter(Boolean).slice(0, 6);
 
     const tilesHtml = selected.map((t) => {
-      const iconSvg = global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 22 }) : '';
+      const iconSvg = global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 20 }) : '';
       const bi = getCardBilingual(t.id, t.title, t.desc);
       const esc = global.escapeHtml || ((s) => s);
       const mainTitle = lang === 'te' ? bi.teTitle : bi.enTitle;
-      const subHtml = lang === 'te' ? `<span class="popular-en-sub">${esc(bi.enTitle)}</span>` : '';
+      const favIds = (() => {
+        try {
+          return typeof global.getFavorites === 'function' ? global.getFavorites() : JSON.parse(localStorage.getItem('omni_favorites') || '[]');
+        } catch { return []; }
+      })();
+      const isFav = Array.isArray(favIds) && favIds.includes(t.id);
       return `
-        <button type="button" class="quick-tile-card popular-scroll-card" data-open-tool="${t.id}">
-          <span class="quick-tile-icon">${iconSvg}</span>
-          <span class="popular-te-title ${lang === 'te' ? 'te-main' : ''}">${esc(mainTitle)}</span>
-          ${subHtml}
-          <span class="popular-desc">${esc(bi.desc)}</span>
-        </button>
+        <div class="tool-card tool-card-compact quick-tile-card" data-open="${t.id}" data-cat="${t.category}" role="button" tabindex="0">
+          <div class="tool-card-icon tool-svg-badge" data-cat="${t.category}">${iconSvg}</div>
+          <div class="tool-card-info">
+            <h4 class="${lang === 'te' ? 'te-main' : ''}">${esc(mainTitle)}</h4>
+            <p>${esc(bi.desc)}</p>
+          </div>
+          <button type="button" class="card-fav-btn ${isFav ? 'is-fav' : ''}" data-quick-fav="${t.id}" aria-label="${isFav ? 'Remove favorite' : 'Add favorite'}" title="${isFav ? 'Starred' : 'Star'}">${isFav ? '★' : '☆'}</button>
+        </div>
       `;
     }).join('');
+
+    const currentRole = localStorage.getItem(STORAGE_KEYS.role) || 'farmer';
+    const roleOptions = [
+      { id: 'farmer', icon: 'wheat', en: 'Farmer', te: 'రైతు' },
+      { id: 'finance', icon: 'rupee', en: 'Finance', te: 'ఆర్థికం' },
+      { id: 'everyday', icon: 'calc', en: 'Everyday', te: 'నిత్య లెక్కలు' },
+      { id: 'all', icon: 'grid', en: 'All Tools', te: 'అన్ని టూల్స్' }
+    ];
+    const roleChipsHtml = roleOptions.map((r) => `
+      <button type="button" class="role-pill-chip ${currentRole === r.id ? 'active' : ''}" data-home-role="${r.id}">
+        <span class="role-chip-icon">${global.AgroIcons ? global.AgroIcons.render(r.icon, { size: 14 }) : ''}</span>
+        <span>${lang === 'te' ? r.te : r.en}</span>
+      </button>
+    `).join('');
 
     container.innerHTML = `
       <div class="section-head-row">
@@ -333,11 +384,32 @@
           <button type="button" class="btn-text-action" id="btn-popular-view-all">${lang === 'te' ? 'అన్నీ చూడండి' : 'View All'} →</button>
         </div>
       </div>
+      <div class="role-filter-row" role="group" aria-label="Personalize Home Calculators">${roleChipsHtml}</div>
       <div class="quick-tiles-grid popular-scroll-row">${tilesHtml}</div>
     `;
 
+    container.querySelectorAll('[data-home-role]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextRole = btn.getAttribute('data-home-role');
+        localStorage.setItem(STORAGE_KEYS.role, nextRole);
+        const preset = ROLE_QUICK_TILES[nextRole] || ROLE_QUICK_TILES.farmer;
+        localStorage.setItem(STORAGE_KEYS.quickTiles, JSON.stringify(preset.slice(0, 6)));
+        renderQuickTiles();
+      });
+    });
     container.querySelectorAll('[data-open-tool]').forEach((btn) => {
       btn.addEventListener('click', () => global.openTool && global.openTool(btn.getAttribute('data-open-tool')));
+    });
+    container.querySelectorAll('[data-quick-fav]').forEach((star) => {
+      star.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tid = star.getAttribute('data-quick-fav');
+        if (tid && typeof global.toggleFavorite === 'function') {
+          global.toggleFavorite(tid);
+          renderQuickTiles();
+          renderRecentTools();
+        }
+      });
     });
     document.getElementById('btn-open-quick-picker')?.addEventListener('click', openQuickTilesPicker);
     document.getElementById('btn-popular-view-all')?.addEventListener('click', () => openCategoryView('all'));
@@ -347,7 +419,7 @@
     if (!toolId) return;
     try {
       const prev = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]');
-      const next = [toolId, ...(Array.isArray(prev) ? prev.filter((x) => x !== toolId) : [])].slice(0, 3);
+      const next = [toolId, ...(Array.isArray(prev) ? prev.filter((x) => x !== toolId) : [])].slice(0, 6);
       localStorage.setItem(STORAGE_KEYS.recentTools, JSON.stringify(next));
       renderRecentTools();
     } catch { /* ignore */ }
@@ -357,52 +429,67 @@
     const sec = document.getElementById('recent-tools-section');
     if (!sec) return;
     let ids = [];
+    let favIds = [];
+    try { ids = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]'); } catch { ids = []; }
     try {
-      ids = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]');
-    } catch { ids = []; }
-    if (!Array.isArray(ids) || ids.length === 0) {
-      sec.style.display = 'none';
-      sec.innerHTML = '';
-      return;
-    }
+      favIds = typeof global.getFavorites === 'function' ? global.getFavorites() : JSON.parse(localStorage.getItem('omni_favorites') || '[]');
+    } catch { favIds = []; }
+    const combinedIds = Array.from(new Set([...(Array.isArray(favIds) ? favIds.slice(0, 3) : []), ...(Array.isArray(ids) ? ids.slice(0, 3) : [])])).slice(0, 6);
     const tools = getAllToolEntries();
     const byId = Object.fromEntries(tools.map((t) => [t.id, t]));
-    const items = ids.slice(0, 3).map((id) => byId[id]).filter(Boolean);
+    const items = combinedIds.map((id) => byId[id]).filter(Boolean);
+    const lang = getLang();
     if (items.length === 0) {
-      const lang = getLang();
       sec.style.display = 'block';
       sec.innerHTML = `
         <div class="section-head-row">
-          <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి' : 'Recently Used'}</h3>
+          <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి &amp; ఇష్టమైనవి' : 'Recently Used &amp; Favorites'}</h3>
+          <button type="button" class="btn-text-action" id="btn-recent-open-fav">${lang === 'te' ? 'అన్నీ చూడండి' : 'Browse All'} →</button>
         </div>
-        <div class="surface-subtle" style="padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <span style="font-size:0.86rem; color:var(--muted);">${global.AgroIcons ? global.AgroIcons.render('calc', { size: 18 }) : ''} ${lang === 'te' ? 'మీరు ఇటీవల వాడిన కాలిక్యులేటర్లు ఇక్కడ కనిపిస్తాయి.' : 'Your recently used calculators will appear here.'}</span>
-          <button type="button" class="btn-text-action" data-recent-open="tool-vaddi">${lang === 'te' ? 'వడ్డీ లెక్కించు →' : 'Try Vaddi Calculator →'}</button>
+        <div class="surface-subtle" style="padding:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-radius:12px;">
+          <span style="font-size:0.86rem; color:var(--muted);">${lang === 'te' ? 'మీరు వాడిన లేదా స్టార్ (☆) చేసిన కాలిక్యులేటర్లు ఇక్కడ కనిపిస్తాయి.' : 'Star (☆) favorites or open any calculator to pin it here for one-tap access.'}</span>
+          <button type="button" class="btn-text-action" data-recent-open="tool-vaddi">${lang === 'te' ? 'వడ్డీ లెక్కించు →' : 'Open Vaddi Calculator →'}</button>
         </div>
       `;
-      sec.querySelectorAll('[data-recent-open]').forEach((b) => {
-        b.addEventListener('click', () => global.openTool && global.openTool(b.getAttribute('data-recent-open')));
-      });
+      sec.querySelectorAll('[data-recent-open]').forEach((b) => b.addEventListener('click', () => global.openTool?.(b.getAttribute('data-recent-open'))));
+      sec.querySelector('#btn-recent-open-fav')?.addEventListener('click', () => openCategoryView('all'));
       return;
     }
-    const lang = getLang();
     const esc = global.escapeHtml || ((s) => s);
+    const favSet = new Set(Array.isArray(favIds) ? favIds : []);
     sec.style.display = 'block';
     sec.innerHTML = `
       <div class="section-head-row">
-        <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి' : 'Recently Used'}</h3>
+        <h3 class="section-head-title">${lang === 'te' ? 'ఇటీవల వాడినవి &amp; ఇష్టమైనవి' : 'Recently Used &amp; Favorites'}</h3>
+        <button type="button" class="btn-text-action" id="btn-recent-open-fav">${lang === 'te' ? 'ఇష్టమైనవి' : 'Favorites'} →</button>
       </div>
-      <div class="recent-3-grid">
-        ${items.map((t) => `
-          <button type="button" class="recent-mini-card" data-recent-open="${t.id}">
-            <span class="quick-tile-icon">${global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 18 }) : ''}</span>
-            <span class="recent-mini-title">${esc(t.title)}</span>
-          </button>
-        `).join('')}
+      <div class="tools-grid">
+        ${items.map((t) => {
+          const isFav = favSet.has(t.id);
+          return `
+            <div class="tool-card tool-card-compact quick-tile-card" data-open="${t.id}" data-cat="${t.category}" role="button" tabindex="0">
+              <div class="tool-card-icon tool-svg-badge" data-cat="${t.category}">${global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 20 }) : ''}</div>
+              <div class="tool-card-info">
+                <h4>${esc(t.title)}</h4>
+                <p>${esc(t.desc)}</p>
+              </div>
+              <button type="button" class="card-fav-btn ${isFav ? 'is-fav' : ''}" data-recent-fav="${t.id}" aria-label="${isFav ? 'Remove favorite' : 'Add favorite'}">${isFav ? '★' : '☆'}</button>
+            </div>
+          `;
+        }).join('')}
       </div>
     `;
-    sec.querySelectorAll('[data-recent-open]').forEach((b) => {
-      b.addEventListener('click', () => global.openTool && global.openTool(b.getAttribute('data-recent-open')));
+    sec.querySelector('#btn-recent-open-fav')?.addEventListener('click', () => openCategoryView('favorites'));
+    sec.querySelectorAll('[data-recent-fav]').forEach((star) => {
+      star.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tid = star.getAttribute('data-recent-fav');
+        if (tid && typeof global.toggleFavorite === 'function') {
+          global.toggleFavorite(tid);
+          renderRecentTools();
+          renderQuickTiles();
+        }
+      });
     });
   }
 
@@ -509,33 +596,61 @@
     }
   }
 
-  let activeRegionFilter = 'all';
-  let activeCatFilter = 'all';
+  let activeScopeTab = 'all'; // 'all' | 'favorites' | 'recent'
+  let activeCatFilter = 'all'; // 'all' | category id
   let activeSortAz = false;
   let dirSearchQuery = '';
-  let dirPageLimit = 18;
+  let dirViewMode = (() => {
+    try { return localStorage.getItem('agrocalc_dir_view') === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
+  })();
+  let lastViewContext = { view: 'home', cat: 'all', scope: 'all', query: '', scrollY: 0 };
 
-  function openCategoryView(catId) {
-    activeCatFilter = catId || 'all';
-    dirPageLimit = 18;
+  function syncTopPageTitle(titleEn, titleTe, subEn, subTe) {
+    const lang = getLang();
+    const tEl = document.getElementById('txt-banner-title');
+    const sEl = document.getElementById('txt-banner-sub');
+    if (tEl) tEl.textContent = lang === 'te' ? (titleTe || titleEn) : titleEn;
+    if (sEl) sEl.textContent = lang === 'te' ? (subTe || subEn) : subEn;
+  }
+
+  function openCategoryView(catId, opts = {}) {
+    if (!opts.keepFilter) {
+      const req = catId || 'all';
+      if (req === 'favorites' || req === 'recent') {
+        activeScopeTab = req;
+        activeCatFilter = 'all';
+      } else {
+        activeScopeTab = opts.scope || 'all';
+        activeCatFilter = req;
+      }
+    }
+    if (typeof opts.query === 'string') dirSearchQuery = opts.query;
     global.AgroPlatform?.clearActiveSection?.();
     if (global.STATE) global.STATE.currentTool = null;
-    ['view-tool-detail', 'view-farmers-news', 'view-platform'].forEach((id) => {
+    if (typeof document !== 'undefined' && document.body) document.body.classList.remove('in-calculator-view');
+
+    ['view-dashboard', 'view-tool-detail', 'view-farmers-news', 'view-platform'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) { el.classList.remove('view-active'); el.classList.add('view-hidden'); }
     });
-    const dash = document.getElementById('view-dashboard');
-    if (dash) {
-      dash.classList.remove('view-hidden');
-      dash.classList.add('view-active', 'is-directory-mode');
-      dash.classList.remove('is-searching');
+    const allView = document.getElementById('view-all-tools');
+    if (allView) {
+      allView.classList.remove('view-hidden');
+      allView.classList.add('view-active');
     }
     setActiveNav('all-tools');
+    syncTopPageTitle('All Calculators', 'అన్ని కాలిక్యులేటర్లు', 'Browse organized by category, favorites & purpose', 'విభాగాలు మరియు అవసరాల వారీగా వెతకండి');
+    lastViewContext = { view: 'all-tools', cat: activeCatFilter, scope: activeScopeTab, query: dirSearchQuery, scrollY: opts.scrollY || 0 };
+
     const view = document.getElementById('category-tools-view');
     if (!view) return;
     renderCategoryToolsView();
     view.style.display = 'block';
-    if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+    if (opts.restoreScroll && opts.scrollY) {
+      setTimeout(() => global.scrollTo?.({ top: opts.scrollY, behavior: 'auto' }), 10);
+    } else if (typeof global.scrollTo === 'function') {
+      global.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }
 
   function renderCategoryToolsView() {
@@ -543,6 +658,9 @@
     if (!view) return;
     const lang = getLang();
     const tools = getAllToolEntries();
+    const countsByCat = {};
+    tools.forEach((t) => { countsByCat[t.category] = (countsByCat[t.category] || 0) + 1; });
+
     let favIds = [];
     let recentIds = [];
     try {
@@ -553,107 +671,165 @@
     try { recentIds = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentTools) || '[]'); } catch {}
 
     let filtered = tools.slice();
-    if (activeRegionFilter !== 'all') {
-      filtered = filtered.filter((t) => t.region === activeRegionFilter);
-    }
-    if (activeCatFilter === 'favorites') {
+    if (activeScopeTab === 'favorites') {
       const fSet = new Set(favIds);
       filtered = filtered.filter((t) => fSet.has(t.id));
-    } else if (activeCatFilter === 'recent') {
-      const rSet = new Set(recentIds);
-      filtered = filtered.filter((t) => rSet.has(t.id));
-    } else if (activeCatFilter !== 'all') {
+    } else if (activeScopeTab === 'recent') {
+      const orderMap = new Map(recentIds.map((id, idx) => [id, idx]));
+      filtered = filtered.filter((t) => orderMap.has(t.id)).sort((a, b) => orderMap.get(a.id) - orderMap.get(b.id));
+    }
+
+    if (activeCatFilter !== 'all') {
       filtered = filtered.filter((t) => t.category === activeCatFilter);
     }
 
     if (dirSearchQuery.trim()) {
-      const q = dirSearchQuery.toLowerCase().trim();
-      filtered = filtered.filter((t) => `${t.title} ${t.desc} ${t.id}`.toLowerCase().includes(q));
+      const q = dirSearchQuery.trim();
+      if (global.AgroCore?.rankToolSearch) {
+        filtered = global.AgroCore.rankToolSearch(filtered, q).map((r) => r.item);
+      } else {
+        const ql = q.toLowerCase();
+        filtered = filtered.filter((t) => t.title.toLowerCase().includes(ql) || (t.kw || '').toLowerCase().includes(ql));
+      }
     }
 
-    if (activeSortAz) filtered.sort((a, b) => a.title.localeCompare(b.title));
+    if (activeSortAz && !dirSearchQuery.trim()) filtered.sort((a, b) => a.title.localeCompare(b.title));
 
-    const regionTabsHtml = [
-      { id: 'all', label: lang === 'te' ? 'అన్నీ (All)' : 'All Tools' },
-      { id: 'telangana', label: lang === 'te' ? 'తెలంగాణ & రైతు' : 'Telangana & Farm' },
-      { id: 'india', label: lang === 'te' ? 'భారతదేశం' : 'All-India' },
-      { id: 'intl', label: lang === 'te' ? 'యూనివర్సల్' : 'Universal' }
-    ].map((r) => `<button type="button" class="dir-region-tab ${activeRegionFilter === r.id ? 'active' : ''}" data-region-tab="${r.id}">${r.label}</button>`).join('');
-
-    const chipsHtml = [
-      { id: 'all', label: lang === 'te' ? 'అన్ని విభాగాలు' : 'All Categories' },
-      { id: 'favorites', label: lang === 'te' ? 'ఇష్టమైనవి' : 'Favourites' },
-      { id: 'recent', label: lang === 'te' ? 'ఇటీవలి' : 'Recently Used' },
-      ...CATEGORIES.map((c) => ({ id: c.id, label: lang === 'te' ? c.te : c.en }))
-    ].map((c) => `<button type="button" class="cat-filter-chip ${activeCatFilter === c.id ? 'active' : ''}" data-cat-chip="${c.id}">${c.label}</button>`).join('');
-
-    const visibleSlice = filtered.slice(0, dirPageLimit);
+    const esc = global.escapeHtml || ((s) => String(s ?? ''));
     const favSet = new Set(favIds);
-    const cardsHtml = visibleSlice.length ? visibleSlice.map((t) => {
-      const iconSvg = global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 22 }) : '';
-      const escTitle = global.escapeHtml ? global.escapeHtml(t.title) : t.title;
-      const escDesc = global.escapeHtml ? global.escapeHtml(t.desc) : t.desc;
+
+    const buildCard = (t) => {
+      const iconSvg = global.AgroIcons ? global.AgroIcons.render(t.iconName, { size: 19 }) : '';
       const isFav = favSet.has(t.id);
+      const hrefAttr = t.slug ? `/${t.slug}` : `./?tool=${t.id.replace(/^tool-/, '')}`;
       return `
-        <div class="tool-card" data-open="${t.id}" data-tool="${t.id}" data-cat="${t.category}" role="button" tabindex="0">
+        <div class="tool-card ${dirViewMode === 'list' ? 'is-list-item' : ''}" data-open="${t.id}" data-tool="${t.id}" data-cat="${t.category}" role="button" tabindex="0">
           <div class="tool-card-icon tool-svg-badge" data-cat="${t.category}">${iconSvg}</div>
           <div class="tool-card-info tool-info">
-            <h4>${escTitle}</h4>
-            <p>${escDesc}</p>
+            <h4><a href="${hrefAttr}" class="tool-card-title-link" data-open="${t.id}">${esc(t.title)}</a></h4>
+            <p>${esc(t.desc)}</p>
           </div>
           <button type="button" class="card-fav-btn ${isFav ? 'is-fav' : ''}" data-fav-toggle="${t.id}" aria-label="${isFav ? 'Remove favorite' : 'Add favorite'}" title="${isFav ? 'Starred (Click to remove)' : 'Star this tool'}">${isFav ? '★' : '☆'}</button>
         </div>
       `;
-    }).join('') : `<div style="padding:1.25rem;color:var(--text-muted);">${lang === 'te' ? 'కాలిక్యులేటర్లు కనుగొనబడలేదు.' : 'No matching calculators found.'}</div>`;
+    };
 
-    const hasMore = filtered.length > dirPageLimit;
+    let bodyHtml = '';
+    if (!filtered.length) {
+      bodyHtml = `
+        <div class="dir-empty-state">
+          <div style="font-size:1rem; font-weight:700; color:var(--ink);">${lang === 'te' ? 'సరిపోయే కాలిక్యులేటర్లు లేవు' : 'No matching calculators found'}</div>
+          <p style="font-size:0.86rem; color:var(--muted); margin:4px 0 12px;">${lang === 'te' ? 'వడ్డీ, ధరణి, బంగారం, EMI లేదా ఎరువులు ప్రయత్నించండి.' : 'Try searching Vaddi, Gunta, Paddy, Gold, GST, or EMI — or reset filters.'}</p>
+          <button type="button" class="btn-text-action" id="btn-dir-reset-filters">${lang === 'te' ? 'ఫిల్టర్లు రీసెట్ చేయి' : 'Reset Filters'}</button>
+        </div>
+      `;
+    } else if (activeScopeTab === 'all' && activeCatFilter === 'all' && !dirSearchQuery.trim() && !activeSortAz) {
+      // Grouped by clean 8 categories with zero duplicates
+      bodyHtml = CATEGORIES.map((cat) => {
+        const groupItems = filtered.filter((t) => t.category === cat.id);
+        if (!groupItems.length) return '';
+        const catTitle = lang === 'te' ? cat.te : cat.en;
+        return `
+          <section class="dir-cat-group" data-cat-group="${cat.id}">
+            <div class="dir-cat-head">
+              <span class="dir-cat-dot" data-cat="${cat.id}"></span>
+              <h3>${esc(catTitle)}</h3>
+              <span class="dir-cat-count">${groupItems.length}</span>
+            </div>
+            <div class="tools-grid ${dirViewMode === 'list' ? 'is-list-view' : ''}">${groupItems.map(buildCard).join('')}</div>
+          </section>
+        `;
+      }).join('');
+    } else {
+      bodyHtml = `<div class="tools-grid ${dirViewMode === 'list' ? 'is-list-view' : ''}">${filtered.map(buildCard).join('')}</div>`;
+    }
+
+    const isFiltering = Boolean(dirSearchQuery.trim() || activeCatFilter !== 'all' || activeScopeTab !== 'all');
+    const favCount = favIds.filter((id) => tools.some((t) => t.id === id)).length;
+    const scopeHtml = [
+      { id: 'all', en: 'All', te: 'అన్నీ' },
+      { id: 'favorites', en: favCount ? `Favorites (${favCount})` : 'Favorites', te: favCount ? `ఇష్టమైనవి (${favCount})` : 'ఇష్టమైనవి' },
+      { id: 'recent', en: 'Recent', te: 'ఇటీవలి' }
+    ].map((s) => `<button type="button" class="dir-scope-pill ${activeScopeTab === s.id ? 'active' : ''}" data-scope-tab="${s.id}" role="tab" aria-selected="${activeScopeTab === s.id}">${lang === 'te' ? s.te : s.en}</button>`).join('');
+
+    const catOptionsHtml = `<option value="all">${lang === 'te' ? 'అన్ని విభాగాలు' : 'All Categories'}</option>` +
+      CATEGORIES.map((c) => `<option value="${c.id}" ${activeCatFilter === c.id ? 'selected' : ''}>${esc(lang === 'te' ? c.te : c.en)} (${countsByCat[c.id] || 0})</option>`).join('');
+
+    const gridIcon = global.AgroIcons ? global.AgroIcons.render('grid', { size: 17 }) : '⊞';
+    const listIcon = global.AgroIcons ? global.AgroIcons.render('list', { size: 17 }) : '☰';
+    const sortIcon = global.AgroIcons ? global.AgroIcons.render('sort', { size: 15 }) : '⇅';
+
+    const filterMetaHtml = isFiltering
+      ? `<div class="dir-filter-meta">
+           ${dirSearchQuery.trim() ? `<span class="dir-active-query-pill" id="dir-active-query-pill">“${esc(dirSearchQuery.trim())}” <button type="button" class="dir-active-query-clear" id="btn-dir-clear-query" aria-label="Clear active search">✕</button></span>` : ''}
+           <span class="dir-match-status" aria-live="polite">${filtered.length} ${lang === 'te' ? 'సరిపోలాయి' : 'matching'}</span>
+         </div>`
+      : '';
+
     view.innerHTML = `
-      <div class="cat-view-toolbar">
-        <div class="cat-view-top" style="flex-wrap:wrap; gap:0.65rem;">
-          <button type="button" class="btn-text-action dir-home-back" id="btn-close-cat-view">← ${lang === 'te' ? 'హోమ్' : 'Home'}</button>
-          <div class="dir-region-tabs" role="tablist" aria-label="Region scope">${regionTabsHtml}</div>
-          <div style="display:flex;gap:0.5rem;align-items:center;margin-left:auto;flex-wrap:wrap;">
-            <input type="text" id="dir-search-input" class="form-control" style="max-width:240px; min-height:40px !important; padding:0.35rem 0.75rem;" value="${global.escapeHtml ? global.escapeHtml(dirSearchQuery) : dirSearchQuery}" placeholder="${lang === 'te' ? 'డైరెక్టరీలో వెతకండి...' : 'Filter directory...'}">
-            <span style="font-size:0.84rem;font-weight:700;color:var(--text-muted);">${filtered.length} ${lang === 'te' ? 'టూల్స్' : 'calculators'}</span>
-            <button type="button" class="btn-text-action" id="btn-toggle-az">${activeSortAz ? 'A–Z ✓' : 'Sort A–Z'}</button>
+      <div class="dir-page-header">
+        <div class="dir-toolbar-top">
+          <div class="dir-scope-group" role="tablist" aria-label="Filter scope">${scopeHtml}</div>
+          ${filterMetaHtml}
+        </div>
+        <div class="dir-controls-row">
+          <select id="dir-cat-select" class="dir-select" aria-label="Filter by category">${catOptionsHtml}</select>
+          <button type="button" class="dir-sort-btn ${activeSortAz ? 'active' : ''}" id="btn-toggle-az" aria-pressed="${activeSortAz}" aria-label="${lang === 'te' ? 'అక్షర క్రమం A–Z' : 'Sort A to Z'}">
+            ${sortIcon}
+            <span>A–Z</span>
+          </button>
+          <div class="dir-view-toggle" role="group" aria-label="${lang === 'te' ? 'వ్యూ మారు' : 'Switch layout view'}">
+            <button type="button" class="view-mode-btn ${dirViewMode === 'grid' ? 'active' : ''}" data-dir-mode="grid" aria-label="Grid view" aria-pressed="${dirViewMode === 'grid'}" title="Grid View">${gridIcon}</button>
+            <button type="button" class="view-mode-btn ${dirViewMode === 'list' ? 'active' : ''}" data-dir-mode="list" aria-label="List view" aria-pressed="${dirViewMode === 'list'}" title="List View">${listIcon}</button>
           </div>
         </div>
-        <div class="cat-filter-chips">${chipsHtml}</div>
       </div>
-      <div class="tools-grid">${cardsHtml}</div>
-      ${hasMore ? `<div style="display:flex;justify-content:center;margin-top:1rem;"><button type="button" class="btn-text-action" id="btn-dir-load-more">${lang === 'te' ? `మరిన్ని చూడండి (${filtered.length - dirPageLimit} మిగిలి ఉన్నాయి)` : `Show More (${filtered.length - dirPageLimit} remaining)`}</button></div>` : ''}
+
+      <div class="dir-results-wrap">${bodyHtml}</div>
     `;
 
     document.getElementById('btn-close-cat-view')?.addEventListener('click', () => {
       document.getElementById('brand-home-btn')?.click();
     });
-    view.querySelectorAll('[data-region-tab]').forEach((tab) => {
+    document.getElementById('btn-dir-reset-filters')?.addEventListener('click', () => {
+      activeScopeTab = 'all';
+      activeCatFilter = 'all';
+      activeSortAz = false;
+      dirSearchQuery = '';
+      const hdrInp = document.getElementById('tool-search');
+      if (hdrInp) hdrInp.value = '';
+      const hdrClr = document.getElementById('clear-search');
+      if (hdrClr) hdrClr.style.display = 'none';
+      renderCategoryToolsView();
+    });
+    document.getElementById('btn-dir-clear-query')?.addEventListener('click', () => {
+      dirSearchQuery = '';
+      lastViewContext.query = '';
+      const hdrInp = document.getElementById('tool-search');
+      if (hdrInp) {
+        hdrInp.value = '';
+        hdrInp.focus();
+      }
+      const hdrClr = document.getElementById('clear-search');
+      if (hdrClr) hdrClr.style.display = 'none';
+      renderCategoryToolsView();
+    });
+    view.querySelectorAll('[data-scope-tab]').forEach((tab) => {
       tab.addEventListener('click', () => {
-        activeRegionFilter = tab.getAttribute('data-region-tab') || 'all';
-        dirPageLimit = 18;
+        activeScopeTab = tab.getAttribute('data-scope-tab') || 'all';
         renderCategoryToolsView();
       });
     });
-    document.getElementById('dir-search-input')?.addEventListener('input', (e) => {
-      dirSearchQuery = e.target.value || '';
-      dirPageLimit = 18;
+    document.getElementById('dir-cat-select')?.addEventListener('change', (e) => {
+      activeCatFilter = e.target.value || 'all';
       renderCategoryToolsView();
-      const inp = document.getElementById('dir-search-input');
-      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
-    document.getElementById('dir-search-input')?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        const firstCard = view.querySelector('.tool-card[data-open]');
-        if (firstCard) {
-          e.preventDefault();
-          const id = firstCard.getAttribute('data-open');
-          if (id && typeof global.openTool === 'function') global.openTool(id);
-        }
-      }
-    });
-    document.getElementById('btn-dir-load-more')?.addEventListener('click', () => {
-      dirPageLimit += 18;
-      renderCategoryToolsView();
+    view.querySelectorAll('[data-dir-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        dirViewMode = btn.getAttribute('data-dir-mode') === 'list' ? 'list' : 'grid';
+        try { localStorage.setItem('agrocalc_dir_view', dirViewMode); } catch {}
+        renderCategoryToolsView();
+      });
     });
     document.getElementById('btn-toggle-az')?.addEventListener('click', () => {
       activeSortAz = !activeSortAz;
@@ -661,8 +837,7 @@
     });
     view.querySelectorAll('[data-cat-chip]').forEach((chip) => {
       chip.addEventListener('click', () => {
-        activeCatFilter = chip.getAttribute('data-cat-chip');
-        dirPageLimit = 18;
+        activeCatFilter = chip.getAttribute('data-cat-chip') || 'all';
         renderCategoryToolsView();
       });
     });
@@ -673,18 +848,11 @@
         if (tid && typeof global.toggleFavorite === 'function') {
           global.toggleFavorite(tid);
           renderCategoryToolsView();
+          renderRecentTools();
         }
       });
     });
-    view.querySelectorAll('.tool-card[data-tool]').forEach((card) => {
-      card.addEventListener('click', () => global.openTool && global.openTool(card.getAttribute('data-tool')));
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          global.openTool && global.openTool(card.getAttribute('data-tool'));
-        }
-      });
-    });
+    global.AgroCore?.ensureAccessibleForms?.(view);
   }
 
   function applyThemeMode(mode) {
@@ -825,12 +993,11 @@
         document.querySelectorAll('[data-side-nav]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         if (target === 'home') {
-          const catView = document.getElementById('category-tools-view');
-          if (catView) catView.style.display = 'none';
           document.getElementById('brand-home-btn')?.click();
         } else if (target === 'all-tools') {
-          document.getElementById('brand-home-btn')?.click();
           openCategoryView('all');
+        } else if (target === 'loans') {
+          openCategoryView('money');
         } else if (target === 'calc') {
           global.openTool && global.openTool('tool-calc');
         } else if (target === 'news') {
@@ -843,8 +1010,7 @@
     document.getElementById('sidebar-home-btn')?.addEventListener('click', () => document.getElementById('brand-home-btn')?.click());
     document.getElementById('sidebar-history-btn')?.addEventListener('click', () => document.getElementById('history-toggle-btn')?.click());
     document.getElementById('sidebar-favorites-btn')?.addEventListener('click', () => {
-      document.getElementById('brand-home-btn')?.click();
-      setTimeout(() => openCategoryView('favorites'), 20);
+      openCategoryView('favorites');
     });
 
     // Ask AgroCalc bilingual EN / Telugu / Tanglish intent + unit + Indian number parser
@@ -875,13 +1041,15 @@
       const lower = normalized.toLowerCase();
       const fmtInr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 
-      // 1. Village Vaddi (handles typos: vadi/vadde, Telugu వడ్డీ, months/days)
+      // 1. Village Vaddi (handles typos: vadi/vadde, Telugu వడ్డీ, లక్ష, రెండు రూపాయలు, months/days)
       if (/vad+i|vad+e|interest|వడ్డీ/.test(lower)) {
-        const principal = nums[0] || 0;
-        const rate = nums.find((n, idx) => idx > 0 && n <= 15) || 2;
+        const teRateMatch = lower.match(/రెండు|2\s*(?:rupees?|rs|రూపాయ)/i);
+        const principal = nums[0] || (/లక్ష|lakh/.test(lower) ? 100000 : 0);
+        const rate = nums.find((n, idx) => idx > 0 && n <= 15) || (teRateMatch ? 2 : 0);
         const monthsMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:months?|mos?|m|నెలలు|నెల|nelalu|nela)/i);
         const daysMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:days?|d|రోజులు|rojulu)/i);
-        const months = monthsMatch ? parseFloat(monthsMatch[1]) : (nums.find((n, idx) => idx >= 2 && n !== rate) || 0);
+        const yrToMoMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:years?|yrs?|సంవత్సర)/i);
+        const months = monthsMatch ? parseFloat(monthsMatch[1]) : (yrToMoMatch ? parseFloat(yrToMoMatch[1]) * 12 : (nums.find((n, idx) => idx >= 2 && n !== rate) || 0));
         const days = daysMatch ? parseFloat(daysMatch[1]) : 0;
 
         global.openTool?.('tool-vaddi');
@@ -902,19 +1070,20 @@
           pEl?.dispatchEvent(new Event('input', { bubbles: true }));
         }, 40);
 
-        if (principal > 0 && (months > 0 || days > 0) && global.AGRO_CALCULATOR_REGISTRY?.computeVaddi) {
+        if (principal > 0 && rate > 0 && (months > 0 || days > 0) && global.AGRO_CALCULATOR_REGISTRY?.computeVaddi) {
           const res = global.AGRO_CALCULATOR_REGISTRY.computeVaddi(principal, rate, months, days);
           showAskReply(
             'Village Vaddi Calculator',
             `${fmtInr(res.total)} Payable (Interest ${fmtInr(res.interest)})`,
-            `Inputs: ${fmtInr(principal)} @ ₹${rate}/mo for ${months}m ${days}d (${res.apr.toFixed(1)}% APR). Assumption: simple monthly vaddi, 30 days/month.`
+            `Interpreted: Principal ${fmtInr(principal)}, Rate ₹${rate}/₹100/mo, Duration ${months}m ${days}d (${res.apr.toFixed(1)}% APR).`
           );
           return { toolId: 'tool-vaddi', result: res };
         }
+        const missing = [!principal && 'principal amount', !rate && 'monthly rate (₹1/₹2/₹3)', (!months && !days) && 'duration (months/days)'].filter(Boolean).join(', ');
         showAskReply(
-          'Opened Village Vaddi Calculator',
-          'Missing duration or principal',
-          'Tip: Try "50000 ki 2 rupees vaddi 8 months" to compute automatically.'
+          'Opened Village Vaddi Calculator — Input Needed',
+          `Please provide ${missing || 'complete details'}`,
+          'Example: "50000 ki 2 rupees vaddi 8 months" or "లక్ష రూపాయలకు 2 రూపాయల వడ్డీ 12 నెలలు"'
         );
         return { toolId: 'tool-vaddi', needsInput: true };
       }
@@ -1045,11 +1214,10 @@
       });
     });
 
-    // Keep directory view closed on initial Home load (opens as dedicated App Screen via Calculators tab/category)
-    const catView = document.getElementById('category-tools-view');
-    if (catView) {
-      renderCategoryToolsView();
-      catView.style.display = 'none';
+    // Ensure #view-all-tools stays hidden on initial Home load
+    const allToolsView = document.getElementById('view-all-tools');
+    if (allToolsView && !allToolsView.classList.contains('view-active')) {
+      allToolsView.classList.add('view-hidden');
     }
     document.querySelectorAll('[data-open-news]').forEach((btn) => {
       btn.addEventListener('click', () => document.getElementById('pill-news')?.click());
@@ -1229,9 +1397,10 @@
     box.textContent = `Rupees ${words} Only`;
   }
 
-  function wrapToolIntoTwoPanel(toolId) {
-    const content = document.getElementById('tool-view-content');
+  function wrapToolIntoTwoPanel(toolId, targetEl) {
+    const content = targetEl || document.getElementById('tool-view-content');
     if (!content) return;
+    const isStandaloneMount = Boolean(targetEl && targetEl.id !== 'tool-view-content');
     const card = content.querySelector('.tool-detail-card, .calc-card');
     if (!card || card.dataset.twoPanelApplied) return;
 
@@ -1263,8 +1432,8 @@
       }
     }
 
-    // Add Breadcrumb + Reset & Print bar on individual calculator pages
-    if (!content.querySelector('.tool-breadcrumb-bar')) {
+    // Add Breadcrumb on main SPA calculator pages (skipped on standalone SEO pages that already have semantic HTML breadcrumbs)
+    if (!isStandaloneMount && !content.querySelector('.tool-breadcrumb-bar')) {
       const catId = getToolCategory(toolId);
       const catObj = CATEGORIES.find((c) => c.id === catId);
       const catLabel = catObj ? (getLang() === 'te' ? catObj.te : catObj.en) : 'Calculators';
@@ -1281,22 +1450,12 @@
           <span>›</span>
           <span class="bc-current">${esc(toolLabel)}</span>
         </nav>
-        <div style="display:flex; gap:0.4rem;">
-          <button type="button" class="btn-text-action" id="btn-tool-reset">${getLang() === 'te' ? 'రీసెట్' : 'Reset'}</button>
-          <button type="button" class="btn-text-action" id="btn-tool-print">${getLang() === 'te' ? 'ప్రింట్' : 'Print'}</button>
-        </div>
       `;
       content.prepend(bc);
       bc.querySelector('#bc-home-link')?.addEventListener('click', () => document.getElementById('brand-home-btn')?.click());
       bc.querySelector('#bc-cat-link')?.addEventListener('click', () => {
         document.getElementById('brand-home-btn')?.click();
         setTimeout(() => openCategoryView(catId), 20);
-      });
-      bc.querySelector('#btn-tool-reset')?.addEventListener('click', () => {
-        if (typeof global.openTool === 'function') global.openTool(toolId);
-      });
-      bc.querySelector('#btn-tool-print')?.addEventListener('click', () => {
-        if (typeof global.print === 'function') global.print();
       });
     }
 
@@ -1321,25 +1480,69 @@
       });
     } catch {}
 
-    // Live Auto-Calculation + "Save Record" button upgrade
-    const calcBtn = content.querySelector('.calc-panel-left .btn-calc-large, .tool-detail-card .btn-calc-large');
-    if (calcBtn && !calcBtn.dataset.liveWired) {
-      calcBtn.dataset.liveWired = '1';
-      if (/calculate|లెక్కించు/i.test(calcBtn.textContent || '')) {
-        calcBtn.innerHTML = `<span>💾</span> ${getLang() === 'te' ? 'రికార్డ్ సేవ్ చేయి' : 'Save Record'}`;
-      }
-      const leftPanel = content.querySelector('.calc-panel-left') || content;
-      leftPanel.querySelectorAll('input, select').forEach((inp) => {
-        const triggerLive = () => {
-          if (calcBtn.dataset.autoRunning) return;
-          calcBtn.dataset.autoRunning = '1';
-          try { calcBtn.click(); } catch {}
-          delete calcBtn.dataset.autoRunning;
-        };
-        inp.addEventListener('input', triggerLive);
-        inp.addEventListener('change', triggerLive);
+    // Wire focused calculator mobile header More menu
+    const headerMoreBtn = document.getElementById('btn-tool-header-more');
+    const headerMoreMenu = document.getElementById('tool-header-more-menu');
+    if (headerMoreBtn && headerMoreMenu && !headerMoreBtn.dataset.moreBound) {
+      headerMoreBtn.dataset.moreBound = '1';
+      headerMoreBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const open = headerMoreMenu.style.display === 'none';
+        headerMoreMenu.style.display = open ? 'flex' : 'none';
+        headerMoreBtn.setAttribute('aria-expanded', String(open));
+      });
+      document.addEventListener('click', () => {
+        if (headerMoreMenu.style.display !== 'none') {
+          headerMoreMenu.style.display = 'none';
+          headerMoreBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+      document.getElementById('btn-tool-top-print')?.addEventListener('click', () => {
+        headerMoreMenu.style.display = 'none';
+        if (typeof global.print === 'function') global.print();
+      });
+      document.getElementById('btn-tool-top-reset')?.addEventListener('click', () => {
+        headerMoreMenu.style.display = 'none';
+        if (typeof global.openTool === 'function') global.openTool(toolId);
       });
     }
+
+    // Live Auto-Calculation without spamming Save History + Valid-Default Initialization
+    const allCalcBtns = Array.from(content.querySelectorAll('.btn-calc-large'));
+    allCalcBtns.forEach((btn) => {
+      if (btn.dataset.liveWired) return;
+      btn.dataset.liveWired = '1';
+      const triggerSilentCalc = () => {
+        if (btn.dataset.autoRunning) return;
+        btn.dataset.autoRunning = '1';
+        const prevSkip = Boolean(global.__agroSkipHistorySave);
+        global.__agroSkipHistorySave = true;
+        try {
+          btn.click();
+        } catch {} finally {
+          global.__agroSkipHistorySave = prevSkip;
+          delete btn.dataset.autoRunning;
+          global.AgroCore?.syncResultActionState?.(content);
+        }
+      };
+
+      const scope = btn.closest('.tab-pane, .calc-subpanel, .tool-detail-card, .calc-card') || content;
+      const scopeOut = scope.querySelector('.output-card, .result-box, .res-box, .calc-result-card, [id$="-output"]');
+      if (!scopeOut || scopeOut.style.display === 'none' || scopeOut.innerHTML.trim() === '') {
+        triggerSilentCalc();
+      }
+      const inputsScope = scope.querySelector('.calc-panel-left') || scope;
+      inputsScope.querySelectorAll('input, select').forEach((inp) => {
+        if (inp.dataset.liveCalcBound) return;
+        inp.dataset.liveCalcBound = '1';
+        inp.addEventListener('input', triggerSilentCalc);
+        inp.addEventListener('change', triggerSilentCalc);
+      });
+      btn.addEventListener('click', () => {
+        setTimeout(() => global.AgroCore?.syncResultActionState?.(content), 0);
+      });
+    });
+    global.AgroCore?.syncResultActionState?.(content);
 
     // PNG Receipt Slip Generator, Optional Receipt Metadata & Copy Share Link
     const rightPanel = content.querySelector('.calc-panel-right');
@@ -1355,9 +1558,9 @@
 
       const rcptBox = document.createElement('div');
       rcptBox.className = 'receipt-tools-bar';
-      rcptBox.style.cssText = 'margin-top:10px; padding-top:10px; border-top:1px solid var(--card-border);';
+      rcptBox.style.cssText = 'margin-top:8px; padding-top:8px; border-top:1px solid var(--card-border);';
       rcptBox.innerHTML = `
-        <details class="surface-subtle" style="padding:8px 10px; margin-bottom:8px;">
+        <details class="surface-subtle" style="padding:8px 10px;">
           <summary style="cursor:pointer; font-size:0.8rem; font-weight:700;">🧾 ${isTeLang ? 'రసీదు వివరాలు (ఐచ్ఛికం)' : 'Receipt Slip Details (Optional)'}</summary>
           <div class="form-grid-3" style="margin-top:8px; gap:6px;">
             <input type="text" id="rcpt-party" class="form-control" placeholder="${isTeLang ? 'రైతు / పేరు' : 'Farmer / Party Name'}" style="min-height:38px; font-size:0.82rem;">
@@ -1365,10 +1568,6 @@
             <input type="text" id="rcpt-lot" class="form-control" placeholder="${isTeLang ? 'లాట్ / వాహనం నం.' : 'Lot / Vehicle No.'}" style="min-height:38px; font-size:0.82rem;">
           </div>
         </details>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn-export-pill" id="btn-tool-receipt-png" style="flex:1;">🖼️ ${isTeLang ? 'రసీదు PNG' : 'Receipt PNG'}</button>
-          <button type="button" class="btn-export-pill" id="btn-tool-copy-link" style="flex:1;">🔗 ${isTeLang ? 'లింక్ కాపీ' : 'Copy Link'}</button>
-        </div>
       `;
       rightPanel.appendChild(rcptBox);
 
@@ -1604,12 +1803,28 @@
     if (typeof global.openTool === 'function' && !global.openTool.__shellWrapped) {
       const origOpenTool = global.openTool;
       const wrappedOpen = function (toolId) {
+        const fromDir = Boolean(document.getElementById('view-all-tools')?.classList.contains('view-active'));
+        lastViewContext = {
+          view: fromDir ? 'all-tools' : 'home',
+          cat: activeCatFilter,
+          scope: activeScopeTab,
+          query: dirSearchQuery,
+          scrollY: typeof global.scrollY === 'number' ? global.scrollY : 0
+        };
+        const allView = document.getElementById('view-all-tools');
+        if (allView) { allView.classList.remove('view-active'); allView.classList.add('view-hidden'); }
         global.AgroPlatform?.clearActiveSection?.();
         const acBox = document.getElementById('search-autocomplete');
         if (acBox) acBox.style.display = 'none';
         const res = origOpenTool.apply(this, arguments);
         wrapToolIntoTwoPanel(toolId);
         recordRecentTool(toolId);
+        const backLbl = document.getElementById('txt-back-home');
+        if (backLbl) {
+          backLbl.textContent = fromDir
+            ? (getLang() === 'te' ? 'వెనుకకు' : 'Back')
+            : (getLang() === 'te' ? 'హోమ్' : 'Home');
+        }
         return res;
       };
       wrappedOpen.__shellWrapped = true;
@@ -1633,7 +1848,7 @@
         const onb = document.getElementById('onboarding-modal');
         if (onb && onb.style.display !== 'none') { onb.style.display = 'none'; return; }
         if (global.STATE?.currentTool) {
-          document.getElementById('btn-back-dashboard')?.click();
+          document.getElementById('btn-back-home')?.click();
         }
       } else if (e.key === 'Enter' && tag === 'INPUT' && e.target.closest('#tool-view-content')) {
         const calcBtn = document.querySelector('#tool-view-content .btn-calc-large, #tool-view-content .btn-primary');
@@ -1647,40 +1862,18 @@
     if (!dash) return;
     dash.classList.add('home-compact-mode');
 
-    const searchInput = document.getElementById('tool-search');
-    if (searchInput && !searchInput.dataset.compactBound) {
-      searchInput.dataset.compactBound = '1';
-      searchInput.addEventListener('input', () => {
-        dash.classList.toggle('is-searching', searchInput.value.trim().length > 0);
-      });
-    }
-
-    document.querySelectorAll('#region-nav .region-pill[data-region]').forEach((pill) => {
-      if (pill.dataset.compactBound) return;
-      pill.dataset.compactBound = '1';
-      pill.addEventListener('click', () => {
-        const reg = pill.getAttribute('data-region');
-        if (reg === 'telangana' || reg === 'india' || reg === 'intl') {
-          dash.classList.remove('home-compact-mode');
-        } else if (reg === 'all') {
-          dash.classList.add('home-compact-mode');
-        }
-      });
-    });
-
     document.getElementById('brand-home-btn')?.addEventListener('click', () => {
       global.AgroPlatform?.clearActiveSection?.();
-      dash.classList.add('home-compact-mode');
-      dash.classList.remove('is-searching', 'is-directory-mode');
-      activeRegionFilter = 'all';
-      activeCatFilter = 'all';
-      dirPageLimit = 18;
+      const allView = document.getElementById('view-all-tools');
+      if (allView) { allView.classList.remove('view-active'); allView.classList.add('view-hidden'); }
+      dash.classList.add('home-compact-mode', 'view-active');
+      dash.classList.remove('view-hidden', 'is-searching', 'is-directory-mode');
       setActiveNav('home');
+      syncTopPageTitle('AgroCalc', 'ఆగ్రోక్యాల్క్', 'Smart Farmer & Financial Calculator', 'రైతు మరియు ఆర్థిక కాలిక్యులేటర్ ప్లాట్‌ఫామ్');
+      lastViewContext = { view: 'home', cat: 'all', scope: 'all', query: '', scrollY: 0 };
       const acBox = document.getElementById('search-autocomplete');
       if (acBox) acBox.style.display = 'none';
-      const catView = document.getElementById('category-tools-view');
-      if (catView) catView.style.display = 'none';
-      if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+      if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'auto' });
     });
   }
 
@@ -1706,7 +1899,6 @@
         if (target === 'home') {
           document.getElementById('brand-home-btn')?.click();
         } else if (target === 'tools') {
-          document.getElementById('brand-home-btn')?.click();
           openCategoryView('all');
         } else if (target === 'weather' || target === 'mandi' || target === 'live-agri') {
           global.openPlatformSection && global.openPlatformSection(target);
@@ -1714,9 +1906,8 @@
           global.openPlatformSection && global.openPlatformSection('farm-manager');
         } else if (target === 'saved') {
           document.getElementById('history-toggle-btn')?.click();
-        } else if (target === 'more') {
-          document.getElementById('btn-settings-open')?.click();
         }
+        // 'markets' and 'more' are handled via bottom-sheet modals in platform.js
       });
     });
 
@@ -1789,19 +1980,27 @@
     // Dynamic unified tool count across UI
     const totalTools = getAllToolEntries().length;
     const countChip = document.getElementById('hero-count-chip');
+    const sideCount = document.getElementById('sidebar-tools-count');
     if (countChip && totalTools > 0) countChip.textContent = `${totalTools} Calculators`;
+    if (sideCount && totalTools > 0) sideCount.textContent = String(totalTools);
   }
 
   global.AgroShell = {
     init: initCalcShell,
     CATEGORIES,
     getToolCategory,
+    getAllToolEntries,
     openCategoryView,
+    openFavoritesView: () => openCategoryView('favorites'),
     renderCategoryToolsView,
     wrapToolIntoTwoPanel,
     recordRecentTool,
     renderQuickTiles,
     renderCategoryCards,
+    syncTopPageTitle,
+    setActiveNav,
+    saveReturnContext: (ctx) => { lastViewContext = Object.assign({}, lastViewContext, ctx || {}); },
+    getReturnContext: () => lastViewContext,
     applyThemeMode,
     applyFontScale,
     numberToIndianWords,

@@ -3,9 +3,12 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: https://www.google-analytics.com https://*.clarity.ms; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://open.er-api.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://api.data.gov.in https://generativelanguage.googleapis.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms;
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com https://ep2.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: https://www.google-analytics.com https://*.clarity.ms https://pagead2.googlesyndication.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://ep2.adtrafficquality.google https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self' https://open.er-api.com https://api.gold-api.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://api.data.gov.in https://generativelanguage.googleapis.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google;
 
 /api/*
+  X-Robots-Tag: noindex, nofollow
+
+/admin*
   X-Robots-Tag: noindex, nofollow
 
 /sw.js
@@ -24,6 +27,10 @@
   Cache-Control: public, max-age=3600
 
 /robots.txt
+  Cache-Control: public, max-age=3600
+
+/ads.txt
+  Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=3600
 
 /assets/*

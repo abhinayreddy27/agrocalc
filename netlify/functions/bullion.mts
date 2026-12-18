@@ -1,6 +1,13 @@
 import type { Config } from "@netlify/functions";
 import { getOptionalDb } from "./_lib/db.mts";
-import { fetchPublicIbjaWebsite, getKolkataNow, isIbjaConfigured } from "./_lib/ibja.mts";
+import {
+  fetchPublicIbjaWebsite,
+  getConfiguredBullionProvider,
+  getKolkataNow,
+  isIbjaConfigured,
+  isPublicBullionFallbackAllowed,
+  normalizeIbjaPayload,
+} from "./_lib/ibja.mts";
 import { jsonResponse } from "./_lib/http.mts";
 
 interface BullionRow {
@@ -39,7 +46,8 @@ export default async (req: Request) => {
 
   // /api/bullion/latest
   if (path === "/api/bullion/latest") {
-    if ((!db || !configured) && allowLiveFallback) {
+    const provider = getConfiguredBullionProvider();
+    if ((!db || !configured) && allowLiveFallback && isPublicBullionFallbackAllowed()) {
       try {
         const pub = await fetchPublicIbjaWebsite();
         if (pub.todayRows.length > 0) {
@@ -63,8 +71,9 @@ export default async (req: Request) => {
               rateDate: r.rateDate,
               publishedAt: r.publishedAt,
               fetchedAt: r.publishedAt,
-              source: r.source,
+              source: provider.configured ? provider.name : "Reference Benchmark Feed",
               verified: true,
+              provenance: pub.rateDate !== kolkata.dateStr ? "cached" : "reference",
               previousRate,
               previousDate,
               dailyDiff: diff,
@@ -76,7 +85,8 @@ export default async (req: Request) => {
             {
               ok: true,
               status: isPreserved ? "preserved_last_verified" : "verified",
-              ibjaConfigured: true,
+              provenance: isPreserved ? "cached" : "reference",
+              ibjaConfigured: provider.configured,
               dbConnected: false,
               timezone: "Asia/Kolkata",
               kolkataDate: kolkata.dateStr,
@@ -88,7 +98,7 @@ export default async (req: Request) => {
               holidayType: pub.holidayType,
               lastPublishedAt: enriched[0]?.publishedAt || new Date().toISOString(),
               lastFetchedAt: new Date().toISOString(),
-              source: "IBJA (India Bullion and Jewellers Association)",
+              source: provider.configured ? provider.name : "Reference Benchmark Feed",
               rates: enriched,
             },
             200,
@@ -102,16 +112,17 @@ export default async (req: Request) => {
       return jsonResponse({
         ok: false,
         status: configured ? "db_unattached" : "unconfigured",
+        provenance: "unavailable",
         ibjaConfigured: configured,
         dbConnected: false,
         timezone: "Asia/Kolkata",
         kolkataDate: kolkata.dateStr,
         isMarketClosed: kolkata.isMarketClosed,
-        source: "IBJA (India Bullion and Jewellers Association)",
+        source: configured ? provider.name : "Manual Quote / Configured Licensed Provider",
         rates: [],
         message: configured
-          ? "Netlify Database (NETLIFY_DB_URL) is not attached in this environment."
-          : "Official IBJA API credentials (IBJA_API_URL, IBJA_API_KEY) are not configured. No placeholder amounts shown.",
+          ? "Database (NETLIFY_DB_URL) is not attached in this environment."
+          : "Licensed bullion provider credentials (BULLION_PROVIDER_URL, BULLION_API_KEY) are not configured. No placeholder amounts shown.",
       });
     }
 
@@ -128,16 +139,17 @@ export default async (req: Request) => {
         return jsonResponse({
           ok: false,
           status: configured ? "awaiting_sync" : "unconfigured",
+          provenance: "unavailable",
           ibjaConfigured: configured,
           dbConnected: true,
           timezone: "Asia/Kolkata",
           kolkataDate: kolkata.dateStr,
           isMarketClosed: kolkata.isMarketClosed,
-          source: "IBJA (India Bullion and Jewellers Association)",
+          source: configured ? provider.name : "Manual Quote / Configured Licensed Provider",
           rates: [],
           message: configured
-            ? "IBJA credentials configured; run Admin Sync or wait for scheduled AM/PM fetch."
-            : "Official IBJA API credentials (IBJA_API_URL, IBJA_API_KEY) not configured yet. No placeholder rates shown.",
+            ? "Bullion provider credentials configured; run Admin Sync or wait for scheduled AM/PM fetch."
+            : "Licensed bullion provider credentials (BULLION_PROVIDER_URL, BULLION_API_KEY) not configured yet. No placeholder rates shown.",
         });
       }
 

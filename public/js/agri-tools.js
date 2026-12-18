@@ -64,7 +64,7 @@
   ];
 
   function injectAgriCards() {
-    const tgGrid = document.querySelector('#view-dashboard .dashboard-category[data-region-group="telangana"] .tools-grid');
+    const tgGrid = document.querySelector('.dashboard-category[data-region-group="telangana"] .tools-grid');
     if (!tgGrid) return;
     const isTe = global.STATE?.lang === 'te';
 
@@ -74,13 +74,14 @@
         card = document.createElement('div');
         card.className = 'tool-card';
         card.setAttribute('data-open', tool.id);
+        const slug = (global.AGRO_SEO_ROUTES && global.AGRO_SEO_ROUTES[tool.id]) || tool.id.replace(/^tool-/, '');
         card.innerHTML = `
           <div class="tool-card-icon" style="background:${tool.bg}; color:${tool.color};">${tool.icon}</div>
           <div class="tool-card-info">
             <h4></h4>
             <p></p>
           </div>
-          <span class="arrow-indicator">➔</span>
+          <a href="/${slug}" class="arrow-indicator" data-open="${tool.id}" aria-label="Open ${tool.enName}">➔</a>
         `;
         tgGrid.appendChild(card);
       }

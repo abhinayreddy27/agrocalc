@@ -344,46 +344,80 @@
     const body = document.getElementById('fm-tab-body');
 
     if (activeTab === 'overview') {
+      const totalAcres = Math.max(0, farms.reduce((a, b) => a + Number(b.areaAcres || 0), 0));
+      const profitPerAcre = totalAcres > 0 ? netBalance / totalAcres : 0;
+      const totalQtlSold = txs.reduce((s, t) => s + Number(t.harvestQtl || 0), 0);
+      const breakEvenPrice = totalQtlSold > 0 ? totalExpense / totalQtlSold : 0;
+
+      const byFarm = farms.map((f) => {
+        const fTxs = txs.filter((t) => t.farmId === f.id);
+        const inc = fTxs.filter((t) => t.kind === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+        const exp = fTxs.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+        return { farm: f, inc, exp, net: inc - exp };
+      });
+
       body.innerHTML = `
         <div class="kpi-grid-4">
-          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం ఆదాయం' : 'Total Income'}</div><div class="kpi-tile-val" style="color:#15803d;">₹${Math.round(totalIncome).toLocaleString('en-IN')}</div></div>
-          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం ఖర్చులు' : 'Total Expenses'}</div><div class="kpi-tile-val" style="color:#dc2626;">₹${Math.round(totalExpense).toLocaleString('en-IN')}</div></div>
-          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'నికర లాభం / బ్యాలెన్స్' : 'Net Farm Balance'}</div><div class="kpi-tile-val">${netBalance >= 0 ? '₹' : '-₹'}${Math.abs(Math.round(netBalance)).toLocaleString('en-IN')}</div></div>
-          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'నమోదైన పొలాలు' : 'Registered Farms'}</div><div class="kpi-tile-val">${farms.length} (${farms.reduce((a, b) => a + Number(b.areaAcres || 0), 0).toFixed(1)} Ac)</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం ఆదాయం' : 'Total Revenue'}</div><div class="kpi-tile-val" style="color:var(--primary);">₹${Math.round(totalIncome).toLocaleString('en-IN')}</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'మొత్తం ఖర్చులు' : 'Total Expenditure'}</div><div class="kpi-tile-val" style="color:var(--danger-fg);">₹${Math.round(totalExpense).toLocaleString('en-IN')}</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'నికర లాభం / ఎకరాకు' : 'Net Profit & /Acre'}</div><div class="kpi-tile-val">${netBalance >= 0 ? '₹' : '-₹'}${Math.abs(Math.round(netBalance)).toLocaleString('en-IN')}</div><div style="font-size:0.74rem; color:var(--muted);">${totalAcres > 0 ? `${profitPerAcre >= 0 ? '₹' : '-₹'}${Math.abs(Math.round(profitPerAcre)).toLocaleString('en-IN')}/Ac (${totalAcres.toFixed(1)} Ac)` : ''}</div></div>
+          <div class="kpi-tile"><div class="kpi-tile-lbl">${isTe ? 'బ్రేక్-ఈవెన్ ధర' : 'Break-Even Price'}</div><div class="kpi-tile-val">${breakEvenPrice > 0 ? `₹${Math.round(breakEvenPrice).toLocaleString('en-IN')}/Qtl` : `${farms.length} ${isTe ? 'పొలాలు' : 'Fields'}`}</div><div style="font-size:0.74rem; color:var(--muted);">${totalQtlSold > 0 ? `${totalQtlSold} Qtl logged` : (isTe ? 'పంట అమ్మకం జోడించండి' : 'Log harvest Qtl to compute')}</div></div>
         </div>
 
         <div class="platform-card">
-          <h4>${isTe ? 'ఆదాయం / ఖర్చు నమోదు చేయండి' : 'Add Income or Expense Entry'}</h4>
+          <h4>${isTe ? 'ఆదాయం / ఖర్చు & పంట కోత నమోదు' : 'Add Expense, Harvest or Sale Entry'}</h4>
           <div class="form-grid-3" style="margin-top:0.6rem;">
             <div class="form-group">
-              <label>Type</label>
-              <select id="tx-kind" class="select-control"><option value="expense">Expense (ఖర్చు)</option><option value="income">Income (ఆదాయం)</option></select>
+              <label for="tx-kind">${isTe ? 'రకం' : 'Type'}</label>
+              <select id="tx-kind" class="select-control"><option value="expense">Expense (ఖర్చు)</option><option value="income">Income / Sale (ఆదాయం)</option></select>
             </div>
             <div class="form-group">
-              <label>Category</label>
+              <label for="tx-cat">${isTe ? 'విభాగం' : 'Category'}</label>
               <select id="tx-cat" class="select-control">
-                <option value="seed">Seed / Nursery</option>
-                <option value="fertilizer">Fertilizer</option>
-                <option value="pesticide">Pesticide</option>
-                <option value="labour">Labour & Machinery</option>
-                <option value="irrigation">Irrigation / Power</option>
-                <option value="mandi_sale">Mandi Crop Sale</option>
-                <option value="subsidy">Govt Scheme / Subsidy</option>
+                <option value="seed">Seed / Nursery (విత్తనాలు)</option>
+                <option value="fertilizer">Fertilizer (ఎరువులు)</option>
+                <option value="pesticide">Pesticide (పురుగు మందులు)</option>
+                <option value="labour">Labour Wages (కూలీలు)</option>
+                <option value="machinery">Machinery / Tractor (యంత్రాలు)</option>
+                <option value="irrigation">Irrigation / Power (నీరు & కరెంట్)</option>
+                <option value="mandi_sale">Harvest & Mandi Sale (అమ్మకం)</option>
+                <option value="subsidy">Govt Scheme / Subsidy (సబ్సిడీ)</option>
               </select>
             </div>
             <div class="form-group">
-              <label>Farm</label>
+              <label for="tx-farm">${isTe ? 'పొలం & సీజన్' : 'Field & Crop'}</label>
               <select id="tx-farm" class="select-control">
-                ${farms.map((f) => `<option value="${f.id}">${global.escapeHtml(f.farmName)}</option>`).join('')}
+                ${farms.map((f) => `<option value="${f.id}">${global.escapeHtml(f.farmName)} (${global.escapeHtml(f.crop)} • ${global.escapeHtml(f.season || '')})</option>`).join('')}
               </select>
             </div>
           </div>
-          <div class="form-grid-3">
-            <div class="form-group"><label>Description</label><input type="text" id="tx-title" class="form-control" placeholder="e.g. 4 bags Urea or Paddy sale"></div>
-            <div class="form-group"><label>Amount (₹)</label><input type="number" id="tx-amount" class="form-control" min="0" placeholder="2500"></div>
-            <div class="form-group"><label>Date</label><input type="date" id="tx-date" class="form-control" value="${new Date().toISOString().slice(0, 10)}"></div>
+          <div class="form-grid-4">
+            <div class="form-group"><label for="tx-title">${isTe ? 'వివరణ' : 'Description'}</label><input type="text" id="tx-title" class="form-control" placeholder="e.g. 4 bags Urea or Paddy sale"></div>
+            <div class="form-group"><label for="tx-amount">${isTe ? 'మొత్తం (₹)' : 'Amount (₹)'}</label><input type="number" id="tx-amount" class="form-control" min="0" placeholder="2500"></div>
+            <div class="form-group"><label for="tx-qtl">${isTe ? 'దిగుబడి Qtl (ఐచ్ఛికం)' : 'Harvest Qtl (Optional)'}</label><input type="number" id="tx-qtl" class="form-control" min="0" step="0.1" placeholder="e.g. 25"></div>
+            <div class="form-group"><label for="tx-date">${isTe ? 'తేదీ' : 'Date'}</label><input type="date" id="tx-date" class="form-control" value="${new Date().toISOString().slice(0, 10)}"></div>
           </div>
           <button type="button" class="btn-modal-primary" id="btn-tx-add">+ ${isTe ? 'జోడించు' : 'Save Entry'}</button>
+        </div>
+
+        <div class="platform-card">
+          <h4>${isTe ? 'పంట & సీజన్ వారీ నివేదిక' : 'Crop & Season-wise Performance'}</h4>
+          <div class="data-table-wrap" style="margin-top:0.5rem;">
+            <table class="agro-table">
+              <thead><tr><th>${isTe ? 'పొలం (పంట / సీజన్)' : 'Field (Crop / Season)'}</th><th>${isTe ? 'విస్తీర్ణం' : 'Acres'}</th><th>${isTe ? 'ఆదాయం' : 'Revenue'}</th><th>${isTe ? 'ఖర్చు' : 'Expenses'}</th><th>${isTe ? 'నికర లాభం' : 'Net Profit'}</th></tr></thead>
+              <tbody>
+                ${byFarm.map((row) => `
+                  <tr>
+                    <td><strong>${global.escapeHtml(row.farm.farmName)}</strong><br><small>${global.escapeHtml(row.farm.crop)} • ${global.escapeHtml(row.farm.season || 'Kharif/Rabi')}</small></td>
+                    <td>${Number(row.farm.areaAcres || 0).toFixed(1)} Ac</td>
+                    <td style="color:var(--primary);">₹${Math.round(row.inc).toLocaleString('en-IN')}</td>
+                    <td style="color:var(--danger-fg);">₹${Math.round(row.exp).toLocaleString('en-IN')}</td>
+                    <td><strong>${row.net >= 0 ? '₹' : '-₹'}${Math.abs(Math.round(row.net)).toLocaleString('en-IN')}</strong></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="platform-card">
@@ -391,7 +425,7 @@
           ${renderIncomeExpenseChart(totalIncome, totalExpense)}
           <div class="data-table-wrap" style="margin-top:0.75rem;">
             <table class="agro-table">
-              <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th></th></tr></thead>
+              <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Qty</th><th>Amount</th><th></th></tr></thead>
               <tbody>
                 ${txs.length ? txs.map((t) => `
                   <tr>
@@ -399,10 +433,11 @@
                     <td><span class="status-pill ${t.kind === 'income' ? 'live' : 'unavailable'}">${t.kind}</span></td>
                     <td>${global.escapeHtml(t.category)}</td>
                     <td>${global.escapeHtml(t.title)}</td>
+                    <td>${Number(t.harvestQtl || 0) > 0 ? `${t.harvestQtl} Qtl` : '—'}</td>
                     <td><strong>₹${Number(t.amount).toLocaleString('en-IN')}</strong></td>
                     <td><button type="button" class="btn-dev-delete" data-del-tx="${t.id}">🗑️</button></td>
                   </tr>
-                `).join('') : '<tr><td colspan="6">No transactions recorded yet.</td></tr>'}
+                `).join('') : '<tr><td colspan="7">No transactions recorded yet.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -412,6 +447,7 @@
       document.getElementById('btn-tx-add').onclick = () => {
         const title = document.getElementById('tx-title').value.trim();
         const amount = Number(document.getElementById('tx-amount').value);
+        const harvestQtl = Math.max(0, Number(document.getElementById('tx-qtl')?.value) || 0);
         if (!title || !Number.isFinite(amount) || amount <= 0) {
           global.AgroLegacy?.showToast('Enter description and positive amount.');
           return;
@@ -424,6 +460,7 @@
           category: document.getElementById('tx-cat').value,
           title,
           amount,
+          harvestQtl,
           date: document.getElementById('tx-date').value || new Date().toISOString().slice(0, 10)
         });
         saveStore(state);
@@ -835,8 +872,48 @@
     }
   }
 
+  function quickSaveFromTool(payload) {
+    const amount = Number(payload?.amount || 0);
+    if (!Number.isFinite(amount) || amount <= 0) return false;
+    const state = loadStore();
+    const profile = state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
+    const farm = state.farms.find((f) => f.profileId === profile.id) || state.farms[0];
+    const toolId = String(payload?.toolId || '');
+    const isIncome = ['tool-paddy', 'tool-cotton', 'tool-mirchi', 'tool-kata', 'tool-crop-profit'].includes(toolId);
+    const catMap = {
+      'tool-seed-rate': 'seed',
+      'tool-fertilizer': 'fertilizer',
+      'tool-spray': 'pesticide',
+      'tool-machinery-labour': 'machinery',
+      'tool-irrigation': 'irrigation',
+      'tool-paddy': 'mandi_sale',
+      'tool-cotton': 'mandi_sale',
+      'tool-mirchi': 'mandi_sale'
+    };
+    state.transactions.unshift({
+      id: `tx-${Date.now()}`,
+      profileId: profile.id,
+      farmId: farm ? farm.id : 'farm-1',
+      kind: isIncome ? 'income' : 'expense',
+      category: catMap[toolId] || (isIncome ? 'mandi_sale' : 'labour'),
+      title: String(payload?.title || toolId || 'Calculator Entry').slice(0, 80),
+      amount: Math.round(amount),
+      harvestQtl: 0,
+      date: new Date().toISOString().slice(0, 10)
+    });
+    saveStore(state);
+    const isTe = global.STATE?.lang === 'te';
+    global.AgroLegacy?.showToast?.(
+      isTe
+        ? `✓ "${String(payload?.title || 'లెక్క')}" My Farm ఖాతాలో సేవ్ చేయబడింది!`
+        : `✓ Saved ₹${Math.round(amount).toLocaleString('en-IN')} entry to My Farm (${farm?.farmName || 'Main Field'})!`
+    );
+    return true;
+  }
+
   global.AgroFarmManager = {
     renderFarmManagerView,
-    loadStore
+    loadStore,
+    quickSaveFromTool
   };
 })(window);

@@ -151,43 +151,145 @@
           ['Total Net Land', (netGn / 40).toFixed(2) + ' Acres']
         ]
       };
+    },
+    'loan-emi-calculator': (v) => {
+      const p = Math.max(0, v.p), r = Math.max(0, v.r), n = Math.max(1, Math.round(v.y * 12));
+      const i = r / 1200;
+      const emi = i === 0 ? p / n : (p * i * Math.pow(1 + i, n)) / (Math.pow(1 + i, n) - 1);
+      const total = emi * n;
+      return {
+        main: fmtInr(emi) + '/mo',
+        sub: 'Monthly EMI (' + n + ' Months @ ' + r + '% p.a.)',
+        rows: [
+          ['Loan Principal', fmtInr(p)],
+          ['Total Interest Payable', fmtInr(Math.max(0, total - p))],
+          ['Total Repayment', fmtInr(total)]
+        ]
+      };
+    },
+    'paddy-yield-calculator': (v) => COMPUTERS['paddy-calculator'](v),
+    'mandi-prices': (v) => {
+      const qtl = Math.max(0, v.qtl), rate = Math.max(0, v.rate), costs = Math.max(0, v.trans) + qtl * Math.max(0, v.hamali);
+      const gross = qtl * rate;
+      const net = Math.max(0, gross - costs);
+      return {
+        main: fmtInr(net),
+        sub: qtl + ' Qtl Net Mandi Payout (After Costs)',
+        rows: [
+          ['Gross Sale Value', fmtInr(gross)],
+          ['Transport + Hamali Costs', fmtInr(costs)],
+          ['Net Realization / Qtl', qtl > 0 ? fmtInr(net / qtl) : '₹0']
+        ]
+      };
+    },
+    'village-weather': (v) => {
+      const area = Math.max(0, v.ac), rain = Math.max(0, v.rain), wind = Math.max(0, v.wind);
+      const litersPerAc = rain * 4046.86;
+      const sprayOk = wind < 20 && rain < 2;
+      return {
+        main: fmtNum(area * litersPerAc, 0) + ' Litres',
+        sub: rain + 'mm Rainfall Harvested Across ' + area + ' Acres',
+        rows: [
+          ['Spray Window', sprayOk ? 'Favourable (<20 km/h wind, dry)' : 'Delay Spray (High wind/rain)'],
+          ['Water per Acre', fmtNum(litersPerAc, 0) + ' L/Acre'],
+          ['Advisory', rain >= 35 ? 'Open field drainage channels' : 'Check 7-day village forecast in app']
+        ]
+      };
+    },
+    'te/vaddi-calculator': (v) => {
+      const p = Math.max(0, v.p), r = Math.max(0, v.r), m = Math.max(0, v.m), d = Math.max(0, v.d);
+      const monthly = p * (r / 100);
+      const interest = monthly * m + (monthly / 30) * d;
+      return {
+        main: fmtInr(p + interest),
+        sub: 'మొత్తం చెల్లించాల్సిన సొమ్ము (అసలు + వడ్డీ)',
+        rows: [
+          ['నెలవారీ వడ్డీ', fmtInr(monthly)],
+          ['మొత్తం వడ్డీ', fmtInr(interest)],
+          ['వార్షిక వడ్డీ రేటు (APR)', (r * 12).toFixed(1) + '% సం.']
+        ]
+      };
     }
   };
 
   function initSeoChrome(slug, toolId) {
+    const isTePage = document.documentElement?.lang === 'te' || slug.startsWith('te/');
     const hdr = document.getElementById('seo-header');
     if (hdr && !hdr.hasChildNodes()) {
+      const openHref = (toolId === 'weather' || toolId === 'mandi')
+        ? `/?view=${encodeURIComponent(toolId)}`
+        : `/?tool=${encodeURIComponent((toolId || 'calc').replace(/^tool-/, ''))}`;
+      const teToggleLink = document.querySelector('link[rel="alternate"][hreflang="te-IN"]')?.getAttribute('href');
+      const enToggleLink = document.querySelector('link[rel="alternate"][hreflang="en-IN"]')?.getAttribute('href');
+      let langLink = '';
+      if (isTePage && enToggleLink) {
+        const pathOnly = enToggleLink.replace(/^https?:\/\/[^/]+/, '') || '/';
+        langLink = `<a href="${pathOnly}" class="lang-switch-btn" style="text-decoration:none;">English</a>`;
+      } else if (!isTePage && teToggleLink) {
+        const pathOnly = teToggleLink.replace(/^https?:\/\/[^/]+/, '') || '/';
+        langLink = `<a href="${pathOnly}" class="lang-switch-btn" style="text-decoration:none;">తెలుగు</a>`;
+      }
       hdr.innerHTML = `<div class="header-main-bar">
-        <a href="./index.html" class="brand" style="text-decoration:none; color:inherit;">
-          <img src="icons/logo-sm.png" width="32" height="32" class="brand-logo-img" alt="AgroCalc Logo">
-          <div class="brand-text-wrap"><span class="brand-title">AgroCalc</span><span class="brand-subtitle">Every Calculation. Every Farmer. Every Day.</span></div>
+        <a href="/" class="brand" style="text-decoration:none; color:inherit;">
+          <img src="/icons/logo-sm.png" width="32" height="32" class="brand-logo-img" alt="AgroCalc Logo">
+          <div class="brand-text-wrap"><span class="brand-title">AgroCalc</span><span class="brand-subtitle">${isTePage ? 'రైతు లెక్కలు ఇక చాలా సులభం' : 'Every Calculation. Every Farmer. Every Day.'}</span></div>
         </a>
         <div class="header-actions">
-          <a href="./gold-silver-rates.html" class="lang-switch-btn" style="text-decoration:none;">IBJA Rates</a>
-          <a href="./?tool=${encodeURIComponent(toolId || 'calc')}" class="rates-cta-btn">Open Full App →</a>
+          ${langLink}
+          <a href="/gold-silver-rates" class="lang-switch-btn" style="text-decoration:none;">${isTePage ? 'బంగారం & వెండి' : 'Gold & Silver'}</a>
+          <a href="${openHref}" class="rates-cta-btn">${isTePage ? 'పూర్తి యాప్ →' : 'Full App →'}</a>
         </div>
       </div>`;
     }
     const relRow = document.getElementById('seo-related-links');
-    if (relRow) {
+    if (relRow && relRow.children.length <= 2) {
       const links = Object.keys(COMPUTERS)
-        .filter((s) => s !== slug)
-        .map((s) => `<a href="./${s}.html" class="cat-filter-chip">${s.replace(/-/g, ' ')}</a>`)
+        .filter((s) => s !== slug && !s.startsWith('te/'))
+        .map((s) => `<a href="/${s}" class="cat-filter-chip">${s.replace(/-/g, ' ')}</a>`)
         .join('');
-      relRow.insertAdjacentHTML('beforeend', `<a href="./gold-silver-rates.html" class="cat-filter-chip">IBJA Gold &amp; Silver Rates</a>${links}`);
+      relRow.insertAdjacentHTML('beforeend', `<a href="/gold-silver-rates" class="cat-filter-chip">Gold &amp; Silver Rates</a>${links}`);
     }
     const ftr = document.getElementById('seo-footer');
     if (ftr && !ftr.hasChildNodes()) {
-      ftr.innerHTML = '<div class="footer-note-text">AgroCalc • Every Calculation. Every Farmer. Every Day. • రైతు లెక్కలు ఇక చాలా సులభం.</div>';
+      ftr.innerHTML = '<div class="footer-note-text">AgroCalc • Every Calculation. Every Farmer. Every Day. • <a href="/calculators">Directory</a> • <a href="/news">News</a> • <a href="/about">About</a> • <a href="/data-sources">Data Sources</a> • <a href="/privacy-policy">Privacy</a></div>';
     }
+  }
+
+  function mountStandaloneToolHost(toolId) {
+    const mountEl = document.getElementById('seo-app-mount');
+    if (!mountEl || !toolId) return false;
+    const isTe = document.documentElement?.lang === 'te';
+    if (global.STATE) global.STATE.lang = isTe ? 'te' : 'en';
+    const dummyBadge = document.createElement('span');
+    let rendered = false;
+    global.__agroSkipHistorySave = true;
+    try {
+      if (toolId === 'tool-price-compare' && global.AgroPriceCompare?.renderPriceCompare) {
+        global.AgroPriceCompare.renderPriceCompare(mountEl);
+        rendered = true;
+      } else if (global.AgroExtraTools?.renderById && global.AgroExtraTools.renderById(toolId, mountEl, isTe)) {
+        rendered = true;
+      } else if (typeof global.renderToolContent === 'function') {
+        global.renderToolContent(toolId, mountEl, dummyBadge);
+        rendered = true;
+      }
+      if (rendered) {
+        global.AgroCore?.enhanceOpenedTool?.(toolId, mountEl);
+        global.AgroShell?.wrapToolIntoTwoPanel?.(toolId, mountEl);
+        const hdr = mountEl.querySelector('.tool-detail-header h3');
+        if (hdr) hdr.style.display = 'none'; // H1 is already rendered above
+      }
+    } catch {}
+    finally {
+      global.__agroSkipHistorySave = false;
+    }
+    return rendered;
   }
 
   function initSeoPage() {
     if (typeof document === 'undefined') return;
     const slug = document.body?.getAttribute('data-seo-slug') || '';
     const toolId = document.body?.getAttribute('data-seo-tool') || 'calc';
-    const compute = COMPUTERS[slug];
-    if (!compute) return;
     initSeoChrome(slug, toolId);
 
     try {
@@ -198,27 +300,34 @@
       document.body.classList.toggle('dark-theme', t === 'dark' || t === 'amoled');
     } catch {}
 
-    const inputs = Array.from(document.querySelectorAll('input[id^="seo-"]'));
-    const update = () => {
-      const values = {};
-      for (const el of inputs) {
-        values[el.id.slice(4)] = parseFloat(el.value) || 0;
-      }
-      const out = compute(values);
-      const mainEl = document.getElementById('seo-main');
-      const subEl = document.getElementById('seo-sub');
-      const rowsEl = document.getElementById('seo-rows');
-      if (mainEl) mainEl.textContent = out.main;
-      if (subEl) subEl.textContent = out.sub;
-      if (rowsEl) {
-        rowsEl.innerHTML = out.rows.map(([k, val]) =>
-          `<div class="breakdown-table-row"><span class="breakdown-row-label">${k}</span><span class="breakdown-row-val">${val}</span></div>`
-        ).join('');
-      }
-    };
+    const compute = COMPUTERS[slug];
+    if (compute) {
+      const inputs = Array.from(document.querySelectorAll('input[id^="seo-"]'));
+      const update = () => {
+        const values = {};
+        for (const el of inputs) {
+          values[el.id.slice(4)] = parseFloat(el.value) || 0;
+        }
+        const out = compute(values);
+        const mainEl = document.getElementById('seo-main');
+        const subEl = document.getElementById('seo-sub');
+        const rowsEl = document.getElementById('seo-rows');
+        if (mainEl) mainEl.textContent = out.main;
+        if (subEl) subEl.textContent = out.sub;
+        if (rowsEl) {
+          rowsEl.innerHTML = out.rows.map(([k, val]) =>
+            `<div class="breakdown-table-row"><span class="breakdown-row-label">${k}</span><span class="breakdown-row-val">${val}</span></div>`
+          ).join('');
+        }
+      };
 
-    for (const el of inputs) el.addEventListener('input', update);
-    update();
+      for (const el of inputs) el.addEventListener('input', update);
+      update();
+    }
+
+    if (document.getElementById('seo-app-mount')) {
+      mountStandaloneToolHost(toolId.startsWith('tool-') ? toolId : `tool-${toolId}`);
+    }
   }
 
   global.AgroSeoWidget = { initSeoPage, COMPUTERS };

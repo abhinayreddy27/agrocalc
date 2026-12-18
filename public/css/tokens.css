@@ -1,23 +1,26 @@
-/* AgroCalc 3.0 — Modern Agricultural Fintech Design System Tokens */
+/* AgroCalc 4.0 — Modern Agricultural Fintech Design System Tokens */
 :root {
-  /* Light Mode (Default) — Soft Cream Canvas + Forest Green */
-  --bg: #F7F8F2;
+  /* Light Mode (Default) — Crisp Harvest Canvas (#F7F9F7) + Primary Green (#087F5B) */
+  --bg: #F7F9F7;
   --card: #FFFFFF;
-  --card-elevated: #EFF4EC;
-  --card-border: #DCE5DC;
-  --border-strong: #C0CFC2;
-  --ink: #0F172A;
-  --muted: #475569;
-  --subtle: #64748B;
-  --pill: #E8F1EB;
+  --card-elevated: #F1F6F3;
+  --card-border: #DFE7E1;
+  --border-strong: #C5D2CB;
+  --ink: #172B23;
+  --muted: #52665D;
+  --subtle: #64786F;
+  --pill: #E8F2ED;
 
-  /* Forest Green #064E3B + Emerald #10B981 + Amber Accent */
-  --green: #064E3B;
-  --green-deep: #043A2C;
+  /* Primary Green #087F5B + Dark Green #064E3B + Light Green #ECFDF5 + Bullion Tokens */
+  --green: #087F5B;
+  --green-deep: #064E3B;
   --green-bright: #10B981;
   --green-tint: #ECFDF5;
-  --amber: #D97706;
-  --amber-bright: #F59E0B;
+  --gold-accent: #B88719;
+  --gold-light: #FFF7DF;
+  --silver-accent: #64748B;
+  --amber: #B45309;
+  --amber-bright: #D97706;
   --amber-tint: #FEF3C7;
 
   /* Dynamic Brand Tokens (overridden by [data-color-theme]) */
@@ -26,30 +29,36 @@
   --primary-dark: var(--green-deep);
   --primary-soft: var(--green-tint);
   --primary-light: var(--green-tint);
-  --primary-glow: rgba(6, 78, 59, 0.14);
-  --primary-gradient: linear-gradient(135deg, #064E3B 0%, #047857 100%);
+  --primary-glow: rgba(8, 127, 91, 0.16);
+  --primary-gradient: linear-gradient(135deg, #064E3B 0%, #087F5B 100%);
   --secondary: #0F766E;
   --border-focus: var(--primary);
 
-  /* Semantic Status Tokens */
-  --accent: #D97706;
+  /* Semantic Status Tokens (Fresh Green / Cached Orange / Unavailable Red / Reference Blue) */
+  --accent: #B45309;
   --accent-soft: #FEF3C7;
-  --status-gain: #059669;
-  --status-loss: #DC2626;
+  --status-gain: #087F5B;
+  --status-loss: #B91C1C;
   --status-warn: #B45309;
-  --info-bg: #EEF2FF;
-  --info-fg: #3730A3;
-  --info-border: #C7D2FE;
-  --warn-bg: #FEF3C7;
-  --warn-fg: #92400E;
+  --info-bg: #EFF6FF;
+  --info-fg: #1D4ED8;
+  --info-border: #BFDBFE;
+  --info-accent: #2563EB;
+  --warn-bg: #FFFBEB;
+  --warn-fg: #B45309;
   --warn-border: #FDE68A;
   --success-bg: #ECFDF5;
-  --success-fg: #065F46;
+  --success-fg: #064E3B;
   --success-border: #A7F3D0;
   --danger-bg: #FEF2F2;
   --danger-fg: #B91C1C;
   --danger-border: #FECACA;
-  --surface-subtle-bg: #F3F5F0;
+  --surface-subtle-bg: #F3F7F4;
+
+  /* Spacing & Touch Targets */
+  --space-mobile: 16px;
+  --space-desktop: 24px;
+  --touch-min: 44px;
 
   /* Legacy Variable Aliases */
   --bg-ground: var(--bg);
@@ -68,37 +77,37 @@
   --accent-color: var(--primary);
   --banner-gradient: var(--card);
 
-  /* Domain Category Badges */
-  --cat-farm-bg: #ECFDF5;   --cat-farm-fg: #065F46;
-  --cat-land-bg: #FEF3C7;   --cat-land-fg: #92400E;
-  --cat-money-bg: #EFF6FF;  --cat-money-fg: #1D4ED8;
-  --cat-gold-bg: #FFFBEB;   --cat-gold-fg: #B45309;
-  --cat-home-bg: #FFF7ED;   --cat-home-fg: #C2410C;
-  --cat-conv-bg: #F5F3FF;   --cat-conv-fg: #6D28D9;
-  --cat-health-bg: #F0FDFA; --cat-health-fg: #0F766E;
-  --cat-sci-bg: #EEF2FF;    --cat-sci-fg: #4338CA;
+  /* Domain Category Badges — Agriculture Green, Land Teal, Finance Purple, Gold Amber, Construction Orange, Everyday Blue, Health Pink, Scientific Indigo */
+  --cat-farm-bg: #ECFDF5;   --cat-farm-fg: #087F5B;
+  --cat-land-bg: #F0FDFA;   --cat-land-fg: #0D9488;
+  --cat-money-bg: #F5F3FF;  --cat-money-fg: #7C3AED;
+  --cat-gold-bg: #FFFBEB;   --cat-gold-fg: #D97706;
+  --cat-home-bg: #FFF7ED;   --cat-home-fg: #EA580C;
+  --cat-conv-bg: #EFF6FF;   --cat-conv-fg: #2563EB;
+  --cat-health-bg: #FDF2F8; --cat-health-fg: #DB2777;
+  --cat-sci-bg: #EEF2FF;    --cat-sci-fg: #4F46E5;
 
-  /* Typography & Scale (Plus Jakarta Sans EN + Noto Sans Telugu TE + offline system fallbacks) */
-  --font-display: 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
-  --font-serif: 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-telugu: 'Noto Sans Telugu', 'Plus Jakarta Sans', 'Nirmala UI', system-ui, sans-serif;
+  /* Typography & Scale (Inter/Plus Jakarta Sans EN + Noto Sans Telugu TE + offline system fallbacks) */
+  --font-display: 'Inter', 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Inter', 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-telugu: 'Noto Sans Telugu', 'Inter', 'Plus Jakarta Sans', 'Nirmala UI', system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-scale: 1;
 
   /* Geometry & Elevation */
-  --radius-sm: 8px;
-  --radius-input: 10px;
-  --radius-tile: 12px;
-  --radius-md: 12px;
-  --radius-card: 18px;
-  --radius-lg: 18px;
-  --radius-xl: 20px;
+  --radius-sm: 10px;
+  --radius-input: 12px;
+  --radius-tile: 14px;
+  --radius-md: 14px;
+  --radius-card: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 18px;
   --radius-pill: 999px;
-  --shadow-sm: 0 2px 6px rgba(8, 124, 80, 0.05);
-  --shadow-md: 0 8px 22px -4px rgba(8, 124, 80, 0.09), 0 2px 4px rgba(17, 24, 28, 0.04);
-  --shadow-lg: 0 16px 36px -8px rgba(17, 24, 28, 0.14);
-  --trans-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow-sm: 0 1px 3px rgba(6, 78, 59, 0.06);
+  --shadow-md: 0 6px 18px -4px rgba(6, 78, 59, 0.08), 0 2px 4px rgba(23, 43, 35, 0.04);
+  --shadow-lg: 0 14px 32px -8px rgba(23, 43, 35, 0.14);
+  --trans-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* Dark Mode — Deep Slate #090F1C + Emerald Accent */
@@ -141,12 +150,12 @@
   --surface-subtle-bg: #18231E;
 
   --cat-farm-bg: rgba(16, 185, 129, 0.16);   --cat-farm-fg: #34D399;
-  --cat-land-bg: rgba(245, 158, 11, 0.16);   --cat-land-fg: #FCD34D;
-  --cat-money-bg: rgba(59, 130, 246, 0.18);  --cat-money-fg: #93C5FD;
-  --cat-gold-bg: rgba(245, 158, 11, 0.18);   --cat-gold-fg: #FDE68A;
+  --cat-land-bg: rgba(20, 184, 166, 0.18);   --cat-land-fg: #2DD4BF;
+  --cat-money-bg: rgba(139, 92, 246, 0.18);  --cat-money-fg: #C4B5FD;
+  --cat-gold-bg: rgba(245, 158, 11, 0.18);   --cat-gold-fg: #FCD34D;
   --cat-home-bg: rgba(249, 115, 22, 0.18);   --cat-home-fg: #FDBA74;
-  --cat-conv-bg: rgba(139, 92, 246, 0.18);   --cat-conv-fg: #C4B5FD;
-  --cat-health-bg: rgba(20, 184, 166, 0.18); --cat-health-fg: #5EEAD4;
+  --cat-conv-bg: rgba(59, 130, 246, 0.18);   --cat-conv-fg: #93C5FD;
+  --cat-health-bg: rgba(236, 72, 153, 0.18); --cat-health-fg: #F472B6;
   --cat-sci-bg: rgba(99, 102, 241, 0.18);    --cat-sci-fg: #A5B4FC;
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -191,12 +200,12 @@
   --surface-subtle-bg: #111915;
 
   --cat-farm-bg: rgba(34, 197, 94, 0.18);    --cat-farm-fg: #4ADE80;
-  --cat-land-bg: rgba(245, 158, 11, 0.18);   --cat-land-fg: #FCD34D;
-  --cat-money-bg: rgba(59, 130, 246, 0.2);   --cat-money-fg: #93C5FD;
-  --cat-gold-bg: rgba(245, 158, 11, 0.2);    --cat-gold-fg: #FDE68A;
+  --cat-land-bg: rgba(20, 184, 166, 0.2);    --cat-land-fg: #2DD4BF;
+  --cat-money-bg: rgba(139, 92, 246, 0.2);   --cat-money-fg: #C4B5FD;
+  --cat-gold-bg: rgba(245, 158, 11, 0.2);    --cat-gold-fg: #FCD34D;
   --cat-home-bg: rgba(249, 115, 22, 0.2);    --cat-home-fg: #FDBA74;
-  --cat-conv-bg: rgba(139, 92, 246, 0.2);    --cat-conv-fg: #C4B5FD;
-  --cat-health-bg: rgba(20, 184, 166, 0.2);  --cat-health-fg: #5EEAD4;
+  --cat-conv-bg: rgba(59, 130, 246, 0.2);    --cat-conv-fg: #93C5FD;
+  --cat-health-bg: rgba(236, 72, 153, 0.2);  --cat-health-fg: #F472B6;
   --cat-sci-bg: rgba(99, 102, 241, 0.2);     --cat-sci-fg: #A5B4FC;
 
   --shadow-sm: none;

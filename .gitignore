@@ -13,8 +13,13 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 
+# Unrelated local subprojects & Wrangler state
+print-station/
+.wrangler/
+
 # Temporary scratch & test logs
 *.log
+*.tmp
 check_audit.js
 verify_dispatcher.js
 audit_renderers.js

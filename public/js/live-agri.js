@@ -380,35 +380,85 @@
   // ==========================================================
   // STANDALONE VIEW 1: VILLAGE WEATHER & RAINFALL FORECAST
   // ==========================================================
+  function renderStatusBadgeHtml(state, label) {
+    if (global.AgroMarketStore?.renderStatusBadge) {
+      return global.AgroMarketStore.renderStatusBadge(state, label);
+    }
+    const clsMap = { fresh: 'status-fresh', cached: 'status-cached', unavailable: 'status-unavailable', reference: 'status-reference' };
+    const iconMap = { fresh: '●', cached: '◷', unavailable: '✕', reference: 'ℹ' };
+    return `<span class="status-badge ${clsMap[state] || 'status-reference'}" role="status"><span aria-hidden="true">${iconMap[state] || 'ℹ'}</span><span>${global.escapeHtml(label || state)}</span></span>`;
+  }
+
+  function renderWeatherSkeleton() {
+    return `
+      <div class="skeleton-card" aria-busy="true" aria-label="Loading live weather">
+        <div class="skeleton-line wide"></div>
+        <div class="kpi-grid-4" style="margin-top:0.75rem;">
+          <div class="kpi-tile"><span class="skeleton-pill"></span><div class="skeleton-line"></div></div>
+          <div class="kpi-tile"><span class="skeleton-pill"></span><div class="skeleton-line"></div></div>
+          <div class="kpi-tile"><span class="skeleton-pill"></span><div class="skeleton-line"></div></div>
+          <div class="kpi-tile"><span class="skeleton-pill"></span><div class="skeleton-line"></div></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMandiSkeleton() {
+    return `
+      <div class="skeleton-card" aria-busy="true" aria-label="Loading mandi market prices">
+        <div class="skeleton-line wide"></div>
+        <div class="skeleton-line"></div>
+        <div class="kpi-grid-4" style="margin-top:0.75rem;">
+          <div class="kpi-tile"><span class="skeleton-pill"></span><div class="skeleton-line"></div></div>
+          <div class="kpi-tile"><span class="skeleton-pill"></span><div class="skeleton-line"></div></div>
+          <div class="kpi-tile"><span class="skeleton-pill"></span><div class="skeleton-line"></div></div>
+          <div class="kpi-tile"><span class="skeleton-pill"></span><div class="skeleton-line"></div></div>
+        </div>
+      </div>
+    `;
+  }
+
+  const TG_DISTRICTS = ['Suryapet', 'Nalgonda', 'Warangal', 'Khammam', 'Karimnagar', 'Nizamabad', 'Siddipet', 'Adilabad', 'Mahabubnagar', 'Rangareddy', 'Hyderabad', 'Medak', 'Jagtial'];
+
   function renderWeatherView(container) {
     if (!container) return;
     const isTe = global.STATE?.lang === 'te';
+    const savedLoc = global.AgroMarketStore?.getSavedWeatherLocation?.() || null;
     const wx = currentWeather || safeLSGet(WEATHER_CACHE_KEY);
+    const activeName = savedLoc?.name || wx?.location?.name || '';
+    const activeMandal = savedLoc?.mandal || '';
+    const activeDistrict = savedLoc?.district || wx?.location?.district || '';
 
     container.innerHTML = `
       <div class="platform-hero">
         <h2>🌦️ ${isTe ? 'గ్రామ స్థాయి వాతావరణం & వర్షపాతం అంచనా' : 'Village Weather & 7-Day Farm Forecast'}</h2>
-        <p>${isTe ? 'ప్రతి గ్రామం/మండలానికి లైవ్ ఉష్ణోగ్రత, వర్షం శాతం, గాలి వేగం, తేమ & పంట పిచికారీ సూచనలు.' : 'Live village-level temperature, sky condition, rain probability, wind speed & crop spray advisories (Open-Meteo / IMD model).'}</p>
+        <p>${isTe ? 'గ్రామం, మండలం మరియు జిల్లా ఎంచుకొని లైవ్ ఉష్ణోగ్రత, వర్షం శాతం, గాలి వేగం & పిచికారీ సూచనలు చూడండి.' : 'Select your Village, Mandal & District (or allow GPS) for live temperature, rainfall, wind speed & crop spray advisories.'}</p>
       </div>
 
       <div class="platform-card">
-        <div class="form-grid-2">
+        <div class="form-grid-3">
           <div class="form-group">
-            <label>${isTe ? 'గ్రామం / మండలం / పట్టణం పేరు:' : 'Search Village, Mandal or Town (India):'}</label>
-            <div style="display:flex; gap:0.5rem;">
-              <input type="text" id="wx-village-input" class="form-control" value="${global.escapeHtml(lastWeatherQuery || wx?.location?.name || 'Suryapet')}" placeholder="e.g. Miryalaguda, Siddipet, Suryapet, Kodad">
-              <button type="button" class="btn-modal-primary" id="btn-wx-search">${isTe ? 'వెతుకు' : 'Check'}</button>
-            </div>
+            <label for="wx-village-input">${isTe ? 'గ్రామం / పట్టణం పేరు:' : 'Village / Town:'}</label>
+            <input type="text" id="wx-village-input" class="form-control" value="${global.escapeHtml(activeName)}" placeholder="${isTe ? 'ఉదా: కోదాడ, సూర్యాపేట' : 'e.g. Kodad, Miryalaguda, Siddipet'}">
           </div>
           <div class="form-group">
-            <label>${isTe ? 'త్వరిత ఎంపిక / GPS:' : 'Quick Telangana Towns & GPS:'}</label>
-            <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
-              <button type="button" class="preset-pill" id="btn-wx-gps">📍 ${isTe ? 'నా లొకేషన్' : 'Use GPS'}</button>
-              ${QUICK_VILLAGES.map((v) => `<button type="button" class="preset-pill" data-wx-city="${v}">${v}</button>`).join('')}
-            </div>
+            <label for="wx-mandal-input">${isTe ? 'మండలం (ఐచ్ఛికం):' : 'Mandal (Optional):'}</label>
+            <input type="text" id="wx-mandal-input" class="form-control" value="${global.escapeHtml(activeMandal)}" placeholder="${isTe ? 'ఉదా: హుజూర్‌నగర్' : 'e.g. Huzurnagar'}">
+          </div>
+          <div class="form-group">
+            <label for="wx-district-select">${isTe ? 'జిల్లా:' : 'District:'}</label>
+            <select id="wx-district-select" class="select-control">
+              <option value="">${isTe ? 'జిల్లా ఎంచుకోండి...' : 'Select District (Optional)'}</option>
+              ${TG_DISTRICTS.map((d) => `<option value="${d}" ${activeDistrict.toLowerCase() === d.toLowerCase() ? 'selected' : ''}>${d}</option>`).join('')}
+            </select>
           </div>
         </div>
-        <div id="wx-results-area" style="margin-top:0.85rem;"></div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-top:0.5rem;">
+          <button type="button" class="btn-modal-primary" id="btn-wx-search">${isTe ? 'వాతావరణం చూడు & సేవ్ చేయి' : 'Check & Save Location'}</button>
+          <button type="button" class="preset-pill" id="btn-wx-gps">📍 ${isTe ? 'నా GPS లొకేషన్ వాడు' : 'Use My GPS'}</button>
+          ${QUICK_VILLAGES.map((v) => `<button type="button" class="preset-pill ${activeName.toLowerCase() === v.toLowerCase() ? 'active' : ''}" data-wx-city="${v}">${v}</button>`).join('')}
+        </div>
+        <div id="wx-results-area" style="margin-top:0.9rem;"></div>
       </div>
     `;
 
@@ -417,26 +467,43 @@
       const area = document.getElementById('wx-results-area');
       if (!area) return;
       if (!data) {
-        area.innerHTML = `<p style="color:var(--text-muted);">${isTe ? 'వాతావరణం లోడ్ అవుతోంది...' : 'Click Check or select a town to load live weather...'}</p>`;
+        area.innerHTML = `
+          <div class="empty-state-box">
+            <div class="empty-state-title">${isTe ? 'మీ గ్రామం లేదా జిల్లాను ఎంచుకోండి' : 'Select Your Village or District'}</div>
+            <p class="empty-state-desc">${isTe ? 'పైన గ్రామం పేరు టైప్ చేయండి, లేదా పట్టణాన్ని ఎంచుకోండి, లేదా GPS అనుమతి ఇవ్వండి. మీ ఎంపిక హోమ్ కార్డ్ కోసం సేవ్ చేయబడుతుంది.' : 'Enter your village/mandal above, pick a town, or allow GPS location. Your chosen location stays saved for your Home weather card.'}</p>
+          </div>
+        `;
         return;
       }
       if (!data.ok) {
         area.innerHTML = `
           <div class="source-badge-strip">
-            <span><strong>Source:</strong> ${global.escapeHtml(data.source || 'Weather API')}</span>
-            <span class="status-pill unavailable">${global.escapeHtml(data.status || 'unavailable')}</span>
+            <span><strong>${isTe ? 'మూలం:' : 'Source:'}</strong> ${global.escapeHtml(data.source || 'Open-Meteo Weather')}</span>
+            ${renderStatusBadgeHtml('unavailable', isTe ? 'అందుబాటులో లేదు' : 'Unavailable')}
           </div>
-          <div class="weather-advisory-box" style="border-color:#dc2626; background:#fef2f2; color:#991b1b;">
-            ⚠️ ${global.escapeHtml(data.error || 'Weather service unavailable.')}
+          <div class="weather-advisory-box" style="border-color:var(--danger-border); background:var(--danger-bg); color:var(--danger-fg);">
+            <div>⚠️ ${global.escapeHtml(data.error || (isTe ? 'వాతావరణ సేవ ప్రస్తుతం అందుబాటులో లేదు.' : 'Weather service unavailable.'))}</div>
+            <div style="margin-top:0.5rem;">
+              <button type="button" class="btn-export-pill" id="btn-wx-retry">🔄 ${isTe ? 'మళ్ళీ ప్రయత్నించండి' : 'Retry'}</button>
+            </div>
           </div>
         `;
+        document.getElementById('btn-wx-retry')?.addEventListener('click', () => {
+          const val = document.getElementById('wx-village-input')?.value?.trim() || activeDistrict || 'Suryapet';
+          runSearch(val);
+        });
         return;
       }
 
       const loc = data.location || {};
       const cur = data.current || {};
       const cond = decodeWeatherCode(cur.weatherCode, isTe);
-      const updated = data.lastUpdated ? new Date(data.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST' : 'N/A';
+      const obsRaw = data.observedAt || data.lastUpdated;
+      const updated = obsRaw ? new Date(obsRaw).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : (isTe ? 'సమయం లేదు' : 'Timestamp N/A');
+      const statusState = data.status === 'live' ? 'fresh' : 'cached';
+      const statusTxt = statusState === 'fresh'
+        ? (isTe ? 'తాజా పరిశీలన' : 'Fresh Observation')
+        : (data.isStale ? (isTe ? 'పాత క్యాష్ డేటా' : 'Delayed Cached Data') : (isTe ? 'క్యాష్ డేటా' : 'Cached'));
 
       const todayD = (data.daily && data.daily[0]) || {};
       const advList = buildWeatherAdvisories(
@@ -450,13 +517,13 @@
 
       area.innerHTML = `
         <div class="source-badge-strip">
-          <span><strong>${isTe ? 'మూలం (Source):' : 'API Source:'}</strong> ${global.escapeHtml(data.source)} • <strong>${isTe ? 'నవీకరణ:' : 'Last Updated:'}</strong> ${global.escapeHtml(updated)}</span>
-          <span class="status-pill ${data.status === 'live' ? 'live' : 'cached'}">${data.status === 'live' ? '🟢 Live' : (data.isStale ? '⚠️ Stale Cache' : '🟠 Cached')}</span>
+          <span><strong>${isTe ? 'మూలం (Source):' : 'Source:'}</strong> ${global.escapeHtml(data.source)} • <strong>${isTe ? 'పరిశీలన సమయం:' : 'Observed:'}</strong> ${global.escapeHtml(updated)}</span>
+          ${renderStatusBadgeHtml(statusState, statusTxt)}
         </div>
 
         <h4 style="margin:0 0 0.65rem; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-          <span>📍 ${global.escapeHtml(loc.name || '')}${loc.district ? ', ' + global.escapeHtml(loc.district) : ''}${loc.state ? ' (' + global.escapeHtml(loc.state) + ')' : ''}</span>
-          <span class="status-pill" style="background:var(--green-tint); color:var(--green-deep);">${cond.icon} ${global.escapeHtml(cond.label)}</span>
+          <span>📍 ${global.escapeHtml(loc.name || '')}${loc.mandal ? ', ' + global.escapeHtml(loc.mandal) : ''}${loc.district ? ', ' + global.escapeHtml(loc.district) : ''}${loc.state ? ' (' + global.escapeHtml(loc.state) + ')' : ''}</span>
+          ${renderStatusBadgeHtml('reference', `${cond.icon} ${cond.label}`)}
         </h4>
 
         <div class="kpi-grid-4">
@@ -529,7 +596,7 @@
 
       document.getElementById('btn-wx-pdf').onclick = () => {
         const rows = (data.daily || []).map((d) => [d.date, `Max ${d.tempMaxC}C / Min ${d.tempMinC}C | Rain ${d.rainMm}mm (${d.rainProbPct ?? 0}%)`]);
-        const blob = global.AgroExports.buildPdfBlob(`Village Weather: ${loc.name}`, `Source: ${data.source} | Updated: ${updated}`, [
+        const blob = global.AgroExports.buildPdfBlob(`Village Weather: ${loc.name}`, `Source: ${data.source} | Observed: ${updated}`, [
           { heading: 'Current Conditions', rows: [['Condition', cond.label], ['Temperature', `${cur.tempC} C`], ['Humidity', `${cur.humidityPct}%`], ['Wind', `${cur.windKmh} km/h`], ['Rain', `${cur.rainMm} mm`]] },
           { heading: '7-Day Forecast', rows }
         ]);
@@ -541,27 +608,48 @@
         global.AgroExports.triggerDownload(blob, `weather_${(loc.name || 'village').toLowerCase()}.xls`);
       };
       document.getElementById('btn-wx-wa').onclick = () => {
-        global.AgroLegacy?.shareWhatsApp(`🌦️ AgroCalc Village Weather (${loc.name}):\n${cond.icon} ${cond.label} | Temp: ${cur.tempC}°C | Humidity: ${cur.humidityPct}% | Wind: ${cur.windKmh}km/h\nAdvisory: ${advList[0] || ''}\nSource: ${data.source}`);
+        global.AgroLegacy?.shareWhatsApp(`🌦️ AgroCalc Village Weather (${loc.name}):\n${cond.icon} ${cond.label} | Temp: ${cur.tempC}°C | Humidity: ${cur.humidityPct}% | Wind: ${cur.windKmh}km/h\nObserved: ${updated}\nAdvisory: ${advList[0] || ''}\nSource: ${data.source}`);
       };
     };
 
-    const runSearch = async (q) => {
+    const runSearch = async (qOrCoords, meta) => {
       if (typeof document === 'undefined' || !document) return;
       const area = document.getElementById('wx-results-area');
-      if (area) area.innerHTML = `<p>⏳ ${isTe ? 'లైవ్ వాతావరణం లోడ్ అవుతోంది...' : 'Fetching live village weather...'}</p>`;
-      const data = await fetchVillageWeather(q);
+      if (area) area.innerHTML = renderWeatherSkeleton();
+      const data = await fetchVillageWeather(qOrCoords);
+      if (data?.ok && data?.location) {
+        const locPayload = {
+          name: data.location.name || meta?.village || '',
+          mandal: meta?.mandal || '',
+          district: meta?.district || data.location.district || '',
+          state: data.location.state || 'India',
+          lat: data.location.lat,
+          lon: data.location.lon,
+          mode: typeof qOrCoords === 'object' ? 'gps' : 'manual'
+        };
+        data.location.mandal = locPayload.mandal;
+        if (locPayload.district) data.location.district = locPayload.district;
+        global.AgroMarketStore?.setSavedWeatherLocation?.(locPayload);
+      }
       paintWeather(data);
     };
 
     const wxInput = document.getElementById('wx-village-input');
+    const mandalInput = document.getElementById('wx-mandal-input');
+    const distSelect = document.getElementById('wx-district-select');
+
     document.getElementById('btn-wx-search').onclick = () => {
-      const val = wxInput.value.trim();
-      if (!val) {
-        global.AgroLegacy?.showToast(isTe ? 'గ్రామం లేదా పట్టణం పేరు నమోదు చేయండి.' : 'Please enter a village or town name.');
+      const village = wxInput?.value.trim() || '';
+      const mandal = mandalInput?.value.trim() || '';
+      const district = distSelect?.value.trim() || '';
+      const q = village || mandal || district;
+      if (!q) {
+        global.AgroLegacy?.showToast(isTe ? 'గ్రామం, మండలం లేదా జిల్లా నమోదు చేయండి.' : 'Please enter a village, mandal or select a district.');
         return;
       }
-      runSearch(val);
+      runSearch(q, { village: village || q, mandal, district });
     };
+
     wxInput?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -573,27 +661,31 @@
       b.onclick = () => {
         const city = b.getAttribute('data-wx-city');
         if (wxInput) wxInput.value = city;
-        runSearch(city);
+        if (distSelect) distSelect.value = TG_DISTRICTS.includes(city) ? city : '';
+        runSearch(city, { village: city, mandal: mandalInput?.value.trim() || '', district: distSelect?.value || '' });
       };
     });
+
     document.getElementById('btn-wx-gps').onclick = () => {
       if (!navigator.geolocation) {
-        global.AgroLegacy?.showToast('Geolocation not supported.');
+        global.AgroLegacy?.showToast(isTe ? 'మీ పరికరంలో GPS అందుబాటులో లేదు. గ్రామం పేరు ఎంచుకోండి.' : 'Geolocation not supported. Select your village manually above.');
         return;
       }
       navigator.geolocation.getCurrentPosition(
-        (pos) => runSearch({ lat: pos.coords.latitude, lon: pos.coords.longitude, label: 'My Village (GPS)' }),
-        () => global.AgroLegacy?.showToast('Location permission denied.')
+        (pos) => runSearch({ lat: pos.coords.latitude, lon: pos.coords.longitude, label: 'My Village (GPS)' }, { mode: 'gps' }),
+        () => global.AgroLegacy?.showToast(isTe ? 'లొకేషన్ అనుమతి నిరాకరించబడింది — పైన మీ గ్రామం/జిల్లాను ఎంచుకోండి.' : 'Location permission denied — please type or select your village manually above.')
       );
     };
 
-    if (wx) {
+    if (wx && savedLoc) {
       paintWeather(wx);
       if (wx.status === 'cached' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-        runSearch(wx.location?.name || 'Suryapet');
+        runSearch(savedLoc.lat && savedLoc.lon ? { lat: savedLoc.lat, lon: savedLoc.lon, label: savedLoc.name } : savedLoc.name, savedLoc);
       }
+    } else if (savedLoc) {
+      runSearch(savedLoc.name, savedLoc);
     } else {
-      runSearch(lastWeatherQuery || 'Suryapet');
+      paintWeather(null);
     }
   }
 
@@ -606,24 +698,24 @@
 
     container.innerHTML = `
       <div class="platform-hero">
-        <h2>🌾 ${isTe ? 'తెలంగాణ & భారత మండి (మార్కెట్ యార్డ్) ధరలు' : 'Telangana & India Live Mandi Market Prices'}</h2>
-        <p>${isTe ? 'తెలంగాణ వ్యవసాయ మార్కెటింగ్ శాఖ (tgmarketing) నుండి అధికారిక కనిష్ట, మోడల్ & గరిష్ట ధరలు (₹/క్వింటాల్).' : 'Official live yard arrival rates (Min, Modal, Max per Quintal) from Govt. of Telangana Marketing & Agmarknet.'}</p>
+        <h2>🌾 ${isTe ? 'తెలంగాణ & భారత మండి (మార్కెట్ యార్డ్) ధరలు' : 'Telangana & India Mandi Market Prices'}</h2>
+        <p>${isTe ? 'మార్కెట్ యార్డ్ లైవ్ ధరలు (కనిష్ట, మోడల్, గరిష్ట ₹/క్వింటాల్), ప్రభుత్వ MSP సూచన ధరలు మరియు నికర లాభం పోలిక.' : 'Yard arrival prices (Min, Modal, Max ₹/Quintal), separate Official MSP Reference table, and nearby market Net Return comparison.'}</p>
       </div>
 
       <div class="platform-card">
         <div class="form-grid-3">
           <div class="form-group">
-            <label>${isTe ? 'రాష్ట్రం (State)' : 'State'}</label>
+            <label for="md-state">${isTe ? 'రాష్ట్రం (State)' : 'State'}</label>
             <select id="md-state" class="select-control">
               ${STATES.map((s) => `<option value="${s}" ${s === (lastMandiFilters.state || 'Telangana') ? 'selected' : ''}>${s === 'ALL' ? 'All India' : s}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
-            <label>${isTe ? 'మార్కెట్ / జిల్లా (ఉదా: వరంగల్, ఖమ్మం)' : 'Market / District (Optional)'}</label>
+            <label for="md-district">${isTe ? 'మార్కెట్ / జిల్లా (ఉదా: వరంగల్, ఖమ్మం)' : 'Market Yard / District (Optional)'}</label>
             <input type="text" id="md-district" class="form-control" value="${global.escapeHtml(lastMandiFilters.district || '')}" placeholder="e.g. Warangal, Khammam, Suryapet, Adilabad">
           </div>
           <div class="form-group">
-            <label>${isTe ? 'పంట పేరు (Commodity)' : 'Commodity (Optional)'}</label>
+            <label for="md-commodity">${isTe ? 'పంట పేరు (Commodity)' : 'Commodity (Optional)'}</label>
             <input type="text" id="md-commodity" class="form-control" value="${global.escapeHtml(lastMandiFilters.commodity || '')}" placeholder="e.g. Paddy, Cotton, Chilli, Maize">
           </div>
         </div>
@@ -636,12 +728,15 @@
           <button type="button" class="preset-pill" data-md-crop="Red Gram">${isTe ? 'కందులు (Red Gram)' : 'Red Gram / Tur'}</button>
         </div>
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
-          <button type="button" class="btn-modal-primary" id="btn-md-fetch">${isTe ? 'లైవ్ మండి ధరలు తీసుకురా' : 'Fetch Live Mandi Prices'}</button>
-          <button type="button" class="btn-export-pill" data-md-open-tool="tool-cotton">Cotton Kaata Slip</button>
-          <button type="button" class="btn-export-pill" data-md-open-tool="tool-paddy">Paddy MSP &amp; Yield</button>
-          <button type="button" class="btn-export-pill" data-md-open-tool="tool-mirchi">Mirchi Kaata</button>
+          <button type="button" class="btn-modal-primary" id="btn-md-fetch">🔄 ${isTe ? 'లైవ్ మండి ధరలు తీసుకురా' : 'Fetch Live Mandi Prices'}</button>
+          <button type="button" class="btn-export-pill" id="btn-md-toggle-msp">📋 ${isTe ? 'MSP సూచన ధరలు చూడు' : 'View MSP Reference'}</button>
+          <button type="button" class="btn-export-pill" data-md-open-tool="tool-cotton">${isTe ? 'పత్తి కాటా' : 'Cotton Kaata Slip'}</button>
+          <button type="button" class="btn-export-pill" data-md-open-tool="tool-paddy">${isTe ? 'వరి MSP' : 'Paddy MSP & Yield'}</button>
+          <button type="button" class="btn-export-pill" data-md-open-tool="tool-mirchi">${isTe ? 'మిర్చి కాటా' : 'Mirchi Kaata'}</button>
         </div>
         <div id="md-results-area" style="margin-top:0.9rem;"></div>
+        <div id="md-msp-panel" style="display:none; margin-top:1rem;"></div>
+        <div id="md-compare-panel" style="margin-top:1.1rem;"></div>
       </div>
     `;
 
@@ -667,68 +762,210 @@
       return q ? all.filter((r) => `${r.commodity} ${r.variety}`.toLowerCase().includes(q)) : all;
     };
 
+    const renderMspReferenceTable = (commQ) => {
+      const mspPanel = document.getElementById('md-msp-panel');
+      if (!mspPanel) return;
+      const mspRows = buildMspReferenceRows(commQ);
+      const list = mspRows.length ? mspRows : buildMspReferenceRows('');
+      const asOf = global.AGRO_RATES_CONFIG?.msp?.asOf || '2026-10-01';
+      mspPanel.innerHTML = `
+        <div class="source-badge-strip" style="background:var(--info-bg); border-color:var(--info-border);">
+          <span><strong>${isTe ? 'ప్రభుత్వ MSP సూచన ధరలు:' : 'Official CACP / Telangana MSP Reference:'}</strong> ${isTe ? 'ఇవి లైవ్ మండి యార్డ్ ధరలు కావు — ప్రభుత్వ కనీస మద్దతు ధరలు మాత్రమే.' : 'Not live yard market quotes — official minimum support price benchmarks.'} (${global.escapeHtml(asOf)})</span>
+          ${renderStatusBadgeHtml('reference', isTe ? 'సూచన ధరలు (MSP)' : 'MSP Reference')}
+        </div>
+        <div class="data-table-wrap">
+          <table class="agro-table">
+            <thead>
+              <tr>
+                <th>${isTe ? 'పంట & రకం' : 'Commodity & Grade'}</th>
+                <th>${isTe ? 'సూచన సంస్థ' : 'Reference Agency'}</th>
+                <th>MSP (₹/Qtl)</th>
+                <th>${isTe ? 'బోనస్ / రేంజ్ (₹/Qtl)' : 'With Bonus (₹/Qtl)'}</th>
+                <th>${isTe ? 'లెక్క' : 'Calculator'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((r) => `
+                <tr>
+                  <td><strong>${global.escapeHtml(r.commodity)}</strong><br><small>${global.escapeHtml(r.variety)}</small></td>
+                  <td>${global.escapeHtml(r.market)}</td>
+                  <td>₹${Number(r.minPrice).toLocaleString('en-IN')}</td>
+                  <td><strong style="color:var(--info-fg);">₹${Number(r.modalPrice).toLocaleString('en-IN')}</strong></td>
+                  <td><button type="button" class="btn-export-pill" data-md-open-tool="${r.tool}">${isTe ? 'లెక్కించు' : 'Calculate'}</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      mspPanel.querySelectorAll('[data-md-open-tool]').forEach((btn) => {
+        btn.onclick = () => global.openTool?.(btn.getAttribute('data-md-open-tool'));
+      });
+    };
+
+    const renderMandiComparator = (liveRecords) => {
+      const box = document.getElementById('md-compare-panel');
+      if (!box) return;
+      const defaults = (Array.isArray(liveRecords) && liveRecords.length >= 2)
+        ? liveRecords.slice(0, 3).map((r, i) => ({
+            market: `${r.market} (${r.commodity})`,
+            price: Number(r.modalPrice || 2320),
+            transport: i === 0 ? 450 : i === 1 ? 950 : 1400,
+            loading: 25,
+            commPct: 2
+          }))
+        : [
+            { market: 'Local Village / IKP', price: 2320, transport: 200, loading: 20, commPct: 0 },
+            { market: 'Suryapet Agri Market', price: 2450, transport: 800, loading: 25, commPct: 2 },
+            { market: 'Warangal Enumamula', price: 2520, transport: 1650, loading: 30, commPct: 2 }
+          ];
+
+      box.innerHTML = `
+        <div style="border-top:1px solid var(--card-border); padding-top:1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:0.75rem;">
+            <div>
+              <h3 style="font-size:1rem;">⚖️ ${isTe ? 'సమీప మండి నికర ఆదాయం పోలిక (Net Return Comparator)' : 'Nearby Mandi Net Return Comparison'}</h3>
+              <p style="font-size:0.82rem; color:var(--muted);">${isTe ? 'రవాణా ఖర్చు, హమాలీ & కమిషన్ తీసివేసి ఏ మార్కెట్‌లో ఎక్కువ నికర లాభం వస్తుందో పోల్చండి.' : 'Compare transport cost, loading/unloading & market commission to find your highest net return.'}</p>
+            </div>
+            <div class="form-group" style="margin:0; min-width:150px;">
+              <label for="cmp-md-qty" style="font-size:0.78rem;">${isTe ? 'మొత్తం దిగుబడి (క్వింటాళ్లు)' : 'Total Quantity (Quintals)'}</label>
+              <input type="number" id="cmp-md-qty" class="form-control" value="25" min="0.5" step="0.5">
+            </div>
+          </div>
+          <div class="form-grid-3" id="cmp-md-inputs">
+            ${defaults.map((d, idx) => `
+              <div class="kpi-tile" style="display:flex; flex-direction:column; gap:6px;">
+                <strong style="font-size:0.84rem;">${isTe ? `మార్కెట్ ${idx + 1}` : `Market Option ${idx + 1}`}</strong>
+                <input type="text" class="form-control cmp-m-name" data-idx="${idx}" value="${global.escapeHtml(d.market)}" aria-label="Market name ${idx + 1}">
+                <label style="font-size:0.74rem;">${isTe ? 'ధర (₹/Qtl)' : 'Price (₹/Qtl)'}</label>
+                <input type="number" class="form-control cmp-m-price" data-idx="${idx}" value="${d.price}" min="0">
+                <label style="font-size:0.74rem;">${isTe ? 'మొత్తం రవాణా (₹)' : 'Total Transport (₹)'}</label>
+                <input type="number" class="form-control cmp-m-trans" data-idx="${idx}" value="${d.transport}" min="0">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                  <div>
+                    <label style="font-size:0.7rem;">${isTe ? 'హమాలీ/Qtl (₹)' : 'Load ₹/Qtl'}</label>
+                    <input type="number" class="form-control cmp-m-load" data-idx="${idx}" value="${d.loading}" min="0">
+                  </div>
+                  <div>
+                    <label style="font-size:0.7rem;">${isTe ? 'కమిషన్ (%)' : 'Comm %'}</label>
+                    <input type="number" class="form-control cmp-m-comm" data-idx="${idx}" value="${d.commPct}" min="0" max="20" step="0.25">
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div id="cmp-md-output" style="margin-top:0.85rem;"></div>
+        </div>
+      `;
+
+      const computeComparison = () => {
+        const qty = Math.max(0.1, parseFloat(document.getElementById('cmp-md-qty')?.value) || 0);
+        const rows = [0, 1, 2].map((idx) => {
+          const name = box.querySelector(`.cmp-m-name[data-idx="${idx}"]`)?.value?.trim() || `Market ${idx + 1}`;
+          const price = Math.max(0, parseFloat(box.querySelector(`.cmp-m-price[data-idx="${idx}"]`)?.value) || 0);
+          const trans = Math.max(0, parseFloat(box.querySelector(`.cmp-m-trans[data-idx="${idx}"]`)?.value) || 0);
+          const loadPerQ = Math.max(0, parseFloat(box.querySelector(`.cmp-m-load[data-idx="${idx}"]`)?.value) || 0);
+          const commPct = Math.max(0, parseFloat(box.querySelector(`.cmp-m-comm[data-idx="${idx}"]`)?.value) || 0);
+          const gross = qty * price;
+          const loadCost = qty * loadPerQ;
+          const commCost = gross * (commPct / 100);
+          const totalDed = trans + loadCost + commCost;
+          const net = gross - totalDed;
+          return { name, price, gross, trans, loadCost, commCost, totalDed, net, netPerQtl: net / qty };
+        });
+        const best = rows.slice().sort((a, b) => b.net - a.net)[0];
+        const outEl = document.getElementById('cmp-md-output');
+        if (!outEl) return;
+        outEl.innerHTML = `
+          <div class="res-hero-box" style="margin-bottom:0.65rem;">
+            <div class="res-hero-main">🏆 ${global.escapeHtml(best.name)}: ₹${Math.round(best.net).toLocaleString('en-IN')}</div>
+            <div class="res-hero-sub">${isTe ? `అత్యధిక నికర ఆదాయం (${qty} Qtl • నికర ధర ₹${Math.round(best.netPerQtl).toLocaleString('en-IN')}/Qtl)` : `Highest Estimated Net Return (${qty} Qtl • Net Realization ₹${Math.round(best.netPerQtl).toLocaleString('en-IN')}/Qtl)`}</div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="agro-table">
+              <thead>
+                <tr>
+                  <th>${isTe ? 'మార్కెట్' : 'Market'}</th>
+                  <th>${isTe ? 'స్థూల విలువ' : 'Gross Value'}</th>
+                  <th>${isTe ? 'ఖర్చులు (రవాణా+హమాలీ+కమిషన్)' : 'Total Costs'}</th>
+                  <th>${isTe ? 'నికర ఆదాయం' : 'Net Return'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((r) => `
+                  <tr ${r.name === best.name ? 'style="background:var(--success-bg); font-weight:700;"' : ''}>
+                    <td>${global.escapeHtml(r.name)} ${r.name === best.name ? renderStatusBadgeHtml('fresh', isTe ? 'ఉత్తమ ఎంపిక' : 'Best Return') : ''}</td>
+                    <td>₹${Math.round(r.gross).toLocaleString('en-IN')}</td>
+                    <td>-₹${Math.round(r.totalDed).toLocaleString('en-IN')}</td>
+                    <td style="color:var(--primary);">₹${Math.round(r.net).toLocaleString('en-IN')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      };
+
+      box.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', computeComparison));
+      computeComparison();
+    };
+
     const paintMandi = (data) => {
       if (typeof document === 'undefined' || !document) return;
       const area = document.getElementById('md-results-area');
+      const mspPanel = document.getElementById('md-msp-panel');
       if (!area || !data) return;
 
-      const updated = data.lastUpdated ? new Date(data.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST' : 'Reference';
-      const statusCls = data.status === 'live' ? 'live' : data.status === 'cached' ? 'cached' : 'unavailable';
+      const updated = data.lastUpdated
+        ? new Date(data.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST'
+        : (isTe ? 'సమయం లేదు' : 'Timestamp N/A');
       const selState = document.getElementById('md-state')?.value || 'Telangana';
       const distQ = document.getElementById('md-district')?.value.trim() || '';
       const commQ = document.getElementById('md-commodity')?.value.trim() || '';
 
+      renderMspReferenceTable(commQ);
+      renderMandiComparator(data.records || []);
+
       if (!data.ok || !Array.isArray(data.records) || data.records.length === 0) {
-        const mspRows = buildMspReferenceRows(commQ);
-        const infoMsg = !data.ok
-          ? (data.message || data.error || 'Live mandi feed unavailable for this selection.')
+        const badgeState = data.status === 'unavailable' || data.status === 'unconfigured' ? 'unavailable' : 'reference';
+        const badgeLabel = !data.ok
+          ? (isTe ? 'లైవ్ ఫీడ్ అందుబాటులో లేదు' : 'Live Feed Unavailable')
+          : (isTe ? 'సరిపోయే లాట్లు లేవు' : 'No Matching Live Lots');
+        const safeUserMsg = !data.ok
+          ? (isTe
+            ? `${selState} కోసం లైవ్ మార్కెట్ యార్డ్ ఫీడ్ ప్రస్తుతం అందుబాటులో లేదు. మీరు మళ్ళీ ప్రయత్నించవచ్చు లేదా క్రింద ప్రభుత్వ MSP సూచన ధరలను చూడవచ్చు.`
+            : `Live yard arrival feed for ${selState} is temporarily unavailable right now. Retry below or view official CACP MSP reference rates.`)
           : (isTe
             ? `ఎంచుకున్న ఫిల్టర్ (${selState}${distQ ? ' • ' + distQ : ''}${commQ ? ' • ' + commQ : ''}) కి ఇటీవలి లాట్లు లేవు (మార్కెట్ సెలవు కావచ్చు).`
             : `No live lots matched (${selState}${distQ ? ' • ' + distQ : ''}${commQ ? ' • ' + commQ : ''}) on recent trading days.`);
 
         area.innerHTML = `
           <div class="source-badge-strip">
-            <span><strong>Source:</strong> ${global.escapeHtml(data.source || 'Mandi API')}</span>
-            <span class="status-pill ${statusCls}">${data.status === 'unconfigured' ? 'API Key Needed' : 'No Matching Live Lots'}</span>
+            <span><strong>${isTe ? 'మూలం:' : 'Source:'}</strong> ${global.escapeHtml(data.source || 'Agricultural Marketing Dept / Agmarknet')}</span>
+            ${renderStatusBadgeHtml(badgeState, badgeLabel)}
           </div>
           <div class="weather-advisory-box" style="margin-bottom:0.75rem;">
-            ℹ️ ${global.escapeHtml(infoMsg)}
-            <div style="margin-top:0.5rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
-              <button type="button" class="btn-export-pill" id="btn-md-reset-tg">${isTe ? 'అన్ని తెలంగాణ మార్కెట్లు చూడండి' : 'Show All Live Telangana Markets'}</button>
+            <div>ℹ️ ${global.escapeHtml(safeUserMsg)}</div>
+            <div style="margin-top:0.55rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <button type="button" class="btn-export-pill" id="btn-md-retry">🔄 ${isTe ? 'మళ్ళీ ప్రయత్నించండి' : 'Retry Live Feed'}</button>
+              <button type="button" class="btn-export-pill" id="btn-md-show-msp">📋 ${isTe ? 'MSP సూచన ధరలు చూడు' : 'View MSP Reference'}</button>
+              ${selState !== 'Telangana' ? `<button type="button" class="btn-export-pill" id="btn-md-reset-tg">${isTe ? 'తెలంగాణ మార్కెట్లు చూడండి' : 'Switch to Telangana Yards'}</button>` : ''}
             </div>
           </div>
-          <details open style="margin-top:0.5rem;">
-            <summary style="font-weight:700; cursor:pointer; margin-bottom:0.5rem;">📋 ${isTe ? 'ప్రభుత్వ MSP సూచన ధరలు (లైవ్ మార్కెట్ ధరలు కావు)' : 'Official Central CACP / Telangana MSP Reference (Not Live Yard Quotes)'}</summary>
-            <div class="data-table-wrap">
-              <table class="agro-table">
-                <thead>
-                  <tr>
-                    <th>Commodity</th><th>Reference Agency</th><th>MSP (₹/Qtl)</th><th>With Bonus / Range (₹/Qtl)</th><th>Calculator</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${(mspRows.length ? mspRows : buildMspReferenceRows('')).map((r) => `
-                    <tr>
-                      <td><strong>${global.escapeHtml(r.commodity)}</strong><br><small>${global.escapeHtml(r.variety)}</small></td>
-                      <td>${global.escapeHtml(r.market)}</td>
-                      <td>₹${Number(r.minPrice).toLocaleString('en-IN')}</td>
-                      <td><strong style="color:#059669;">₹${Number(r.modalPrice).toLocaleString('en-IN')}</strong></td>
-                      <td><button type="button" class="btn-export-pill" data-md-open-tool="${r.tool}">Calculate Sale</button></td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </details>
         `;
+        if (mspPanel) mspPanel.style.display = 'block';
+        document.getElementById('btn-md-retry')?.addEventListener('click', runFetch);
+        document.getElementById('btn-md-show-msp')?.addEventListener('click', () => {
+          if (mspPanel) {
+            mspPanel.style.display = 'block';
+            mspPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        });
         document.getElementById('btn-md-reset-tg')?.addEventListener('click', () => {
           document.getElementById('md-state').value = 'Telangana';
           document.getElementById('md-district').value = '';
           document.getElementById('md-commodity').value = '';
           runFetch();
-        });
-        area.querySelectorAll('[data-md-open-tool]').forEach((btn) => {
-          btn.onclick = () => global.openTool?.(btn.getAttribute('data-md-open-tool'));
         });
         return;
       }
@@ -740,11 +977,12 @@
         : 0;
       const arrDate = data.arrivalDate || data.records[0]?.arrivalDate || 'Latest';
       const uniqueMarkets = new Set(data.records.map((r) => r.market)).size;
+      const liveState = data.status === 'live' ? 'fresh' : 'cached';
 
       area.innerHTML = `
         <div class="source-badge-strip">
-          <span><strong>API Source:</strong> ${global.escapeHtml(data.source)} • <strong>Market Date:</strong> ${global.escapeHtml(arrDate)} • <strong>Updated:</strong> ${global.escapeHtml(updated)}</span>
-          <span class="status-pill ${statusCls}">${data.status === 'live' ? '🟢 Live' : '🟠 Cached'}</span>
+          <span><strong>${isTe ? 'మూలం:' : 'Source:'}</strong> ${global.escapeHtml(data.source)} • <strong>${isTe ? 'మార్కెట్ తేదీ:' : 'Arrival Date:'}</strong> ${global.escapeHtml(arrDate)} • <strong>${isTe ? 'నవీకరణ:' : 'Updated:'}</strong> ${global.escapeHtml(updated)}</span>
+          ${renderStatusBadgeHtml(liveState, data.status === 'live' ? (isTe ? 'లైవ్ మార్కెట్' : 'Fresh Market Data') : (isTe ? 'క్యాష్ డేటా' : 'Cached Data'))}
         </div>
 
         <div class="kpi-grid-4" style="margin-bottom:0.85rem;">
@@ -754,7 +992,7 @@
           </div>
           <div class="kpi-tile">
             <div class="kpi-tile-lbl">${isTe ? 'గరిష్ట మోడల్ ధర' : 'Top Modal Price'}</div>
-            <div class="kpi-tile-val" style="color:#057A55;">${topRec ? `₹${Number(topRec.modalPrice).toLocaleString('en-IN')}` : '--'}</div>
+            <div class="kpi-tile-val" style="color:var(--primary);">${topRec ? `₹${Number(topRec.modalPrice).toLocaleString('en-IN')}` : '--'}</div>
             <div style="font-size:0.74rem; color:var(--text-muted);">${topRec ? global.escapeHtml(`${topRec.market} (${topRec.commodity})`) : ''}</div>
           </div>
           <div class="kpi-tile">
@@ -773,23 +1011,23 @@
           <table class="agro-table">
             <thead>
               <tr>
-                <th>${isTe ? 'పంట & రకం' : 'Commodity'}</th>
-                <th>${isTe ? 'మార్కెట్' : 'Market Yard'}</th>
+                <th>${isTe ? 'పంట & గ్రేడ్' : 'Commodity & Grade'}</th>
+                <th>${isTe ? 'మార్కెట్ & జిల్లా' : 'Market Yard & District'}</th>
                 <th>${isTe ? 'రాక (క్వింటాళ్ళు)' : 'Arrivals (Qtl)'}</th>
                 <th>${isTe ? 'కనిష్ట (₹/Qtl)' : 'Min (₹/Qtl)'}</th>
                 <th>${isTe ? 'మోడల్ (₹/Qtl)' : 'Modal (₹/Qtl)'}</th>
                 <th>${isTe ? 'గరిష్ట (₹/Qtl)' : 'Max (₹/Qtl)'}</th>
-                <th>${isTe ? 'తేదీ' : 'Date'}</th>
+                <th>${isTe ? 'తేదీ' : 'Arrival Date'}</th>
               </tr>
             </thead>
             <tbody>
               ${data.records.map((r) => `
                 <tr>
-                  <td><strong>${global.escapeHtml(r.commodity)}</strong><br><small>${global.escapeHtml(r.variety || '')}</small></td>
-                  <td>${global.escapeHtml(r.market)}<br><small>${global.escapeHtml(r.state)}</small></td>
+                  <td><strong>${global.escapeHtml(r.commodity)}</strong><br><small>${global.escapeHtml([r.variety, r.grade].filter(Boolean).join(' • '))}</small></td>
+                  <td>${global.escapeHtml(r.market)}<br><small>${global.escapeHtml([r.district, r.state].filter(Boolean).join(', '))}</small></td>
                   <td>${r.arrivalsQtl != null ? Number(r.arrivalsQtl).toLocaleString('en-IN') : '—'}</td>
                   <td>₹${Number(r.minPrice || 0).toLocaleString('en-IN')}</td>
-                  <td><strong style="color:#057A55;">₹${Number(r.modalPrice || 0).toLocaleString('en-IN')}</strong></td>
+                  <td><strong style="color:var(--primary);">₹${Number(r.modalPrice || 0).toLocaleString('en-IN')}</strong></td>
                   <td>₹${Number(r.maxPrice || 0).toLocaleString('en-IN')}</td>
                   <td>${global.escapeHtml(r.arrivalDate)}</td>
                 </tr>
@@ -810,8 +1048,8 @@
         global.AgroExports.triggerDownload(blob, 'mandi_prices_report.pdf');
       };
       document.getElementById('btn-md-xls').onclick = () => {
-        const rows = data.records.map((r) => [r.state, r.district, r.market, r.commodity, r.variety, r.arrivalsQtl ?? '', r.minPrice, r.modalPrice, r.maxPrice, r.arrivalDate]);
-        const blob = global.AgroExports.buildExcelBlob('MandiPrices', ['State', 'District', 'Market', 'Commodity', 'Variety', 'ArrivalsQtl', 'MinPrice', 'ModalPrice', 'MaxPrice', 'Date'], rows);
+        const rows = data.records.map((r) => [r.state, r.district, r.market, r.commodity, r.variety, r.grade || '', r.arrivalsQtl ?? '', r.minPrice, r.modalPrice, r.maxPrice, r.arrivalDate]);
+        const blob = global.AgroExports.buildExcelBlob('MandiPrices', ['State', 'District', 'Market', 'Commodity', 'Variety', 'Grade', 'ArrivalsQtl', 'MinPrice', 'ModalPrice', 'MaxPrice', 'Date'], rows);
         global.AgroExports.triggerDownload(blob, 'mandi_prices_report.xls');
       };
     };
@@ -819,7 +1057,7 @@
     const runFetch = async () => {
       if (typeof document === 'undefined' || !document) return;
       const area = document.getElementById('md-results-area');
-      if (area) area.innerHTML = `<p>⏳ ${isTe ? 'మండి ధరలు లోడ్ అవుతున్నాయి...' : 'Fetching live Mandi rates...'}</p>`;
+      if (area) area.innerHTML = renderMandiSkeleton();
       const stateEl = document.getElementById('md-state');
       const distEl = document.getElementById('md-district');
       const commEl = document.getElementById('md-commodity');
@@ -833,6 +1071,12 @@
     };
 
     document.getElementById('btn-md-fetch').onclick = runFetch;
+    document.getElementById('btn-md-toggle-msp')?.addEventListener('click', () => {
+      const mspPanel = document.getElementById('md-msp-panel');
+      if (!mspPanel) return;
+      if (!mspPanel.innerHTML.trim()) renderMspReferenceTable(document.getElementById('md-commodity')?.value || '');
+      mspPanel.style.display = mspPanel.style.display === 'none' ? 'block' : 'none';
+    });
     document.getElementById('md-state')?.addEventListener('change', runFetch);
     ['md-district', 'md-commodity'].forEach((id) => {
       document.getElementById(id)?.addEventListener('keydown', (e) => {

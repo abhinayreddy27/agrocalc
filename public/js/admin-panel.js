@@ -302,7 +302,7 @@
           <div class="form-grid-3">
             <div class="form-group"><label>Rate Date</label><input type="date" id="bc-date" class="form-control" value="${st.kolkataDate || new Date().toISOString().slice(0, 10)}"></div>
             <div class="form-group"><label>Verified Rate (₹)</label><input type="number" id="bc-rate" class="form-control" step="0.01" min="1"></div>
-            <div class="form-group"><label>Audit Reason * (8+ chars)</label><input type="text" id="bc-reason" class="form-control" placeholder="e.g. Official IBJA circular correction"></div>
+            <div class="form-group"><label>Audit Reason * (8+ chars)</label><input type="text" id="bc-reason" class="form-control" placeholder="e.g. Benchmark feed circular correction"></div>
           </div>
           <button type="button" class="btn-modal-primary" id="btn-adm-ibja-correct">📝 Submit Audited Correction</button>
         </div>

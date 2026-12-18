@@ -103,11 +103,61 @@ async function run() {
     delete process.env.IBJA_HOLIDAYS;
     console.log('✓ Asia/Kolkata timezone, weekend/holiday preservation & API error handling verified');
 
-    // 4. Unconfigured /api/bullion/latest never returns placeholder numbers
-    const latestUnconf = await bullionFn(new Request('https://agrocalcc.netlify.app/api/bullion/latest'));
+    // 4. Unconfigured /api/bullion/latest never scrapes publicly by default & never returns placeholder numbers
+    delete process.env.ALLOW_PUBLIC_BULLION_FALLBACK;
+    delete process.env.BULLION_PROVIDER_URL;
+    delete process.env.BULLION_API_KEY;
+    const latestUnconf = await bullionFn(new Request('https://agrocalcc.pages.dev/api/bullion/latest?live=1'));
     const latestJson = await latestUnconf.json();
     assert.strictEqual(latestJson.ok, false);
+    assert.strictEqual(latestJson.provenance, 'unavailable');
     assert.deepStrictEqual(latestJson.rates, []);
+
+    // Verify Cloudflare /api/bullion/latest licensed provider integration
+    const cfLatestMod = await bundleMod('../../functions/api/bullion/latest.ts', 'cf-bullion-latest.cjs');
+    process.env.BULLION_PROVIDER_URL = 'https://licensed.bullion.example/v1/rates';
+    process.env.BULLION_API_KEY = 'licensed-key-123';
+    process.env.BULLION_PROVIDER_NAME = 'Licensed Test Feed';
+    const prevFetch = global.fetch;
+    global.fetch = async (u) => {
+      assert.strictEqual(String(u), 'https://licensed.bullion.example/v1/rates');
+      return new Response(JSON.stringify(sampleIbja), { status: 200 });
+    };
+    const cfLicensedRes = await cfLatestMod.onRequestGet({ request: new Request('https://agrocalcc.pages.dev/api/bullion/latest') });
+    const cfLicensedJson = await cfLicensedRes.json();
+    global.fetch = prevFetch;
+    assert.strictEqual(cfLicensedJson.ok, true);
+    assert.strictEqual(cfLicensedJson.source, 'Licensed Test Feed');
+    assert.ok(cfLicensedJson.disclaimer.includes('not affiliated'), 'Must include independent platform disclaimer');
+    delete process.env.BULLION_PROVIDER_URL;
+    delete process.env.BULLION_API_KEY;
+    delete process.env.BULLION_PROVIDER_NAME;
+
+    // Verify automatic free-commercial Spot Reference fallback (Gold-API.com XAU/XAG + ExchangeRate-API INR)
+    global.fetch = async (u) => {
+      const s = String(u);
+      if (s.includes('gold-api.com/price/XAU')) {
+        return new Response(JSON.stringify({ price: 3600, symbol: 'XAU', updatedAt: '2026-12-18T05:00:00Z' }), { status: 200 });
+      }
+      if (s.includes('gold-api.com/price/XAG')) {
+        return new Response(JSON.stringify({ price: 42, symbol: 'XAG', updatedAt: '2026-12-18T05:00:00Z' }), { status: 200 });
+      }
+      if (s.includes('open.er-api.com')) {
+        return new Response(JSON.stringify({ rates: { INR: 90 } }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const cfSpotRes = await cfLatestMod.onRequestGet({ request: new Request('https://agrocalcc.pages.dev/api/bullion/latest?live=1') });
+    const cfSpotJson = await cfSpotRes.json();
+    global.fetch = prevFetch;
+    assert.strictEqual(cfSpotJson.ok, true);
+    assert.strictEqual(cfSpotJson.provenance, 'indicative');
+    assert.strictEqual(cfSpotJson.activeSession, 'SPOT');
+    assert.ok(cfSpotJson.source.includes('Gold-API.com'), 'Must attribute spot reference source');
+    const spot999 = cfSpotJson.rates.find((r) => r.metal === 'gold' && r.purity === '999');
+    // 3600 / 31.1034768 * 90 * 10 = 104168.42
+    assert.strictEqual(spot999.rate, 104168.42, 'Spot XAU to 10g INR conversion mismatch');
+    console.log('✓ Licensed provider & automatic free-commercial Spot Reference INR fallback verified');
 
     // 5. Admin bullion auth & RBAC checks
     const unauthStatus = await bullionAdminFn(new Request('https://agrocalcc.netlify.app/api/admin/bullion/status'));
@@ -193,13 +243,71 @@ async function run() {
 
     const { document } = dom.window;
     const rootText = document.getElementById('gold-silver-page-root').textContent;
+    assert.ok(!/\bKDM\b/i.test(rootText), '916 gold must not be labeled KDM');
+    assert.ok(!/(Official|Verified) IBJA/i.test(rootText), 'Must not display unsupported Official/Verified IBJA endorsement');
     assert.ok(rootText.includes('Gold 999') && rootText.includes('Gold 585') && rootText.includes('Silver 999'), 'Missing purities on /gold-silver-rates');
+    // Gold 585 PM was omitted in mock -> must show Not Published, never fabricated
+    assert.ok(rootText.includes('Not Published'), 'Missing PM session must visibly state Not Published');
     assert.ok(document.querySelector('#bh-chart-container svg'), 'Historical SVG chart did not render');
 
-    // Jewellery calc check: 916 PM = 146173 / 10g, 10g, making 350/g = 3500, subtotal = 149673, +3% GST (4490.19) = 154,163.19
-    assert.ok(document.getElementById('jc-output').textContent.includes('1,54,163.19'), 'IBJA Jewellery calculation mismatch');
+    // Default making charge must be 0: 916 PM = 146173/10g, 10g, making=0 + 3% GST = 1,50,558.19
+    assert.strictEqual(document.getElementById('jc-making').value, '0', 'Optional making charges must default to 0');
+    assert.ok(document.getElementById('jc-output').textContent.includes('1,50,558.19'), 'Default 0-making Jewellery GST calculation mismatch');
+    assert.ok(document.getElementById('jc-output').textContent.includes('CGST') && document.getElementById('jc-output').textContent.includes('SGST'), 'Tax breakdown must show CGST + SGST');
+
+    // Per-gram making charge (350/g): (146173 + 3500) * 1.03 = 1,54,163.19
+    document.getElementById('jc-making').value = '350';
+    document.getElementById('jc-making').dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    assert.ok(document.getElementById('jc-output').textContent.includes('1,54,163.19'), 'Per-gram Jewellery calculation mismatch');
+
+    // Percentage making charge (10%), wastage (2%), stones (500), exchange (2000)
+    document.getElementById('jc-making-mode').value = 'pct';
+    document.getElementById('jc-making').value = '10';
+    document.getElementById('jc-wastage').value = '2';
+    document.getElementById('jc-stones').value = '500';
+    document.getElementById('jc-exchange').value = '2000';
+    document.getElementById('jc-making').dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    // Base=146173 + 14617.30 + 2923.46 + 500 = 164213.76 * 1.03 - 2000 = 167140.1728
+    assert.ok(document.getElementById('jc-output').textContent.includes('1,67,140.17'), 'Percentage + Wastage + Stones + Exchange calculation mismatch');
+
+    // Confirmed Manual Rate provenance bug fix: editing #jc-rate MUST flip form badge & result to Manual Rate
+    const jcRate = document.getElementById('jc-rate');
+    jcRate.value = '130000';
+    jcRate.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    const badgeEl = document.getElementById('jc-rate-source-badge');
+    assert.strictEqual(badgeEl.getAttribute('data-provenance'), 'manual', 'Form badge provenance must switch to manual on rate edit');
+    assert.ok(badgeEl.textContent.includes('Manual Rate'), 'Form badge text must say Manual Rate after editing rate');
+    assert.ok(document.getElementById('jc-output').textContent.includes('Manual Rate'), 'Result card must say Manual Rate after editing rate');
+
+    // Zero / negative validation check
+    jcRate.value = '-50';
+    jcRate.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    assert.ok(document.getElementById('jc-output').textContent.includes('valid positive rate'), 'Negative rate must show validation message');
+
+    // Unit switcher check (8g & 1g & 100g & 1kg)
+    document.querySelector('[data-unit-key="8g"]').click();
+    // 8g of 916 PM (146173 / 10 * 8 = 116,938.40)
+    assert.ok(document.getElementById('bullion-primary-cards').textContent.includes('1,16,938.40'), '8g unit conversion mismatch');
+    document.querySelector('[data-unit-key="1g"]').click();
+    assert.ok(document.getElementById('bullion-primary-cards').textContent.includes('14,617.30'), '1g unit conversion mismatch');
+    document.querySelector('[data-unit-key="1kg"]').click();
+    assert.ok(document.getElementById('bullion-primary-cards').textContent.includes('2,43,892.00'), '1kg Silver conversion mismatch');
+
+    // Chart tap tooltip + Utilities check
+    const firstPt = document.querySelector('#bh-chart-container .bh-chart-pt');
+    assert.ok(firstPt, 'Interactive chart points missing');
+    firstPt.dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+    assert.ok(document.getElementById('bh-chart-tooltip').textContent.includes('2026-11-20'), 'Chart tooltip failed to update on tap');
+
+    // Unavailable API DOM check + Telugu mode check
+    dom.window.STATE = { lang: 'te' };
+    dom.window.fetch = async () => ({ ok: true, json: async () => ({ ok: false, status: 'unavailable', provenance: 'unavailable', rates: [] }) });
+    dom.window.localStorage.clear();
+    await dom.window.AgroBullion.initBullionPage();
+    assert.ok(document.getElementById('gold-silver-page-root').textContent.includes('ఆభరణాల బిల్లు కాలిక్యులేటర్'), 'Telugu translation missing on /gold-silver-rates');
+
     dom.window.close();
-    console.log('✓ /gold-silver-rates page, AM/PM purities, SVG chart & jewellery calculator verified');
+    console.log('✓ /gold-silver-rates redesign, unit switching, provenance sync, Telugu UI & jewellery math verified');
 
     // 7. Automatic Holiday / Weekend Fallback (parseIbjaWebsiteHtml + bullion.js cache/holiday UI)
     const holidayHtml = `

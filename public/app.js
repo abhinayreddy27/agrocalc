@@ -44,8 +44,8 @@ const LIVE_RATES = {
   gold_18k_10g: 103220, // Offline fallback only
   silver_1kg: 110000,   // Offline fallback only
   gold_city: 'Hyderabad',
-  gold_source: 'IBJA Verified / Local Quote',
-  ibja_url: './gold-silver-rates.html',
+  gold_source: 'Bullion Benchmark / Local Quote',
+  ibja_url: '/gold-silver-rates',
   rates: {
     USD: 1,
     INR: 84.65,
@@ -69,7 +69,7 @@ const LIVE_RATES = {
   forexSource: null,
   bullionSource: null,
   forexStatus: 'loading',   // 'live' | 'cached' | 'offline' | 'error'
-  bullionStatus: 'unconfigured', // 'live' | 'cached' | 'unconfigured' | 'offline'
+  bullionStatus: 'loading', // 'verified' | 'indicative' | 'cached' | 'manual' | 'loading' | 'unavailable'
   isOnline: typeof navigator !== 'undefined' && 'onLine' in navigator ? navigator.onLine : true,
   isLive: false
 };
@@ -206,7 +206,7 @@ function safeEvaluateMath(expr) {
     }
   }
   if (stack.length !== 1 || !Number.isFinite(stack[0])) throw new Error('Invalid result');
-  return stack[0];
+  return Math.abs(stack[0]) < 1e-12 ? 0 : Number(stack[0].toPrecision(12));
 }
 if (typeof window !== 'undefined') {
   window.escapeHtml = escapeHtml;
@@ -219,15 +219,32 @@ const DEFAULT_FAVORITES = ['tool-calc', 'tool-vaddi', 'tool-fertilizer', 'tool-g
 let AUDIO_CTX = null;
 let SOUND_ENABLED = localStorage.getItem('omni_sound_enabled') !== 'false';
 
-// Helper for quick preset buttons with active state & event dispatch
+// Helper for quick preset buttons with active state & synchronous calculation trigger
 function setPreset(inputId, val, btnElem) {
   const el = document.getElementById(inputId);
   if (el) {
     el.value = val;
+    if (btnElem && btnElem.parentElement) {
+      btnElem.parentElement.querySelectorAll('.preset-pill').forEach(p => p.classList.remove('active'));
+      btnElem.classList.add('active');
+    }
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  if (btnElem && btnElem.parentElement) {
+    const card = el.closest('.tool-detail-card, .calc-card, #tool-view-content');
+    const calcBtn = card ? card.querySelector('.btn-calc-large') : null;
+    if (calcBtn && !calcBtn.dataset.autoRunning) {
+      calcBtn.dataset.autoRunning = '1';
+      const prevSkip = typeof window !== 'undefined' ? Boolean(window.__agroSkipHistorySave) : false;
+      if (typeof window !== 'undefined') window.__agroSkipHistorySave = true;
+      try {
+        calcBtn.click();
+      } catch {} finally {
+        if (typeof window !== 'undefined') window.__agroSkipHistorySave = prevSkip;
+        delete calcBtn.dataset.autoRunning;
+        if (typeof window !== 'undefined') window.AgroCore?.syncResultActionState?.(card);
+      }
+    }
+  } else if (btnElem && btnElem.parentElement) {
     btnElem.parentElement.querySelectorAll('.preset-pill').forEach(p => p.classList.remove('active'));
     btnElem.classList.add('active');
   }
@@ -282,7 +299,7 @@ const I18N = {
     leveling_name: 'Land Leveling & Soil/Murrum Filling',
     leveling_desc: 'Plot filling depth in feet to cubic feet, brass, and tractor/tipper loads.',
     gold_name: 'Gold & Silver Jewellery Billing',
-    gold_desc: 'IBJA verified / local 22K & 24K rates, wastage (VA%), making charges, 3% GST & old gold exchange.',
+    gold_desc: '22K & 24K benchmark or manual rates, wastage (VA%), making charges, 3% GST & old gold exchange.',
     gold_chit_name: 'Gold Chit Monthly Savings Scheme',
     gold_chit_desc: '11+1 month bonus schemes, total cash deposited, and accumulated gold weight in grams.',
     chit_name: 'Chit Funds Calculator (Members & Funder)',
@@ -590,6 +607,14 @@ function initApp() {
   if (initApp.__done) return;
   initApp.__done = true;
   initTheme();
+  if (typeof document !== 'undefined' && document.body?.hasAttribute('data-seo-standalone')) {
+    try {
+      const htmlLang = document.documentElement?.lang === 'te' ? 'te' : (localStorage.getItem('omni_lang') || 'en');
+      STATE.lang = htmlLang;
+      if (window.I18N) window.I18N = I18N;
+    } catch {}
+    return;
+  }
   initLanguage();
   initRegionalNavigation();
   initToolNavigation();
@@ -708,9 +733,9 @@ function updateLiveRatesUI() {
 
   const isForexLive = LIVE_RATES.forexStatus === 'live';
   const isForexCached = LIVE_RATES.forexStatus === 'cached' && Boolean(LIVE_RATES.usd_inr);
-  const isBullionVerified = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live';
+  const isBullionVerified = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live'; const isBullionIndicative = LIVE_RATES.bullionStatus === 'indicative' || LIVE_RATES.bullionStatus === 'spot_indicative'; const isBullionManual = LIVE_RATES.bullionStatus === 'manual'; const isBullionLoading = LIVE_RATES.bullionStatus === 'loading';
   const isBullionCached = LIVE_RATES.bullionStatus === 'cached' && Boolean(LIVE_RATES.gold_24k_10g);
-  const isBullionLive = isBullionVerified || isBullionCached;
+  const isBullionLive = isBullionVerified || isBullionIndicative || isBullionCached;
 
   if (usdEl) {
     if (LIVE_RATES.usd_inr) usdEl.textContent = `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}`;
@@ -728,18 +753,24 @@ function updateLiveRatesUI() {
     if (silverEl) silverEl.textContent = '–';
   }
 
-  // Update 4-Card Currency & Market Row (Gold, USD, Mandi, Weather) with "updated X min ago" & cached fallback
+  // Update 4-Card Currency & Market Row (Gold, USD, Mandi, Weather) via Unified AgroMarketStore
   (function syncCurrencyMarketCards() {
+    const store = window.AgroMarketStore;
+    const isTe = STATE.lang === 'te';
     const CACHE_KEY = 'agrocalc_cm_cache_v1';
     let cache = {};
     try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch {}
-    const fmtAgo = (ts) => {
-      if (!ts) return 'saved value';
-      const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
-      if (mins < 1) return 'updated just now';
-      if (mins < 60) return `updated ${mins} min ago`;
+
+    const fmtAge = (ts) => {
+      if (store?.formatAge) return store.formatAge(ts, isTe);
+      if (!ts) return isTe ? 'సేవ్ చేసిన విలువ' : 'saved value';
+      const ms = typeof ts === 'number' ? ts : Date.parse(ts);
+      if (!Number.isFinite(ms)) return isTe ? 'సేవ్ చేసిన విలువ' : 'saved value';
+      const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+      if (mins < 1) return isTe ? 'ఇప్పుడే నవీకరించబడింది' : 'updated <1m ago';
+      if (mins < 60) return isTe ? `${mins} ని. క్రితం` : `${mins}m ago`;
       const hrs = Math.round(mins / 60);
-      return `updated ${hrs} hr ago`;
+      return isTe ? `${hrs} గం. క్రితం` : `${hrs}h ago`;
     };
 
     const cmGoldVal = document.getElementById('cm-gold-val');
@@ -750,113 +781,113 @@ function updateLiveRatesUI() {
     const cmWeatherVal = document.getElementById('cm-weather-val');
     const cmWeatherTime = document.getElementById('cm-weather-time');
 
+    const paintCardStatus = (el, state, text) => {
+      if (!el) return;
+      if (store?.renderStatusBadge) el.innerHTML = store.renderStatusBadge(state, text);
+      else el.textContent = text;
+    };
+
+    // 1. Gold 24K (synced from IBJA/Bullion store with authentic published/fetched timestamp)
+    const bullionCached = store?.getCachedBullion?.();
     if (isBullionLive && LIVE_RATES.gold_24k_10g) {
-      cache.gold = { val: `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')}`, ts: Date.now() };
-    }
-    if (cmGoldVal && cache.gold?.val) {
-      cmGoldVal.textContent = cache.gold.val;
-      if (cmGoldTime) cmGoldTime.textContent = fmtAgo(cache.gold.ts);
+      const goldTs = LIVE_RATES.bullionFetchedAt || bullionCached?.lastPublishedAt || bullionCached?.lastFetchedAt || null;
+      if (cmGoldVal) cmGoldVal.textContent = `₹${Math.round(LIVE_RATES.gold_24k_10g).toLocaleString('en-IN')}`;
+      const goldBadgeState = isBullionVerified ? 'fresh' : isBullionIndicative ? 'indicative' : isBullionManual ? 'manual' : 'cached'; const goldTag = isBullionIndicative ? 'Spot Ref' : (bullionCached?.rateDate || 'Benchmark'); paintCardStatus(cmGoldTime, goldBadgeState, `${goldTag} • ${goldTs ? fmtAge(goldTs) : (isTe ? 'నవీకరించబడింది' : 'synced')}`);
+    } else if (bullionCached?.ok && Array.isArray(bullionCached.rates)) {
+      const g999 = bullionCached.rates.find((r) => r.metal === 'gold' && r.purity === '999' && r.verified);
+      if (g999 && cmGoldVal) {
+        cmGoldVal.textContent = `₹${Math.round(g999.rate).toLocaleString('en-IN')}`;
+        paintCardStatus(cmGoldTime, 'cached', `${g999.rateDate || 'Cached'} • ${fmtAge(bullionCached.lastFetchedAt || bullionCached.lastPublishedAt)}`);
+      }
+    } else if (isBullionLoading) { if (cmGoldVal) cmGoldVal.textContent = '—'; paintCardStatus(cmGoldTime, 'loading', isTe ? 'లోడ్ అవుతోంది...' : 'Loading...'); } else if (cmGoldVal) {
+      cmGoldVal.textContent = isTe ? 'అందుబాటులో లేదు' : 'Unavailable';
+      paintCardStatus(cmGoldTime, 'unavailable', isTe ? 'ఫీడ్ అందుబాటులో లేదు' : 'Rate unavailable');
     }
 
-    if ((isForexLive || isForexCached) && LIVE_RATES.usd_inr) {
-      cache.usd = { val: `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}`, ts: Date.now() };
-    }
-    if (cache.usd?.val) {
-      if (usdEl && !LIVE_RATES.usd_inr) usdEl.textContent = cache.usd.val;
-      if (cmUsdTime) cmUsdTime.textContent = fmtAgo(cache.usd.ts);
+    // 2. Forex USD -> INR (preserve authentic fetchedAt timestamp)
+    const forexCached = store?.getCachedForex?.();
+    const forexTs = LIVE_RATES.forexFetchedAt || forexCached?.fetchedAt || cache.usd?.ts || null;
+    if ((isForexLive || isForexCached) && LIVE_RATES.usd_inr) { const fxNote = document.getElementById('today-offline-note'); if (fxNote) fxNote.style.display = 'none';
+      if (usdEl) usdEl.textContent = `₹${Number(LIVE_RATES.usd_inr).toFixed(2)}`;
+      paintCardStatus(cmUsdTime, isForexLive ? 'fresh' : 'cached', forexTs ? fmtAge(forexTs).replace(/^Updated\s+/i, '') : (isTe ? 'లైవ్' : 'Live'));
+    } else if (forexCached?.rates?.INR) {
+      if (usdEl) usdEl.textContent = `₹${Number(forexCached.rates.INR).toFixed(2)}`;
+      paintCardStatus(cmUsdTime, 'cached', fmtAge(forexCached.fetchedAt));
+    } else if (LIVE_RATES.forexStatus === 'loading') { if (usdEl) usdEl.textContent = '...'; paintCardStatus(cmUsdTime, 'loading', isTe ? 'లోడ్ అవుతోంది...' : 'Loading...'); } else if (!LIVE_RATES.usd_inr) {
+      if (usdEl) usdEl.textContent = 'N/A';
+      paintCardStatus(cmUsdTime, 'unavailable', isTe ? 'అందుబాటులో లేదు' : 'Unavailable');
     }
 
-    if (cmMandiVal && cache.mandi?.val) {
-      cmMandiVal.textContent = cache.mandi.val;
-      if (cmMandiTime) cmMandiTime.textContent = fmtAgo(cache.mandi.ts);
-    }
-    if (cmWeatherVal && cache.weather?.val) {
-      cmWeatherVal.textContent = cache.weather.val;
-      if (cmWeatherTime) cmWeatherTime.textContent = fmtAgo(cache.weather.ts);
-    }
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch {}
+    // 3. Weather & Mandi via Unified Deduplicated Store (no silent Hyderabad default!)
+    const applyWeather = (w) => {
+      if (!cmWeatherVal) return;
+      if (w?.needsSelection || !w?.location) {
+        cmWeatherVal.style.fontSize = '0.92rem';
+        cmWeatherVal.textContent = isTe ? 'గ్రామం ఎంచుకోండి' : 'Select Village';
+        paintCardStatus(cmWeatherTime, 'reference', isTe ? 'ఊరు ఎంచుకోండి' : 'Set village');
+        return;
+      }
+      const temp = w?.current?.tempC ?? w?.current?.temperature_2m ?? w?.current?.temperature;
+      const locName = w?.location?.name || 'Village';
+      if (w?.ok && temp !== undefined && temp !== null) {
+        cmWeatherVal.style.fontSize = '';
+        cmWeatherVal.textContent = `${Math.round(Number(temp))}°C`;
+        const obs = w.observedAt || w.lastUpdated;
+        paintCardStatus(cmWeatherTime, w.state === 'fresh' ? 'fresh' : 'cached', `${locName} • ${fmtAge(obs).replace(/^Updated\s+/i, '')}`);
+      } else {
+        cmWeatherVal.style.fontSize = '0.88rem';
+        cmWeatherVal.textContent = isTe ? 'వాతావరణం లేదు' : 'Weather unavailable';
+        paintCardStatus(cmWeatherTime, 'unavailable', `${locName} • ${isTe ? 'మళ్ళీ ప్రయత్నించండి' : 'Tap to retry'}`);
+      }
+    };
+
+    const applyMandi = (m) => {
+      if (!cmMandiVal) return;
+      const top = Array.isArray(m?.records) && m.records.length ? m.records[0] : null;
+      if (top && Number(top.modalPrice) > 0) {
+        cmMandiVal.style.fontSize = '';
+        cmMandiVal.textContent = `₹${Number(top.modalPrice).toLocaleString('en-IN')}`;
+        const label = `${top.market || 'Yard'} • ${m.fetchedAt ? fmtAge(m.fetchedAt).replace(/^Updated\s+/i, '') : (top.arrivalDate || 'Latest')}`;
+        paintCardStatus(cmMandiTime, m.state === 'fresh' ? 'fresh' : 'cached', label);
+      } else {
+        const mspRef = (window.AGRO_RATES_CONFIG?.msp?.paddyGradeA) || 2320;
+        cmMandiVal.style.fontSize = '';
+        cmMandiVal.textContent = `₹${Number(mspRef).toLocaleString('en-IN')}/q`;
+        if (cmMandiTime) cmMandiTime.title = isTe ? 'CACP MSP సూచన (లైవ్ మండి కాదు)' : 'CACP MSP Reference (Not Live Market Feed)'; paintCardStatus(cmMandiTime, 'reference', isTe ? 'MSP సూచన' : 'MSP Ref');
+      }
+    };
 
     if (updateLiveRatesUI.__resetExtraFetch) {
       syncCurrencyMarketCards.__fetchingExtra = false;
       updateLiveRatesUI.__resetExtraFetch = false;
     }
-    if (LIVE_RATES.isOnline && !syncCurrencyMarketCards.__fetchingExtra && typeof fetch === 'function') {
-      syncCurrencyMarketCards.__fetchingExtra = true;
-      let weatherCity = 'Hyderabad';
-      let savedWeatherTemp = null;
-      let savedWeatherTs = null;
-      try {
-        const wCache = JSON.parse(localStorage.getItem('agrocalc_weather_cache_v2') || 'null');
-        if (wCache?.location?.name) weatherCity = wCache.location.name;
-        if (wCache?.current?.tempC !== undefined && wCache?.current?.tempC !== null) {
-          savedWeatherTemp = `${Math.round(Number(wCache.current.tempC))}°C`;
-          savedWeatherTs = wCache.lastUpdated ? new Date(wCache.lastUpdated).getTime() : null;
-        }
-      } catch {}
 
-      const showWeatherFallback = () => {
-        if (!cmWeatherVal) return;
-        if (cache.weather?.val) {
-          cmWeatherVal.textContent = cache.weather.val;
-          if (cmWeatherTime) cmWeatherTime.textContent = fmtAgo(cache.weather.ts);
-        } else if (savedWeatherTemp) {
-          cmWeatherVal.textContent = savedWeatherTemp;
-          if (cmWeatherTime) cmWeatherTime.textContent = `${weatherCity} • ${fmtAgo(savedWeatherTs)}`;
-        } else {
-          cmWeatherVal.textContent = 'Weather unavailable, tap to retry';
-          cmWeatherVal.style.fontSize = '0.88rem';
-          if (cmWeatherTime) cmWeatherTime.textContent = weatherCity;
-          const cardBtn = cmWeatherVal.closest('button');
-          if (cardBtn && !cardBtn.dataset.retryWired) {
-            cardBtn.dataset.retryWired = '1';
-            cardBtn.addEventListener('click', (ev) => {
-              if (cmWeatherVal.textContent.includes('unavailable')) {
-                ev.stopImmediatePropagation();
-                syncCurrencyMarketCards.__fetchingExtra = false;
-                cmWeatherVal.style.fontSize = '';
-                cmWeatherVal.innerHTML = '<span class="skeleton-pill"></span>';
-                updateLiveRatesUI();
-              }
-            }, true);
+    if (store) {
+      const savedLoc = store.getSavedWeatherLocation();
+      if (!savedLoc) applyWeather({ needsSelection: true });
+      if (!syncCurrencyMarketCards.__subscribed && typeof store.subscribe === 'function') {
+        syncCurrencyMarketCards.__subscribed = true;
+        store.subscribe((topic, payload) => {
+          if (topic === 'weather') applyWeather(payload);
+          if (topic === 'weather_location') store.fetchWeatherSummary(true).then(applyWeather).catch(() => {});
+          if (topic === 'mandi') applyMandi(payload);
+          if (topic === 'bullion' && payload?.ok) {
+            const g999 = (payload.rates || []).find((r) => r.metal === 'gold' && r.purity === '999' && r.verified);
+            if (g999) {
+              LIVE_RATES.gold_24k_10g = g999.rate;
+              LIVE_RATES.bullionStatus = payload.status === 'verified' ? 'verified' : (payload.status === 'spot_indicative' || payload.provenance === 'indicative') ? 'indicative' : 'cached';
+              LIVE_RATES.bullionFetchedAt = payload.lastPublishedAt || payload.lastFetchedAt || null;
+              if (cmGoldVal) cmGoldVal.textContent = `₹${Math.round(g999.rate).toLocaleString('en-IN')}`;
+              paintCardStatus(cmGoldTime, payload.status === 'verified' ? 'fresh' : LIVE_RATES.bullionStatus === 'indicative' ? 'indicative' : 'cached', `${LIVE_RATES.bullionStatus === 'indicative' ? 'Spot Ref' : (payload.rateDate || 'Benchmark')} • ${fmtAge(LIVE_RATES.bullionFetchedAt)}`);
+            }
           }
-        }
-      };
-
-      fetch(`/api/weather?q=${encodeURIComponent(weatherCity)}`).then((r) => r.ok ? r.json() : null).then((w) => {
-        const temp = w?.current?.tempC ?? w?.current?.temperature_2m ?? w?.current?.temperature;
-        if (w?.ok && temp !== undefined && temp !== null) {
-          const val = `${Math.round(Number(temp))}°C`;
-          const locName = w?.location?.name || weatherCity;
-          const ts = Date.now();
-          if (cmWeatherVal) {
-            cmWeatherVal.style.fontSize = '';
-            cmWeatherVal.textContent = val;
-          }
-          if (cmWeatherTime) cmWeatherTime.textContent = `${locName} • updated just now`;
-          try {
-            const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {};
-            c.weather = { val, ts, city: locName };
-            localStorage.setItem(CACHE_KEY, JSON.stringify(c));
-          } catch {}
-        } else {
-          showWeatherFallback();
-        }
-      }).catch(() => {
-        showWeatherFallback();
-      });
-
-      fetch('/api/mandi?state=Telangana&limit=5').then((r) => r.ok ? r.json() : null).then((m) => {
-        const top = Array.isArray(m?.records) && m.records.length ? m.records[0] : null;
-        const val = top?.modalPrice ? `₹${Number(top.modalPrice).toLocaleString('en-IN')}` : (cache.mandi?.val || '₹2,320/q');
-        const ts = top?.modalPrice ? Date.now() : (cache.mandi?.ts || Date.now());
-        if (cmMandiVal) cmMandiVal.textContent = val;
-        if (cmMandiTime) cmMandiTime.textContent = top?.modalPrice ? 'updated just now' : 'MSP • ' + fmtAgo(ts);
-        try {
-          const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {};
-          c.mandi = { val, ts };
-          localStorage.setItem(CACHE_KEY, JSON.stringify(c));
-        } catch {}
-      }).catch(() => {});
+        });
+      }
+      if (!syncCurrencyMarketCards.__fetchingExtra) {
+        syncCurrencyMarketCards.__fetchingExtra = true;
+        if (savedLoc) store.fetchWeatherSummary(false).then(applyWeather).catch(() => {});
+        store.fetchMandiSummary(false).then(applyMandi).catch(() => {});
+      }
     }
   })();
 
@@ -882,7 +913,7 @@ function updateLiveRatesUI() {
   if (hyd18kSub) hyd18kSub.textContent = `₹${Math.round(LIVE_RATES.gold_18k_10g).toLocaleString('en-IN')} / 10gm (${isBullionVerified ? 'IBJA' : isBullionCached ? 'Cached' : 'Manual'})`;
   if (hydSilverSub) hydSilverSub.textContent = `₹${Math.round(LIVE_RATES.silver_1kg).toLocaleString('en-IN')} / 1 KG (${isBullionVerified ? 'IBJA' : isBullionCached ? 'Cached' : 'Manual'})`;
 
-  if (hydUpdEl) hydUpdEl.textContent = LIVE_RATES.lastUpdated || (isBullionLive ? getDynamicDailyTimestamp() : 'IBJA Verified / Local Quote');
+  if (hydUpdEl) hydUpdEl.textContent = LIVE_RATES.lastUpdated || (isBullionLive ? getDynamicDailyTimestamp() : 'Benchmark / Local Quote');
 
   const gdPurEl = document.getElementById('gd-pur');
   const gdRateEl = document.getElementById('gd-r');
@@ -892,7 +923,7 @@ function updateLiveRatesUI() {
     const r18 = Math.round(LIVE_RATES.gold_18k_10g || r24 * 0.75);
     const r14 = Math.round(r24 * 0.585);
     const optMap = {
-      '22': `22 Karat (916 KDM - ₹${Math.round(r22 / 10).toLocaleString('en-IN')}/g)`,
+      '22': `22 Karat (916 BIS - ₹${Math.round(r22 / 10).toLocaleString('en-IN')}/g)`,
       '24': `24 Karat (999 Pure - ₹${Math.round(r24 / 10).toLocaleString('en-IN')}/g)`,
       '18': `18 Karat (750 - ₹${Math.round(r18 / 10).toLocaleString('en-IN')}/g)`,
       '14': `14 Karat (585 - ₹${Math.round(r14 / 10).toLocaleString('en-IN')}/g)`
@@ -921,11 +952,7 @@ function updateLiveRatesUI() {
   if (statusDot && statusText) {
     const isTe = STATE.lang === 'te';
     const timeStr = LIVE_RATES.lastUpdated || (isTe ? 'నమోదు కాలేదు' : 'Not yet synced');
-    const blLabel = isBullionVerified
-      ? (isTe ? 'IBJA ధృవీకరించబడింది' : 'IBJA Verified')
-      : isBullionCached
-        ? (isTe ? 'క్యాష్ (చివరి రేటు)' : 'Cached Last Verified')
-        : (isTe ? 'IBJA కీ పెండింగ్' : 'IBJA Pending');
+    const blLabel = isBullionVerified ? (isTe ? 'ప్రచురించిన బెంచ్‌మార్క్' : 'Published Benchmark') : isBullionIndicative ? (isTe ? 'స్పాట్ రిఫరెన్స్' : 'Spot Reference (Indicative)') : isBullionCached ? (isTe ? 'క్యాష్ (చివరి రేటు)' : 'Cached Reference') : (isTe ? 'మాన్యువల్ / రిఫరెన్స్' : 'Manual / Reference');
     if (!LIVE_RATES.isOnline) {
       statusDot.textContent = '🟠';
       statusText.textContent = isTe
@@ -955,7 +982,7 @@ function updateLiveRatesUI() {
   }
   if (sourceText) {
     const fxSrc = LIVE_RATES.forexSource || 'Pending';
-    const blSrc = LIVE_RATES.bullionSource || 'IBJA Verified (use local quote in Gold tool)';
+    const blSrc = LIVE_RATES.bullionSource || 'Published / Local Quote in Gold tool';
     sourceText.textContent = `Sources: Forex (${fxSrc}) | Bullion (${blSrc})`;
   }
 }
@@ -989,41 +1016,33 @@ async function fetchLiveRates(manual = false) {
   let updated = false;
 
   try {
-    // 1. Query server-side Forex/Rates + official IBJA Bullion API concurrently with timeout & retry
-    const [ratesOutcome, ibjaOutcome] = await Promise.allSettled([
-      fetchWithTimeoutAndRetry('/api/rates', 6000, 1),
-      fetchWithTimeoutAndRetry('/api/bullion/latest', 6000, 1)
-    ]);
-
-    if (ratesOutcome.status === 'fulfilled' && ratesOutcome.value.ok) {
-      const payload = await ratesOutcome.value.json();
-      if (payload && payload.forex && payload.forex.rates && payload.forex.rates.INR) {
-        LIVE_RATES.rates = Object.assign({}, LIVE_RATES.rates, payload.forex.rates);
-        LIVE_RATES.usd_inr = payload.forex.rates.INR;
-        if (payload.forex.rates.SGD) LIVE_RATES.sgd_inr = payload.forex.rates.INR / payload.forex.rates.SGD;
-        if (payload.forex.rates.EUR) LIVE_RATES.eur_inr = payload.forex.rates.INR / payload.forex.rates.EUR;
-        if (payload.forex.rates.GBP) LIVE_RATES.gbp_inr = payload.forex.rates.INR / payload.forex.rates.GBP;
-        if (payload.forex.rates.AED) LIVE_RATES.aed_inr = payload.forex.rates.INR / payload.forex.rates.AED;
-        if (payload.forex.rates.SAR) LIVE_RATES.sar_inr = payload.forex.rates.INR / payload.forex.rates.SAR;
-        LIVE_RATES.forexSource = payload.forex.source || 'open.er-api.com via AgroCalc';
-        LIVE_RATES.forexStatus = payload.forex.status || 'live';
-        LIVE_RATES.lastUpdated = payload.lastUpdatedFormatted || getDynamicDailyTimestamp();
+    const store = window.AgroMarketStore;
+    if (store) {
+      const [fxData, ibja] = await Promise.all([
+        store.fetchForex(manual),
+        store.fetchBullionLatest(manual)
+      ]);
+      if (fxData?.ok && fxData?.rates?.INR) {
+        LIVE_RATES.rates = Object.assign({}, LIVE_RATES.rates, fxData.rates);
+        LIVE_RATES.usd_inr = fxData.rates.INR;
+        if (fxData.rates.SGD) LIVE_RATES.sgd_inr = fxData.rates.INR / fxData.rates.SGD;
+        if (fxData.rates.EUR) LIVE_RATES.eur_inr = fxData.rates.INR / fxData.rates.EUR;
+        if (fxData.rates.GBP) LIVE_RATES.gbp_inr = fxData.rates.INR / fxData.rates.GBP;
+        if (fxData.rates.AED) LIVE_RATES.aed_inr = fxData.rates.INR / fxData.rates.AED;
+        if (fxData.rates.SAR) LIVE_RATES.sar_inr = fxData.rates.INR / fxData.rates.SAR;
+        if (fxData.rates.KWD) LIVE_RATES.kwd_inr = fxData.rates.INR / fxData.rates.KWD;
+        if (fxData.rates.QAR) LIVE_RATES.qar_inr = fxData.rates.INR / fxData.rates.QAR;
+        if (fxData.rates.CAD) LIVE_RATES.cad_inr = fxData.rates.INR / fxData.rates.CAD;
+        if (fxData.rates.AUD) LIVE_RATES.aud_inr = fxData.rates.INR / fxData.rates.AUD;
+        if (fxData.rates.MYR) LIVE_RATES.myr_inr = fxData.rates.INR / fxData.rates.MYR;
+        if (fxData.rates.JPY) LIVE_RATES.jpy_inr = fxData.rates.INR / fxData.rates.JPY;
+        LIVE_RATES.forexSource = fxData.source || 'open.er-api.com';
+        LIVE_RATES.forexStatus = fxData.state === 'fresh' ? 'live' : 'cached';
+        LIVE_RATES.forexFetchedAt = fxData.fetchedAt || null;
+        LIVE_RATES.lastUpdated = store.formatIstTimestamp(fxData.fetchedAt) || getDynamicDailyTimestamp();
         updated = true;
       }
-      if (payload && payload.bullion && payload.bullion.status === 'live') {
-        LIVE_RATES.gold_24k_10g = payload.bullion.gold_24k_10g;
-        LIVE_RATES.gold_22k_10g = payload.bullion.gold_22k_10g;
-        LIVE_RATES.gold_18k_10g = payload.bullion.gold_18k_10g;
-        LIVE_RATES.silver_1kg = payload.bullion.silver_1kg;
-        LIVE_RATES.bullionSource = payload.bullion.source || 'Metals API';
-        LIVE_RATES.bullionStatus = 'live';
-      }
-    }
-
-    // Prefer official verified IBJA feed when present in Postgres
-    if (ibjaOutcome.status === 'fulfilled' && ibjaOutcome.value.ok) {
-      const ibja = await ibjaOutcome.value.json();
-      if (ibja && ibja.ok && Array.isArray(ibja.rates) && ibja.rates.length > 0) {
+      if (ibja?.ok && Array.isArray(ibja.rates) && ibja.rates.length > 0) {
         const findR = (m, p) => ibja.rates.find((r) => r.metal === m && r.purity === p && r.session === ibja.activeSession && r.verified) ||
           ibja.rates.find((r) => r.metal === m && r.purity === p && r.verified);
         const g999 = findR('gold', '999');
@@ -1034,15 +1053,37 @@ async function fetchLiveRates(manual = false) {
         if (g916) LIVE_RATES.gold_22k_10g = g916.rate;
         if (g750) LIVE_RATES.gold_18k_10g = g750.rate;
         if (s999) LIVE_RATES.silver_1kg = s999.rate;
-        LIVE_RATES.bullionStatus = ibja.status === 'verified' ? 'verified' : 'cached';
-        LIVE_RATES.bullionSource = `${ibja.source || 'IBJA Official'} (${ibja.activeSession || ''} ${ibja.rateDate || ''})`;
-      } else if (ibja && LIVE_RATES.bullionStatus !== 'live') {
-        LIVE_RATES.bullionStatus = ibja.status || 'unconfigured';
-        LIVE_RATES.bullionSource = ibja.message || 'IBJA API credentials pending';
+        LIVE_RATES.bullionStatus = ibja.status === 'verified' ? 'verified' : (ibja.status === 'spot_indicative' || ibja.provenance === 'indicative') ? 'indicative' : 'cached';
+        LIVE_RATES.bullionFetchedAt = ibja.lastPublishedAt || ibja.lastFetchedAt || null;
+        LIVE_RATES.bullionSource = `${ibja.source || 'Benchmark Reference'} (${ibja.activeSession || ''} ${ibja.rateDate || ''})`;
+      } else if (ibja) {
+        LIVE_RATES.bullionStatus = ibja.status || 'unavailable';
+        LIVE_RATES.bullionSource = ibja.message || 'Feed unavailable — Manual entry active';
+      }
+    } else {
+      const [ratesOutcome, ibjaOutcome] = await Promise.allSettled([
+        fetchWithTimeoutAndRetry('/api/rates', 6000, 1),
+        fetchWithTimeoutAndRetry('/api/bullion/latest', 6000, 1)
+      ]);
+      if (ratesOutcome.status === 'fulfilled' && ratesOutcome.value.ok) {
+        const payload = await ratesOutcome.value.json();
+        if (payload?.forex?.rates?.INR) {
+          LIVE_RATES.rates = Object.assign({}, LIVE_RATES.rates, payload.forex.rates);
+          LIVE_RATES.usd_inr = payload.forex.rates.INR;
+          LIVE_RATES.forexStatus = payload.forex.status || 'live';
+          updated = true;
+        }
+      }
+      if (ibjaOutcome.status === 'fulfilled' && ibjaOutcome.value.ok) {
+        const ibja = await ibjaOutcome.value.json();
+        if (ibja?.ok && Array.isArray(ibja.rates) && ibja.rates.length > 0) {
+          const g999 = ibja.rates.find((r) => r.metal === 'gold' && r.purity === '999' && r.verified);
+          if (g999) LIVE_RATES.gold_24k_10g = g999.rate;
+          LIVE_RATES.bullionStatus = ibja.status === 'verified' ? 'verified' : (ibja.status === 'spot_indicative' || ibja.provenance === 'indicative') ? 'indicative' : 'cached';
+        }
       }
     }
 
-    // 2. Direct fallback for public Forex feed if /api/rates unavailable
     if (!updated) {
       const res = await fetchWithTimeoutAndRetry('https://open.er-api.com/v6/latest/USD', 6000, 1);
       if (res.ok) {
@@ -1299,19 +1340,20 @@ function initLanguage() {
     document.documentElement.lang = lang === 'te' ? 'te' : 'en';
     const t = I18N[lang];
 
-    langBtnText.textContent = t.langBtn;
+    if (langBtnText) langBtnText.textContent = t.langBtn;
     const searchEl = document.getElementById('tool-search');
     if (searchEl) {
       searchEl.placeholder = lang === 'te'
-        ? '101+ కాలిక్యులేటర్లలో వెతకండి (వడ్డీ, ధరణి, EMI...)'
+        ? '110 కాలిక్యులేటర్లలో వెతకండి (వడ్డీ, ధరణి, EMI...)'
         : 'Search calculators (Vaddi, EMI, Gold...)';
     }
-    document.getElementById('txt-app-sub').textContent = t.appSub;
-    document.getElementById('txt-banner-title').textContent = t.bannerTitle;
-    document.getElementById('txt-banner-sub').textContent = t.bannerSub;
-    document.getElementById('txt-popular-label').textContent = t.popularLabel;
-    document.getElementById('txt-back-home').textContent = t.backHome;
-    document.getElementById('txt-history-title').textContent = t.historyTitle;
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt('txt-app-sub', t.appSub);
+    setTxt('txt-banner-title', t.bannerTitle);
+    setTxt('txt-banner-sub', t.bannerSub);
+    setTxt('txt-popular-label', t.popularLabel);
+    setTxt('txt-back-home', t.backHome);
+    setTxt('txt-history-title', t.historyTitle);
     if (typeof renderHomeMainCalculator === 'function') renderHomeMainCalculator();
     if (window.AgroShell?.renderRecentTools) window.AgroShell.renderRecentTools();
 
@@ -1325,9 +1367,9 @@ function initLanguage() {
     const navFarm = document.getElementById('lbl-nav-farm');
     const navMore = document.getElementById('lbl-nav-more');
     if (navHome) navHome.textContent = lang === 'te' ? 'హోమ్' : 'Home';
-    if (navTools) navTools.textContent = lang === 'te' ? 'టూల్స్' : 'Calculators';
-    if (navRates) navRates.textContent = lang === 'te' ? 'రేట్లు' : 'Rates';
-    if (navFarm) navFarm.textContent = lang === 'te' ? 'నా పొలం' : 'My Farm';
+    if (navTools) navTools.textContent = lang === 'te' ? 'టూల్స్' : 'Tools';
+    if (navRates) navRates.textContent = lang === 'te' ? 'మార్కెట్లు' : 'Markets';
+    if (navFarm) navFarm.textContent = lang === 'te' ? 'నా ఫామ్' : 'My Farm';
     if (navMore) navMore.textContent = lang === 'te' ? 'మరిన్ని' : 'More';
 
     const btnBackNews = document.getElementById('btn-back-news-home');
@@ -1364,6 +1406,10 @@ function initLanguage() {
     }
     if (typeof updateFavoritesShelf === 'function') {
       updateFavoritesShelf();
+  if (typeof window !== 'undefined') {
+    window.AgroShell?.renderQuickTiles?.();
+    window.AgroShell?.renderRecentTools?.();
+  }
     }
   }
 
@@ -1421,6 +1467,7 @@ function initRegionalNavigation() {
 // ===================================================================
 function initToolNavigation() {
   const homeView = document.getElementById('view-dashboard');
+  const allView = document.getElementById('view-all-tools');
   const toolView = document.getElementById('view-tool-detail');
   const newsView = document.getElementById('view-farmers-news');
   const backBtn = document.getElementById('btn-back-home');
@@ -1429,24 +1476,39 @@ function initToolNavigation() {
 
   function goHome() {
     STATE.currentTool = null;
+    if (typeof document !== 'undefined' && document.body) document.body.classList.remove('in-calculator-view');
     const platView = document.getElementById('view-platform');
+    if (allView) { allView.classList.remove('view-active'); allView.classList.add('view-hidden'); }
     if (toolView) { toolView.classList.remove('view-active'); toolView.classList.add('view-hidden'); }
     if (newsView) { newsView.classList.remove('view-active'); newsView.classList.add('view-hidden'); }
     if (platView) { platView.classList.remove('view-active'); platView.classList.add('view-hidden'); }
     if (homeView) { homeView.classList.remove('view-hidden'); homeView.classList.add('view-active'); }
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined' && window.AgroShell?.setActiveNav) window.AgroShell.setActiveNav('home');
+    if (typeof window !== 'undefined' && window.AgroShell?.syncTopPageTitle) {
+      window.AgroShell.syncTopPageTitle('AgroCalc', 'ఆగ్రోక్యాల్క్', 'Smart Farmer & Financial Calculator', 'రైతు మరియు ఆర్థిక కాలిక్యులేటర్ ప్లాట్‌ఫామ్');
+    }
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'auto' });
 
     document.querySelectorAll('.bottom-nav .nav-item').forEach(i => i.classList.remove('active'));
     const homeNav = document.querySelector('.bottom-nav [data-nav="home"]');
     if (homeNav) homeNav.classList.add('active');
-
-    // Restore region pill
-    document.querySelectorAll('#region-nav .region-pill').forEach(p => {
-      p.classList.toggle('active', p.dataset.region === (STATE.currentRegion || 'all') && p.dataset.region !== 'news');
-    });
   }
 
-  if (backBtn) backBtn.addEventListener('click', goHome);
+  function handleBackFromTool() {
+    const ctx = typeof window !== 'undefined' ? window.AgroShell?.getReturnContext?.() : null;
+    if (ctx && ctx.view === 'all-tools' && typeof window.AgroShell?.openCategoryView === 'function') {
+      window.AgroShell.openCategoryView(ctx.cat || 'all', {
+        scope: ctx.scope || 'all',
+        query: ctx.query || '',
+        scrollY: ctx.scrollY || 0,
+        restoreScroll: true
+      });
+      return;
+    }
+    goHome();
+  }
+
+  if (backBtn) backBtn.addEventListener('click', handleBackFromTool);
   if (backNewsBtn) backNewsBtn.addEventListener('click', goHome);
   if (brandBtn) brandBtn.addEventListener('click', goHome);
 
@@ -1459,14 +1521,17 @@ function initToolNavigation() {
       return;
     }
 
-    const opener = e.target.closest('[data-open]');
-    if (opener) {
-      const toolId = opener.getAttribute('data-open');
-      if (toolId) {
-        e.preventDefault();
-        openTool(toolId);
+      // Prevent native <a href="/..."> navigation on dashboard cards when SPA handler opens them,
+      // while letting middle-click / Ctrl+click / Googlebot crawl standard anchor hrefs cleanly.
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+      const opener = e.target.closest('[data-open]');
+      if (opener) {
+        const toolId = opener.getAttribute('data-open');
+        if (toolId) {
+          e.preventDefault();
+          openTool(toolId);
+        }
       }
-    }
   });
 
   // Mobile Bottom Navigation
@@ -1498,16 +1563,22 @@ function initToolNavigation() {
 
 function openNewsView() {
   STATE.currentTool = null;
+  if (typeof document !== 'undefined' && document.body) document.body.classList.remove('in-calculator-view');
   window.AgroPlatform?.clearActiveSection?.();
   const homeView = document.getElementById('view-dashboard');
+  const allView = document.getElementById('view-all-tools');
   const toolView = document.getElementById('view-tool-detail');
   const newsView = document.getElementById('view-farmers-news');
   const platView = document.getElementById('view-platform');
 
   if (homeView) { homeView.classList.remove('view-active'); homeView.classList.add('view-hidden'); }
+  if (allView) { allView.classList.remove('view-active'); allView.classList.add('view-hidden'); }
   if (toolView) { toolView.classList.remove('view-active'); toolView.classList.add('view-hidden'); }
   if (platView) { platView.classList.remove('view-active'); platView.classList.add('view-hidden'); }
   if (newsView) { newsView.classList.remove('view-hidden'); newsView.classList.add('view-active'); }
+  if (typeof window !== 'undefined' && window.AgroShell?.syncTopPageTitle) {
+    window.AgroShell.syncTopPageTitle('Farmers News & Schemes', 'రైతు వార్తలు & పథకాలు', 'Advisories & Telangana schemes guide', 'వ్యవసాయ సలహాలు & ప్రభుత్వ పథకాలు');
+  }
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
 
   // Update regional pill active state
@@ -1523,21 +1594,69 @@ function openNewsView() {
   renderFarmersNewsHub();
 }
 
+function syncFocusedToolHeader(toolId, customTitle) {
+  if (typeof document === 'undefined') return;
+  if (document.body) document.body.classList.add('in-calculator-view');
+  const headerTitleEl = document.getElementById('tool-view-title-bar');
+  const favBtn = document.getElementById('btn-tool-fav');
+  const contentArea = document.getElementById('tool-view-content');
+  try {
+    let titleText = customTitle || '';
+    if (!titleText && contentArea) {
+      const renderedH3 = contentArea.querySelector('.tool-detail-header h3, .calc-card h3, h3');
+      if (renderedH3 && renderedH3.textContent.trim()) {
+        titleText = renderedH3.textContent.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '').trim();
+      }
+    }
+    if (!titleText) {
+      const dashCard = document.querySelector(`.tool-card[data-open="${toolId}"] h4`);
+      titleText = dashCard ? dashCard.textContent.trim() : toolId.replace(/^tool-/, '').replace(/-/g, ' ');
+    }
+    if (headerTitleEl && titleText) headerTitleEl.textContent = titleText;
+    if (favBtn) {
+      const isFav = Array.isArray(STATE.favorites) && STATE.favorites.includes(toolId);
+      favBtn.textContent = isFav ? '★' : '☆';
+      favBtn.classList.toggle('active', isFav);
+      favBtn.setAttribute('aria-pressed', String(isFav));
+      favBtn.onclick = () => {
+        if (typeof toggleFavorite === 'function') toggleFavorite(toolId);
+        const nowFav = Array.isArray(STATE.favorites) && STATE.favorites.includes(toolId);
+        favBtn.textContent = nowFav ? '★' : '☆';
+        favBtn.classList.toggle('active', nowFav);
+        favBtn.setAttribute('aria-pressed', String(nowFav));
+      };
+    }
+  } catch {}
+}
+if (typeof window !== 'undefined') window.syncFocusedToolHeader = syncFocusedToolHeader;
+
 function openTool(toolId) {
   STATE.currentTool = toolId;
   const homeView = document.getElementById('view-dashboard');
+  const allView = document.getElementById('view-all-tools');
   const toolView = document.getElementById('view-tool-detail');
   const newsView = document.getElementById('view-farmers-news');
+  const platView = document.getElementById('view-platform');
   const contentArea = document.getElementById('tool-view-content');
   const catBadge = document.getElementById('tool-view-category-badge');
 
   if (homeView) { homeView.classList.remove('view-active'); homeView.classList.add('view-hidden'); }
+  if (allView) { allView.classList.remove('view-active'); allView.classList.add('view-hidden'); }
   if (newsView) { newsView.classList.remove('view-active'); newsView.classList.add('view-hidden'); }
+  if (platView) { platView.classList.remove('view-active'); platView.classList.add('view-hidden'); }
   if (toolView) { toolView.classList.remove('view-hidden'); toolView.classList.add('view-active'); }
-  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'auto' });
+
+  syncFocusedToolHeader(toolId);
 
   try {
+    if (typeof window !== 'undefined') window.__agroSkipHistorySave = true;
     renderToolContent(toolId, contentArea, catBadge);
+    if (typeof window !== 'undefined') window.__agroSkipHistorySave = false;
+    syncFocusedToolHeader(toolId);
+    if (typeof window !== 'undefined' && window.AgroShell?.wrapToolIntoTwoPanel) {
+      window.AgroShell.wrapToolIntoTwoPanel(toolId);
+    }
 
     // Auto-focus first editable input field so keyboard typing works immediately
     setTimeout(() => {
@@ -1565,63 +1684,24 @@ function openTool(toolId) {
 function initSearch() {
   const searchInput = document.getElementById('tool-search');
   const clearBtn = document.getElementById('clear-search');
-  const cards = document.querySelectorAll('.tool-card');
-  const catSections = document.querySelectorAll('.dashboard-category');
+  if (!searchInput || !clearBtn) return;
 
   searchInput.addEventListener('input', () => {
-    const q = searchInput.value.toLowerCase().trim();
+    const q = searchInput.value.trim();
     clearBtn.style.display = q ? 'block' : 'none';
-    const noResEl = document.getElementById('search-no-results');
-
-    if (q) {
-      STATE.currentTool = null;
-      ['view-tool-detail', 'view-farmers-news', 'view-platform'].forEach((vid) => {
-        const el = document.getElementById(vid);
-        if (el) { el.classList.remove('view-active'); el.classList.add('view-hidden'); }
-      });
-      const hv = document.getElementById('view-dashboard');
-      if (hv) { hv.classList.remove('view-hidden'); hv.classList.add('view-active'); }
+    const allView = document.getElementById('view-all-tools');
+    if (allView && allView.classList.contains('view-active') && typeof window !== 'undefined' && window.AgroShell?.openCategoryView) {
+      window.AgroShell.openCategoryView(null, { query: q, keepFilter: true });
     }
+  });
 
-    let matchCount = 0;
-    document.querySelectorAll('#view-dashboard .dashboard-category:not(#favorites-section):not(#recent-section) .tool-card[data-open]').forEach(card => {
-      const text = window.AgroCore?.getCardSearchBlob
-        ? window.AgroCore.getCardSearchBlob(card)
-        : (card.innerText || card.textContent || '').toLowerCase();
-      if (!q || text.includes(q)) {
-        card.style.display = 'flex';
-        if (q) card.classList.remove('is-cat-collapsed');
-        matchCount++;
-      } else {
-        card.style.display = 'none';
-      }
-    });
-
-    if (!q && typeof window.AgroCore?.initSectionCollapse === 'function') {
-      window.AgroCore.initSectionCollapse();
-    }
-
-    catSections.forEach(sec => {
-      if (sec.id === 'favorites-section' || sec.id === 'recent-section') {
-        if (q) sec.style.display = 'none';
-        return;
-      }
-      const visibleCards = Array.from(sec.querySelectorAll('.tool-card')).filter(c => c.style.display !== 'none');
-      if (q && visibleCards.length === 0) sec.style.display = 'none';
-      else if (q || STATE.currentRegion === 'all' || sec.dataset.regionGroup === STATE.currentRegion) {
-        sec.style.display = 'block';
-      }
-    });
-
-    if (noResEl) {
-      if (q && matchCount === 0) {
-        const isTe = STATE.lang === 'te';
-        noResEl.textContent = isTe
-          ? `🔍 "${searchInput.value.trim()}" కోసం కాలిక్యులేటర్లు కనుగొనబడలేదు. 'వడ్డీ', 'ధరణి', 'కాటా', 'బంగారం' లేదా 'EMI' ప్రయత్నించండి.`
-          : `🔍 No matching calculators found for "${searchInput.value.trim()}". Try "vaddi", "gajam", "kata", "gold", "drip", or "emi".`;
-        noResEl.style.display = 'block';
-      } else {
-        noResEl.style.display = 'none';
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const acBox = document.getElementById('search-autocomplete');
+      const acOpen = acBox && acBox.style.display !== 'none' && acBox.querySelector('.ac-item');
+      if (!acOpen && searchInput.value.trim() && typeof window !== 'undefined' && window.AgroShell?.openCategoryView) {
+        e.preventDefault();
+        window.AgroShell.openCategoryView('all', { query: searchInput.value.trim() });
       }
     }
   });
@@ -1634,7 +1714,7 @@ function initSearch() {
 
   // Desktop keyboard shortcut: Press '/' or 'Ctrl+K' to quickly search (unless in tool-calc)
   document.addEventListener('keydown', (e) => {
-    if (STATE.currentTool === 'tool-calc') return; // Do not intercept division '/' in calculator
+    if (e.key === '/' && (STATE.currentTool === 'tool-calc' || document.querySelector('[data-calc-res]')?.offsetWidth)) return;
     if ((e.key === '/' || (e.ctrlKey && e.key.toLowerCase() === 'k')) && document.activeElement !== searchInput) {
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
       e.preventDefault();
@@ -1643,27 +1723,7 @@ function initSearch() {
     }
   });
 
-  // Global Home Dashboard: typing any number key (0-9) immediately opens the calculator
-  document.addEventListener('keydown', (e) => {
-    if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-    if (STATE.currentTool) return;
 
-    const homeView = document.getElementById('view-dashboard');
-    if (homeView && homeView.classList.contains('view-active')) {
-      if (/^[0-9]$/.test(e.key)) {
-        e.preventDefault();
-        openTool('tool-calc');
-        setTimeout(() => {
-          STATE.calcExpr = e.key;
-          STATE.calcResult = '0';
-          const exprEl = document.getElementById('calc-expression');
-          const resEl = document.getElementById('calc-result');
-          if (exprEl) exprEl.textContent = STATE.calcExpr;
-          if (resEl) resEl.textContent = STATE.calcResult;
-        }, 60);
-      }
-    }
-  });
 }
 
 // ===================================================================
@@ -1983,68 +2043,47 @@ function renderVaddiTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <h3 style="margin:0;">${isTe ? '🌾 గ్రామీణ వడ్డీ లెక్కింపు (Village Monthly Interest - Vaddi)' : '🌾 Village / Monthly Interest (Vaddi)'}</h3>
-          <span class="tool-tag-pill badge-warn" style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700;">Village & Daily</span>
-        </div>
-        <p>${isTe ? 'రూపాయి, రూపాయిన్నర, రెండు రూపాయలు (₹1, ₹1.50, ₹2, ₹3, ₹5) నెలవారీ వడ్డీ క్యాలెండర్ తేదీలు లేదా నెలలు/రోజులతో లెక్కించండి.' : 'Indian monthly interest (₹1, ₹1.50, ₹2, ₹3, ₹5 per ₹100/month) with date-to-date and months/days calculation.'}</p>
-      </div>
-
-      <!-- Quick Preset Pills Matching calulatorabhi.netlify.app -->
-      <div class="preset-row" style="margin-top:0.75rem;">
-        <button type="button" class="preset-pill" id="v-rate-100">₹ 1.00 Rate</button>
-        <button type="button" class="preset-pill" id="v-rate-150">₹ 1.50 Rate</button>
-        <button type="button" class="preset-pill active" id="v-rate-200">₹ 2.00 Rate (Common)</button>
-        <button type="button" class="preset-pill" id="v-rate-300">₹ 3.00 Rate</button>
-        <button type="button" class="preset-pill" id="v-amt-50k">₹ 50,000</button>
-        <button type="button" class="preset-pill" id="v-amt-1l">₹ 1,00,000</button>
-      </div>
-
-      <div class="form-grid-2" style="margin-top:1rem;">
-        <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'అసలు మొత్తం (PRINCIPAL AMOUNT ₹):' : 'PRINCIPAL AMOUNT (₹)'}</label>
-          <input type="number" id="v-p" class="form-control" value="50000">
-        </div>
-        <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'నెల వడ్డీ రేటు (MONTHLY RATE PER ₹100 ₹):' : 'MONTHLY RATE PER ₹100 (₹)'}</label>
-          <input type="number" step="0.25" id="v-r" class="form-control" value="2">
-        </div>
+        <h3>${isTe ? '🌾 గ్రామీణ వడ్డీ లెక్కింపు (Village Monthly Interest - Vaddi)' : '🌾 Village / Monthly Interest (Vaddi)'}</h3>
+        <p>${isTe ? 'నెలవారీ వడ్డీ రేటు (₹1, ₹1.5, ₹2/₹100), తేదీల వారీగా లేదా నెలల్లో లెక్కించండి.' : 'Calculate monthly interest per ₹100 with date-to-date or direct months.'}</p>
       </div>
 
       <div class="form-grid-2">
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'లెక్కింపు విధానం (CALCULATION MODE):' : 'CALCULATION MODE'}</label>
-          <select id="v-mode" class="select-control">
-            <option value="calendar" selected>Date to Date (Calendar)</option>
-            <option value="direct">Direct Months & Days</option>
-          </select>
+          <label>${isTe ? 'అసలు మొత్తం (Principal Amount ₹):' : 'Principal Amount (₹):'}</label>
+          <input type="number" id="v-p" class="form-control" value="50000" min="0" inputmode="decimal">
+          <div class="preset-row">
+            <button type="button" class="preset-pill active" id="v-amt-50k">₹50,000</button>
+            <button type="button" class="preset-pill" id="v-amt-1l">₹1,00,000</button>
+          </div>
         </div>
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'వడ్డీ రకం (INTEREST TYPE):' : 'INTEREST TYPE'}</label>
-          <select id="v-int-type" class="select-control">
-            <option value="simple" selected>${isTe ? 'సాధారణ వడ్డీ (Simple Vaddi)' : 'Simple Interest (Saadha Vaddi)'}</option>
-            <option value="compound">${isTe ? 'చక్రవడ్డీ - వార్షికం (Annual Chakravaddi)' : 'Annual Compound (Chakravaddi)'}</option>
-          </select>
+          <label>${isTe ? 'నెల వడ్డీ రేటు (Rate per ₹100/mo ₹):' : 'Monthly Rate per ₹100 (₹):'}</label>
+          <input type="number" step="0.25" id="v-r" class="form-control" value="2" min="0" inputmode="decimal">
+          <div class="preset-row">
+            <button type="button" class="preset-pill" id="v-rate-100">₹1</button>
+            <button type="button" class="preset-pill" id="v-rate-150">₹1.5</button>
+            <button type="button" class="preset-pill active" id="v-rate-200">₹2</button>
+            <button type="button" class="preset-pill" id="v-rate-300">₹3</button>
+          </div>
         </div>
       </div>
 
-      <!-- Partial Repayment Ledger -->
-      <div class="surface-subtle" style="padding:10px 12px; margin-bottom:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <strong style="font-size:0.84rem;">📒 ${isTe ? 'మధ్యంతర చెల్లింపుల లెడ్జర్ (Partial Repayments)' : 'Partial Repayment Ledger (Optional)'}</strong>
-          <button type="button" class="btn-text-action" id="v-add-repay" style="min-height:32px; padding:4px 10px; font-size:0.78rem;">+ ${isTe ? 'చెల్లింపు జోడించు' : 'Add Payment'}</button>
-        </div>
-        <div id="v-repay-list" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
+      <div class="form-group">
+        <label>${isTe ? 'లెక్కింపు విధానం (Duration Mode):' : 'Duration Mode:'}</label>
+        <select id="v-mode" class="select-control">
+          <option value="calendar" selected>${isTe ? 'తేదీ నుండి తేదీ (Date to Date)' : 'Date to Date (Calendar)'}</option>
+          <option value="direct">${isTe ? 'నెలలు & రోజులు (Direct Months & Days)' : 'Direct Months & Days'}</option>
+        </select>
       </div>
 
       <!-- Calendar Date Mode -->
       <div id="v-sec-calendar" class="form-grid-2">
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'అప్పు తీసుకున్న తేదీ (LOAN TAKEN DATE):' : 'LOAN TAKEN DATE'}</label>
+          <label>${isTe ? 'అప్పు తీసుకున్న తేదీ (Taken Date):' : 'Loan Taken Date:'}</label>
           <input type="date" id="v-start" class="form-control" value="${(() => { const d = new Date(); d.setMonth(d.getMonth() - 6); return d.toISOString().slice(0, 10); })()}">
         </div>
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'చెల్లింపు తేదీ (SETTLEMENT DATE):' : 'SETTLEMENT DATE'}</label>
+          <label>${isTe ? 'చెల్లింపు తేదీ (Settlement Date):' : 'Settlement Date:'}</label>
           <input type="date" id="v-end" class="form-control" value="${new Date().toISOString().slice(0, 10)}">
         </div>
       </div>
@@ -2052,14 +2091,34 @@ function renderVaddiTool(container, isTe) {
       <!-- Direct Months Mode -->
       <div id="v-sec-direct" class="form-grid-2" style="display:none;">
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'నెలలు (MONTHS IF DIRECT MODE):' : 'MONTHS (IF DIRECT MODE)'}</label>
-          <input type="number" id="v-m-direct" class="form-control" value="12">
+          <label>${isTe ? 'నెలలు (Months):' : 'Months:'}</label>
+          <input type="number" id="v-m-direct" class="form-control" value="12" min="0" inputmode="numeric">
         </div>
         <div class="form-group">
-          <label style="font-weight:700; font-size:0.82rem; letter-spacing:0.5px; color:var(--text-sub); text-transform:uppercase;">${isTe ? 'అదనపు రోజులు (EXTRA DAYS IF DIRECT MODE):' : 'EXTRA DAYS (IF DIRECT MODE)'}</label>
-          <input type="number" id="v-d-direct" class="form-control" value="0">
+          <label>${isTe ? 'అదనపు రోజులు (Extra Days):' : 'Extra Days:'}</label>
+          <input type="number" id="v-d-direct" class="form-control" value="0" min="0" inputmode="numeric">
         </div>
       </div>
+
+      <details class="adv-options-box">
+        <summary>${isTe ? 'అదనపు ఎంపికలు: చక్రవడ్డీ & మధ్యంతర చెల్లింపులు' : 'Advanced: Compound Mode & Partial Repayments'}</summary>
+        <div class="adv-options-body">
+          <div class="form-group">
+            <label>${isTe ? 'వడ్డీ రకం (Interest Type):' : 'Interest Type:'}</label>
+            <select id="v-int-type" class="select-control">
+              <option value="simple" selected>${isTe ? 'సాధారణ వడ్డీ (Simple Vaddi)' : 'Simple Interest (Saadha Vaddi)'}</option>
+              <option value="compound">${isTe ? 'చక్రవడ్డీ - వార్షికం (Annual Chakravaddi)' : 'Annual Compound (Chakravaddi)'}</option>
+            </select>
+          </div>
+          <div class="surface-subtle" style="padding:10px 12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:0.84rem;">${isTe ? 'మధ్యంతర చెల్లింపులు (Partial Repayments)' : 'Partial Repayment Ledger (Optional)'}</strong>
+              <button type="button" class="btn-text-action" id="v-add-repay" style="min-height:36px; padding:4px 10px; font-size:0.8rem;">+ ${isTe ? 'చెల్లింపు జోడించు' : 'Add Payment'}</button>
+            </div>
+            <div id="v-repay-list" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
+          </div>
+        </div>
+      </details>
 
       <div id="v-output" style="margin-top:1.25rem;"></div>
     </div>
@@ -2265,13 +2324,13 @@ function renderVaddiTool(container, isTe) {
     update();
   });
 
-  // Handle Presets
-  document.getElementById('v-rate-100').onclick = () => { document.getElementById('v-r').value = '1'; update(); };
-  document.getElementById('v-rate-150').onclick = () => { document.getElementById('v-r').value = '1.5'; update(); };
-  document.getElementById('v-rate-200').onclick = () => { document.getElementById('v-r').value = '2'; update(); };
-  document.getElementById('v-rate-300').onclick = () => { document.getElementById('v-r').value = '3'; update(); };
-  document.getElementById('v-amt-50k').onclick = () => { document.getElementById('v-p').value = '50000'; update(); };
-  document.getElementById('v-amt-1l').onclick = () => { document.getElementById('v-p').value = '100000'; update(); };
+  // Handle Presets with active pill state
+  document.getElementById('v-rate-100').onclick = (e) => setPreset('v-r', '1', e.currentTarget);
+  document.getElementById('v-rate-150').onclick = (e) => setPreset('v-r', '1.5', e.currentTarget);
+  document.getElementById('v-rate-200').onclick = (e) => setPreset('v-r', '2', e.currentTarget);
+  document.getElementById('v-rate-300').onclick = (e) => setPreset('v-r', '3', e.currentTarget);
+  document.getElementById('v-amt-50k').onclick = (e) => setPreset('v-p', '50000', e.currentTarget);
+  document.getElementById('v-amt-1l').onclick = (e) => setPreset('v-p', '100000', e.currentTarget);
 
   // Partial Repayment Ledger Add Row
   const addRepayBtn = document.getElementById('v-add-repay');
@@ -2309,13 +2368,13 @@ function renderPaddyTool(container, isTe) {
     <div class="tool-detail-card">
       <div class="tool-detail-header">
         <h3>${isTe ? '🌾 తెలంగాణ వరి & రైస్ మిల్లు లెక్కింపు' : '🌾 Telangana Paddy & Rice Mill Yield'}</h3>
-        <p>${isTe ? 'వరి బస్తాలు క్వింటాళ్లలోకి, మద్దతు ధర (MSP), హమాలీ మరియు బియ్యం దిగుబడి.' : 'Bags to quintals, MSP revenue, moisture deductions, and rice mill output.'}</p>
+        <p>${isTe ? 'వరి బస్తాలు, బరువు మరియు మద్దతు ధరతో నికర ఆదాయం లెక్కించండి.' : 'Bags to quintals, MSP revenue, and milled rice output.'}</p>
       </div>
 
       <div class="form-grid-3">
         <div class="form-group">
           <label>${isTe ? 'మొత్తం వరి బస్తాలు (Bags):' : 'Total Paddy Bags:'}</label>
-          <input type="number" id="pd-bags" class="form-control" placeholder="100" value="100">
+          <input type="number" id="pd-bags" class="form-control" placeholder="100" value="100" min="0" inputmode="decimal">
           <div class="preset-row">
             <button type="button" class="preset-pill" onclick="setPreset('pd-bags', '50', this)">50 Bags</button>
             <button type="button" class="preset-pill active" onclick="setPreset('pd-bags', '100', this)">100 Bags</button>
@@ -2324,52 +2383,58 @@ function renderPaddyTool(container, isTe) {
           </div>
         </div>
         <div class="form-group">
-          <label>${isTe ? 'బస్తా బరువు (Bag Weight KG - Custom Edit):' : 'Bag Weight (KG - Editable):'}</label>
-          <input type="number" step="0.5" id="pd-weight" class="form-control" value="40" placeholder="40">
+          <label>${isTe ? 'బస్తా బరువు (Bag Weight KG):' : 'Weight per Bag (KG):'}</label>
+          <input type="number" step="0.5" id="pd-weight" class="form-control" value="40" placeholder="40" min="1" inputmode="decimal">
           <div class="preset-row">
-            <button type="button" class="preset-pill active" onclick="setPreset('pd-weight', '40', this)">40 KG (Govt Procurement)</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('pd-weight', '40', this)">40 KG</button>
             <button type="button" class="preset-pill" onclick="setPreset('pd-weight', '50', this)">50 KG</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-weight', '75', this)">75 KG (Jute Mill Bag)</button>
             <button type="button" class="preset-pill" onclick="setPreset('pd-weight', '70', this)">70 KG</button>
+            <button type="button" class="preset-pill" onclick="setPreset('pd-weight', '75', this)">75 KG</button>
           </div>
         </div>
         <div class="form-group">
-          <label>${isTe ? 'మద్దతు ధర (MSP ₹ / క్వింటాల్):' : 'MSP Rate (₹ per Quintal):'}</label>
-          <input type="number" id="pd-rate" class="form-control" placeholder="2320" value="2320">
+          <label>${isTe ? 'మద్దతు ధర (Price ₹ / క్వింటాల్):' : 'Price per Quintal (₹):'}</label>
+          <input type="number" id="pd-rate" class="form-control" placeholder="2320" value="2320" min="0" inputmode="decimal">
           <div class="preset-row">
             <button type="button" class="preset-pill active" onclick="setPreset('pd-rate', '2320', this)">₹2,320 (Grade-A)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2300', this)">₹2,300 (Common)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2600', this)">₹2,600 (BPT Fine)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2100', this)">₹2,100 (Mill)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2300', this)">₹2,300</button>
+            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2600', this)">₹2,600</button>
           </div>
         </div>
       </div>
 
-      <div class="form-grid-3">
-        <div class="form-group">
-          <label>${isTe ? 'సంచి బరువు తగ్గింపు (Tare - గ్రాములు):' : 'Gunny Tare (Grams per bag):'}</label>
-          <input type="number" id="pd-tare" class="form-control" value="580">
-          <div class="preset-row">
-            <button type="button" class="preset-pill active" onclick="setPreset('pd-tare', '580', this)">580g (Govt Jute)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-tare', '1000', this)">1000g (Heavy Gunny)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-tare', '100', this)">100g (Plastic)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-tare', '0', this)">0g (None)</button>
+      <details class="adv-options-box">
+        <summary>${isTe ? 'అదనపు తగ్గింపులు: సంచి తరుగు, తేమ %, హమాలీ & మిల్లింగ్' : 'Advanced: Gunny Tare, Moisture Cut & Transport Charges'}</summary>
+        <div class="adv-options-body">
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label>${isTe ? 'సంచి బరువు తగ్గింపు (Tare - గ్రాములు):' : 'Gunny Tare (Grams/bag):'}</label>
+              <input type="number" id="pd-tare" class="form-control" value="580" min="0" inputmode="decimal">
+              <div class="preset-row">
+                <button type="button" class="preset-pill active" onclick="setPreset('pd-tare', '580', this)">580g (Govt Jute)</button>
+                <button type="button" class="preset-pill" onclick="setPreset('pd-tare', '1000', this)">1000g</button>
+                <button type="button" class="preset-pill" onclick="setPreset('pd-tare', '100', this)">100g (Poly)</button>
+                <button type="button" class="preset-pill" onclick="setPreset('pd-tare', '0', this)">0g</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>${isTe ? 'తేమ శాతం తగ్గింపు (Moisture %):' : 'Moisture Deduction (%):'}</label>
+              <input type="number" step="0.5" id="pd-moisture" class="form-control" value="0" min="0" max="50" inputmode="decimal">
+              <div class="preset-row">
+                <button type="button" class="preset-pill active" onclick="setPreset('pd-moisture', '0', this)">0%</button>
+                <button type="button" class="preset-pill" onclick="setPreset('pd-moisture', '2', this)">2%</button>
+                <button type="button" class="preset-pill" onclick="setPreset('pd-moisture', '4', this)">4%</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>${isTe ? 'హమాలీ & రవాణా ఖర్చులు (₹):' : 'Hamali & Transport Charges (₹):'}</label>
+              <input type="number" id="pd-expenses" class="form-control" placeholder="2500" value="2500" min="0" inputmode="decimal">
+            </div>
           </div>
         </div>
-        <div class="form-group">
-          <label>${isTe ? 'తేమ శాతం తగ్గింపు (Moisture %):' : 'Moisture Deduction (%):'}</label>
-          <input type="number" step="0.5" id="pd-moisture" class="form-control" value="0">
-          <div class="preset-row">
-            <button type="button" class="preset-pill active" onclick="setPreset('pd-moisture', '0', this)">0% (Dry)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-moisture', '2', this)">2%</button>
-            <button type="button" class="preset-pill" onclick="setPreset('pd-moisture', '4', this)">4%</button>
-          </div>
-        </div>
-        <div class="form-group">
-          <label>${isTe ? 'హమాలీ & రవాణా ఖర్చులు (₹):' : 'Hamali & Transport Total (₹):'}</label>
-          <input type="number" id="pd-expenses" class="form-control" placeholder="2500" value="2500">
-        </div>
-      </div>
+      </details>
+
+      <div id="pd-validation-msg" class="calc-inline-error" style="display:none;" role="alert"></div>
 
       <button class="btn-calc-large" id="btn-run-paddy">
         <span>⚡</span> ${isTe ? 'రైతు నికర ఆదాయం లెక్కించు' : 'Calculate Farmer Net Revenue'}
@@ -2406,13 +2471,27 @@ function renderPaddyTool(container, isTe) {
     </div>
   `;
 
-  document.getElementById('btn-run-paddy').addEventListener('click', () => {
-    const bags = parseFloat(document.getElementById('pd-bags').value) || 0;
-    const bagKg = parseFloat(document.getElementById('pd-weight').value) || 40;
-    const rate = parseFloat(document.getElementById('pd-rate').value) || 2320;
-    const tareG = parseFloat(document.getElementById('pd-tare').value) || 0;
-    const moist = parseFloat(document.getElementById('pd-moisture').value) || 0;
-    const expenses = parseFloat(document.getElementById('pd-expenses').value) || 0;
+  const runPaddyCalc = (shouldSave = true) => {
+    const bagsRaw = document.getElementById('pd-bags').value.trim();
+    const weightRaw = document.getElementById('pd-weight').value.trim();
+    const bags = parseFloat(bagsRaw);
+    const bagKg = parseFloat(weightRaw);
+    const rate = Math.max(0, parseFloat(document.getElementById('pd-rate').value) || 0);
+    const tareG = Math.max(0, parseFloat(document.getElementById('pd-tare').value) || 0);
+    const moist = Math.min(50, Math.max(0, parseFloat(document.getElementById('pd-moisture').value) || 0));
+    const expenses = Math.max(0, parseFloat(document.getElementById('pd-expenses').value) || 0);
+    const errEl = document.getElementById('pd-validation-msg');
+    const outEl = document.getElementById('pd-output');
+
+    if (!bagsRaw || !weightRaw || !Number.isFinite(bags) || bags <= 0 || !Number.isFinite(bagKg) || bagKg <= 0) {
+      if (outEl) outEl.style.display = 'none';
+      if (errEl) {
+        errEl.textContent = isTe ? '⚠️ దయచేసి 0 కంటే ఎక్కువ బస్తాలు మరియు బస్తా బరువును నమోదు చేయండి.' : '⚠️ Please enter positive bag count and bag weight.';
+        errEl.style.display = 'block';
+      }
+      return;
+    }
+    if (errEl) errEl.style.display = 'none';
 
     const grossKg = bags * bagKg;
     const tareKg = (bags * tareG) / 1000;
@@ -2429,9 +2508,9 @@ function renderPaddyTool(container, isTe) {
     document.getElementById('pd-gross').textContent = formatCurrency(grossRevenue);
     document.getElementById('pd-exp-out').textContent = formatCurrency(expenses);
     document.getElementById('pd-rice').textContent = `${riceYield.toFixed(2)} Qnt`;
-    document.getElementById('pd-output').style.display = 'flex';
+    if (outEl) outEl.style.display = 'flex';
 
-    saveHistory(`Paddy ${bags} bags`, formatCurrency(netPayment));
+    if (shouldSave) saveHistory(`Paddy ${bags} bags`, formatCurrency(netPayment));
 
     const summary = `🌾 AgroCalc - Paddy & Rice Mill Statement:\n` +
       `-----------------------------------\n` +
@@ -2446,7 +2525,10 @@ function renderPaddyTool(container, isTe) {
       `📲 Calculated on AgroCalc`;
     document.getElementById('pd-copy').onclick = () => copyText(summary);
     document.getElementById('pd-share').onclick = () => shareWhatsApp(summary);
-  });
+  };
+
+  document.getElementById('btn-run-paddy').addEventListener('click', () => runPaddyCalc(true));
+  runPaddyCalc(false);
 }
 
 // 2b. GRAIN KATA, MOISTURE CUT & HAMALI DEDUCTIONS
@@ -4997,7 +5079,7 @@ function renderVolumeTool(container, isTe, defaultTab = 'conv') {
             </div>
           </div>
 
-          <div id="vl-output" style="margin-top:1.25rem;"></div>
+          <div id="vl-output" class="output-card" style="margin-top:1.25rem;"></div>
         ` : `
           <!-- Tank Capacity Estimator -->
           <div class="form-group" style="margin-top:1rem;">
@@ -5045,7 +5127,7 @@ function renderVolumeTool(container, isTe, defaultTab = 'conv') {
             </select>
           </div>
 
-          <div id="vl-tank-out" style="margin-top:1.25rem;"></div>
+          <div id="vl-tank-out" class="output-card" style="margin-top:1.25rem;"></div>
         `}
       </div>
     `;
@@ -6168,7 +6250,7 @@ function renderDairyTool(container, isTe) {
 }
 
 function renderGoldTool(container, isTe) {
-  const isBullionVerified = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live';
+  const isBullionVerified = LIVE_RATES.bullionStatus === 'verified' || LIVE_RATES.bullionStatus === 'live'; const isBullionIndicative = LIVE_RATES.bullionStatus === 'indicative' || LIVE_RATES.bullionStatus === 'spot_indicative'; const isBullionManual = LIVE_RATES.bullionStatus === 'manual'; const isBullionLoading = LIVE_RATES.bullionStatus === 'loading';
   const isBullionCached = LIVE_RATES.bullionStatus === 'cached' && Boolean(LIVE_RATES.gold_24k_10g);
   const hasBullionRates = isBullionVerified || isBullionCached;
   const cur22k = LIVE_RATES.gold_22k_10g || 126150;
@@ -6184,143 +6266,18 @@ function renderGoldTool(container, isTe) {
     <div class="tool-detail-card">
       <div class="tool-detail-header">
         <h3>${isTe ? '✨ బంగారం & వెండి కొనుగోలు బిల్లు' : '✨ Gold & Silver Jewellery Billing'}</h3>
-        <p>${isTe ? '22K/24K/18K బంగారం, తరుగు (VA%), కూలీ, 3% జీఎస్టీ మరియు పాత బంగారం ఎక్స్ఛేంజ్. అధికారిక IBJA రేట్ల కోసం IBJA పేజీ చూడండి.' : 'Calculate gold & silver jewellery with wastage/VA%, making charges, 3% GST, and old gold exchange. Use verified IBJA rates or enter your local jeweller quote.'}</p>
-      </div>
-
-      <!-- Bullion Rate Reference / IBJA Link Banner -->
-      <div class="gold-hyd-tracker-banner">
-        <div class="hyd-tracker-header">
-          <div class="hyd-title-group">
-            <span class="hyd-pulse-dot" id="hyd-pulse-dot">${hasBullionRates ? '🟢' : '🟡'}</span>
-            <div>
-              <h4 class="hyd-tracker-title">
-                ${isTe ? '🪙 బంగారం & వెండి రేటు సూచన (IBJA / మాన్యువల్)' : '🪙 Gold & Silver Rate Reference (IBJA / Local Quote)'}
-              </h4>
-              <p class="hyd-tracker-sub" id="hyd-tracker-sub">
-                ${isBullionVerified
-                  ? (isTe ? 'ధృవీకరించబడిన IBJA / API రేట్లు లోడ్ అయ్యాయి.' : 'Verified IBJA benchmark rates loaded. Tap any purity card to apply.')
-                  : isBullionCached
-                    ? (isTe ? 'చివరి పనిదినం యొక్క ధృవీకరించబడిన IBJA రేట్లు లోడ్ అయ్యాయి.' : `Last verified IBJA benchmark loaded (${LIVE_RATES.bullionSource || 'IBJA'}). Tap any purity card to apply.`)
-                    : (isTe ? 'లైవ్ బులియన్ API కీ సెట్ చేయబడలేదు — క్రింది ఇన్‌పుట్‌లో మీ స్థానిక రేటును నమోదు చేయండి లేదా IBJA పేజీ చూడండి.' : 'Live IBJA/Bullion verification pending — values below are editable reference figures, not live quotes.')}
-              </p>
-            </div>
-          </div>
-          <div class="hyd-actions-group">
-            <button type="button" class="btn-hyd-refresh" id="btn-hyd-refresh" title="${isTe ? 'ధర రీఫ్రెష్ చేయండి' : 'Refresh Price Now'}">
-              <span class="refresh-icon">🔄</span> <span id="txt-hyd-refresh">${isTe ? 'ధర రీఫ్రెష్' : 'Sync Rates'}</span>
-            </button>
-            <a href="./gold-silver-rates.html" class="btn-groww-link" title="Open Official IBJA Gold & Silver Rates Page">
-              <span>🪙 IBJA Rates & Charts ↗</span>
-            </a>
-          </div>
-        </div>
-
-        <div id="hyd-refresh-msg" style="display:none; padding:0.4rem 0.75rem; margin-bottom:0.75rem; background:rgba(34,197,94,0.15); border:1px solid #16a34a; border-radius:6px; color:#15803d; font-size:0.8rem; font-weight:600;">
-          ✓ ${isTe ? 'రేట్లు అప్‌డేట్ చేయబడ్డాయి.' : 'Rates sync completed.'}
-        </div>
-
-        <!-- 4 Editable Reference Cards -->
-        <div class="hyd-rates-grid">
-          <div class="hyd-rate-card hyd-24k" id="hyd-card-24k" title="Click to apply 24K reference rate">
-            <span class="rate-badge">24 Karat (999)</span>
-            <span class="rate-main-val" id="hyd-rate-24k">₹${p1g_24k.toLocaleString('en-IN')}</span>
-            <span class="rate-sub-text" id="hyd-sub-24k">₹${cur24k.toLocaleString('en-IN')} / 10gm</span>
-            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
-            <span class="btn-apply-rate">${isTe ? '24K వర్తింపజేయి' : 'Tap to Apply 24K'}</span>
-          </div>
-
-          <div class="hyd-rate-card hyd-22k" id="hyd-card-22k" title="Click to apply 22K reference rate" style="border:2px solid var(--primary-color, #10b981);">
-            <span class="rate-badge">22 Karat (916)</span>
-            <span class="rate-main-val" id="hyd-rate-22k">₹${p1g_22k.toLocaleString('en-IN')}</span>
-            <span class="rate-sub-text" id="hyd-sub-22k">₹${cur22k.toLocaleString('en-IN')} / 10gm</span>
-            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
-            <span class="btn-apply-rate">${isTe ? '22K వర్తింపజేయి' : 'Tap to Apply 22K'}</span>
-          </div>
-
-          <div class="hyd-rate-card hyd-18k" id="hyd-card-18k" title="Click to apply 18K reference rate">
-            <span class="rate-badge">18 Karat (750)</span>
-            <span class="rate-main-val" id="hyd-rate-18k">₹${p1g_18k.toLocaleString('en-IN')}</span>
-            <span class="rate-sub-text" id="hyd-sub-18k">₹${cur18k.toLocaleString('en-IN')} / 10gm</span>
-            <div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700; margin-top:0.25rem;">${isBullionVerified ? 'Verified Rate' : isBullionCached ? 'Last Verified IBJA' : 'Reference (Editable)'}</div>
-            <span class="btn-apply-rate">${isTe ? '18K వర్తింపజేయి' : 'Tap to Apply 18K'}</span>
-          </div>
-
-          <div class="hyd-rate-card hyd-silver">
-            <span class="rate-badge">Silver (999)</span>
-            <span class="rate-main-val" id="hyd-rate-silver">₹${Math.round(curSilver / 1000).toLocaleString('en-IN')}</span>
-            <span class="rate-sub-text" id="hyd-sub-silver">₹${curSilver.toLocaleString('en-IN')} / 1 KG</span>
-            <span class="rate-info-pill">${isBullionVerified ? 'Verified Spot' : isBullionCached ? 'Last Verified IBJA' : 'Reference Only'}</span>
-          </div>
-        </div>
-
-        <!-- Price Per Gram Table -->
-        <div class="hyd-table-wrapper">
-          <div class="hyd-table-title-bar">
-            <span>📊 ${isTe ? 'గ్రాముల వారీగా అంచనా పట్టిక' : 'Gold Price Per Gram Breakdown'}</span>
-            <span class="groww-tag">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Verified') : 'Editable Reference'}</span>
-          </div>
-          <div style="overflow-x:auto;">
-            <table class="hyd-rate-table">
-              <thead>
-                <tr>
-                  <th>GRAM / బరువు</th>
-                  <th>24K GOLD</th>
-                  <th>22K GOLD</th>
-                  <th>18K GOLD</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr class="row-gold-wt" data-wt="1" title="Click to calculate for 1 Gram">
-                  <td><strong>1 Gram</strong></td>
-                  <td>₹${(1 * p1g_24k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(1 * p1g_22k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(1 * p1g_18k).toLocaleString('en-IN')}.00</td>
-                </tr>
-                <tr class="row-gold-wt" data-wt="8" title="Click to calculate for 8 Grams (1 Savaran / Pavan)">
-                  <td><strong>8 Gram (1 Savaran)</strong></td>
-                  <td>₹${(8 * p1g_24k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(8 * p1g_22k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(8 * p1g_18k).toLocaleString('en-IN')}.00</td>
-                </tr>
-                <tr class="row-gold-wt" data-wt="10" title="Click to calculate for 10 Grams">
-                  <td><strong>10 Gram</strong></td>
-                  <td>₹${(10 * p1g_24k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(10 * p1g_22k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(10 * p1g_18k).toLocaleString('en-IN')}.00</td>
-                </tr>
-                <tr class="row-gold-wt" data-wt="12" title="Click to calculate for 12 Grams (1 Tola Market)">
-                  <td><strong>12 Gram (1 Tola)</strong></td>
-                  <td>₹${(12 * p1g_24k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(12 * p1g_22k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(12 * p1g_18k).toLocaleString('en-IN')}.00</td>
-                </tr>
-                <tr class="row-gold-wt" data-wt="100" title="Click to calculate for 100 Grams (Biscuits/Bars)">
-                  <td><strong>100 Gram</strong></td>
-                  <td>₹${(100 * p1g_24k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(100 * p1g_22k).toLocaleString('en-IN')}.00</td>
-                  <td>₹${(100 * p1g_18k).toLocaleString('en-IN')}.00</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="hyd-tracker-footer">
-          <span class="hyd-updated-text">
-            🕒 ${isTe ? 'చివరి అప్‌డేట్:' : 'Status:'} <strong id="hyd-rate-updated">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Verified') : isBullionCached ? (LIVE_RATES.bullionSource || 'Last Verified IBJA') : 'Manual / Reference (See /gold-silver-rates for IBJA)'}</strong>
-          </span>
-          <span class="hyd-status-tag" id="hyd-status-tag">
-            ${isBullionVerified ? '🟢 Verified API Rate' : isBullionCached ? '🟢 Last Verified IBJA' : '🟡 Reference Rate — Edit Below'}
-          </span>
+        <p>${isTe ? '22K/24K/18K బంగారం, తరుగు (VA%), కూలీ, 3% జీఎస్టీ మరియు పాత బంగారం ఎక్స్ఛేంజ్.' : 'Calculate gold & silver jewellery with wastage/VA%, making charges, 3% GST, and old gold exchange. Use benchmark rates or enter your local jeweller quote.'}</p>
+        <div id="gd-rate-source-badge" class="status-badge ${isBullionVerified ? 'status-fresh' : isBullionCached ? 'status-cached' : 'status-reference'}" style="margin-top:0.35rem;">
+          ${isBullionVerified ? (isTe ? 'ప్రచురించిన బెంచ్‌మార్క్' : 'Published Benchmark') : isBullionCached ? (isTe ? 'క్యాష్ రిఫరెన్స్' : 'Cached Rate') : (isTe ? 'మాన్యువల్ / సూచన రేటు' : 'Indicative Reference Rate')}
         </div>
       </div>
 
-      <!-- Calculation Inputs -->
+      <!-- Calculation Inputs (Essential First) -->
       <div class="form-grid-3">
         <div class="form-group">
           <label>${isTe ? 'బంగారం రకం (Purity):' : 'Gold Purity:'}</label>
           <select id="gd-pur" class="select-control">
-            <option value="22" selected>22 Karat (916 KDM - ₹${p1g_22k.toLocaleString('en-IN')}/g)</option>
+            <option value="22" selected>22 Karat (916 BIS - ₹${p1g_22k.toLocaleString('en-IN')}/g)</option>
             <option value="24">24 Karat (999 Pure - ₹${p1g_24k.toLocaleString('en-IN')}/g)</option>
             <option value="18">18 Karat (750 - ₹${p1g_18k.toLocaleString('en-IN')}/g)</option>
             <option value="14">14 Karat (585 - ₹${Math.round((cur24k * 0.585) / 10).toLocaleString('en-IN')}/g)</option>
@@ -6328,8 +6285,8 @@ function renderGoldTool(container, isTe) {
         </div>
 
         <div class="form-group">
-          <label>${isTe ? 'రేటు (₹ per 10g / తులం):' : 'Rate (₹ per 10g / Tola):'}</label>
-          <input type="number" id="gd-r" class="form-control" value="${cur22k}">
+          <label>${isTe ? 'రేటు (₹ per 10g / తులం):' : 'Rate (₹ per 10g):'}</label>
+          <input type="number" id="gd-r" class="form-control" value="${cur22k}" min="0" inputmode="decimal">
           <div class="preset-row">
             <button type="button" class="preset-pill active" id="pill-r-22k">22K (₹${cur22k.toLocaleString('en-IN')})</button>
             <button type="button" class="preset-pill" id="pill-r-24k">24K (₹${cur24k.toLocaleString('en-IN')})</button>
@@ -6338,52 +6295,89 @@ function renderGoldTool(container, isTe) {
         </div>
 
         <div class="form-group">
-          <label>${isTe ? 'నగల బరువు (Weight Grams):' : 'Ornament Weight (Grams):'}</label>
-          <input type="number" step="0.01" id="gd-w" class="form-control" value="11.66">
+          <label>${isTe ? 'నగల బరువు (Weight Grams):' : 'Gold Weight (Grams):'}</label>
+          <input type="number" step="0.01" id="gd-w" class="form-control" value="11.66" min="0" inputmode="decimal">
           <div class="preset-row">
             <button type="button" class="preset-pill" onclick="setPreset('gd-w', '1', this)">1g</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-w', '4', this)">4g</button>
             <button type="button" class="preset-pill" onclick="setPreset('gd-w', '8', this)">8g (1 Savaran)</button>
             <button type="button" class="preset-pill" onclick="setPreset('gd-w', '10', this)">10g</button>
             <button type="button" class="preset-pill active" onclick="setPreset('gd-w', '11.66', this)">11.66g (1 Tola)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-w', '12', this)">12g (1 Tola Market)</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-w', '20', this)">20g</button>
             <button type="button" class="preset-pill" onclick="setPreset('gd-w', '50', this)">50g</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-w', '100', this)">100g</button>
           </div>
         </div>
       </div>
 
-      <div class="form-grid-3">
-        <div class="form-group">
-          <label>${isTe ? 'తరుగు శాతం (Wastage / VA %):' : 'Wastage (VA %):'}</label>
-          <input type="number" step="0.5" id="gd-va" class="form-control" value="10">
-          <div class="preset-row">
-            <button type="button" class="preset-pill" onclick="setPreset('gd-va', '6', this)">6%</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-va', '8', this)">8%</button>
-            <button type="button" class="preset-pill active" onclick="setPreset('gd-va', '10', this)">10%</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-va', '12', this)">12%</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-va', '14', this)">14%</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-va', '16', this)">16%</button>
+      <details class="adv-options-box">
+        <summary>${isTe ? 'అదనపు ఛార్జీలు: తరుగు %, కూలీ & పాత బంగారం ఎక్స్ఛేంజ్' : 'Advanced: Making Charges, Wastage (VA%) & Old Gold Exchange'}</summary>
+        <div class="adv-options-body">
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label>${isTe ? 'తరుగు శాతం (Wastage / VA %):' : 'Wastage (VA %):'}</label>
+              <input type="number" step="0.5" id="gd-va" class="form-control" value="0" min="0" inputmode="decimal">
+              <div class="preset-row">
+                <button type="button" class="preset-pill active" onclick="setPreset('gd-va', '0', this)">0% (Coin/Bar)</button>
+                <button type="button" class="preset-pill" onclick="setPreset('gd-va', '8', this)">8%</button>
+                <button type="button" class="preset-pill" onclick="setPreset('gd-va', '10', this)">10%</button>
+                <button type="button" class="preset-pill" onclick="setPreset('gd-va', '14', this)">14%</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>${isTe ? 'కూలీ (Making Charges ₹/gram):' : 'Making Charges (₹/gram):'}</label>
+              <input type="number" id="gd-mk" class="form-control" value="0" min="0" inputmode="decimal">
+              <div class="preset-row">
+                <button type="button" class="preset-pill active" onclick="setPreset('gd-mk', '0', this)">₹0</button>
+                <button type="button" class="preset-pill" onclick="setPreset('gd-mk', '150', this)">₹150/g</button>
+                <button type="button" class="preset-pill" onclick="setPreset('gd-mk', '250', this)">₹250/g</button>
+                <button type="button" class="preset-pill" onclick="setPreset('gd-mk', '500', this)">₹500/g</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>${isTe ? 'పాత బంగారం మినహాయింపు (Old Gold ₹):' : 'Old Gold Exchange (₹):'}</label>
+              <input type="number" id="gd-old" class="form-control" value="0" min="0" inputmode="decimal">
+            </div>
           </div>
         </div>
+      </details>
 
-        <div class="form-group">
-          <label>${isTe ? 'కూలీ (Making Charges ₹/gram):' : 'Making Charges (₹/gram):'}</label>
-          <input type="number" id="gd-mk" class="form-control" value="250">
-          <div class="preset-row">
-            <button type="button" class="preset-pill" onclick="setPreset('gd-mk', '150', this)">₹150/g</button>
-            <button type="button" class="preset-pill active" onclick="setPreset('gd-mk', '250', this)">₹250/g</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-mk', '350', this)">₹350/g</button>
-            <button type="button" class="preset-pill" onclick="setPreset('gd-mk', '500', this)">₹500/g</button>
+      <!-- Bullion Rate Reference (Collapsed Details + Compact Action Links) -->
+      <details class="adv-options-box">
+        <summary>${isTe ? 'బంగారం & వెండి రేట్ల పట్టిక & సింక్' : `Bullion Benchmark Reference & Gram Table (${isBullionVerified ? 'Published' : isBullionCached ? 'Cached' : 'Reference'})`}</summary>
+        <div class="adv-options-body">
+          <div class="gold-hyd-tracker-banner" style="margin:0;">
+            <div class="hyd-tracker-header">
+              <div class="hyd-title-group">
+                <span class="hyd-pulse-dot" id="hyd-pulse-dot">${hasBullionRates ? '🟢' : '🟡'}</span>
+                <div>
+                  <h4 class="hyd-tracker-title">${isTe ? '🪙 బంగారం & వెండి రేటు సూచన (బెంచ్‌మార్క్ / మాన్యువల్)' : '🪙 Gold & Silver Rate Reference (Benchmark / Local Quote)'}</h4>
+                  <p class="hyd-tracker-sub" id="hyd-tracker-sub">${isBullionVerified ? 'Published bullion benchmark rates loaded. Tap any purity card to apply.' : isBullionCached ? `Cached bullion benchmark (${LIVE_RATES.bullionSource || 'IBJA'}).` : 'Live benchmark unavailable — enter your local jeweller quote above.'}</p>
+                </div>
+              </div>
+              <div class="hyd-actions-group">
+                <button type="button" class="btn-hyd-refresh" id="btn-hyd-refresh"><span class="refresh-icon">🔄</span> <span id="txt-hyd-refresh">${isTe ? 'ధర రీఫ్రెష్' : 'Sync Rates'}</span></button>
+                <a href="/gold-silver-rates" class="btn-groww-link"><span>🪙 View All Rates &amp; Charts ↗</span></a>
+              </div>
+            </div>
+            <div id="hyd-refresh-msg" style="display:none; padding:0.4rem 0.75rem; margin-bottom:0.75rem; background:rgba(34,197,94,0.15); border:1px solid #16a34a; border-radius:6px; color:#15803d; font-size:0.8rem; font-weight:600;">✓ ${isTe ? 'రేట్లు అప్‌డేట్ చేయబడ్డాయి.' : 'Rates sync completed.'}</div>
+            <div class="hyd-rates-grid">
+              <div class="hyd-rate-card hyd-24k" id="hyd-card-24k"><span class="rate-badge">24 Karat (999)</span><span class="rate-main-val" id="hyd-rate-24k">₹${p1g_24k.toLocaleString('en-IN')}</span><span class="rate-sub-text" id="hyd-sub-24k">₹${cur24k.toLocaleString('en-IN')} / 10gm</span><div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700;">${isBullionVerified ? 'Published' : isBullionCached ? 'Cached Rate' : 'Indicative'}</div><span class="btn-apply-rate">${isTe ? '24K వర్తింపజేయి' : 'Tap to Apply 24K'}</span></div>
+              <div class="hyd-rate-card hyd-22k" id="hyd-card-22k" style="border:2px solid var(--primary-color, #10b981);"><span class="rate-badge">22 Karat (916)</span><span class="rate-main-val" id="hyd-rate-22k">₹${p1g_22k.toLocaleString('en-IN')}</span><span class="rate-sub-text" id="hyd-sub-22k">₹${cur22k.toLocaleString('en-IN')} / 10gm</span><div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700;">${isBullionVerified ? 'Published' : isBullionCached ? 'Cached Rate' : 'Indicative'}</div><span class="btn-apply-rate">${isTe ? '22K వర్తింపజేయి' : 'Tap to Apply 22K'}</span></div>
+              <div class="hyd-rate-card hyd-18k" id="hyd-card-18k"><span class="rate-badge">18 Karat (750)</span><span class="rate-main-val" id="hyd-rate-18k">₹${p1g_18k.toLocaleString('en-IN')}</span><span class="rate-sub-text" id="hyd-sub-18k">₹${cur18k.toLocaleString('en-IN')} / 10gm</span><div class="hyd-card-badge" style="font-size:0.72rem; color:${hasBullionRates ? 'var(--status-gain)' : 'var(--status-warn)'}; font-weight:700;">${isBullionVerified ? 'Published' : isBullionCached ? 'Cached Rate' : 'Indicative'}</div><span class="btn-apply-rate">${isTe ? '18K వర్తింపజేయి' : 'Tap to Apply 18K'}</span></div>
+              <div class="hyd-rate-card hyd-silver"><span class="rate-badge">Silver (999)</span><span class="rate-main-val" id="hyd-rate-silver">₹${Math.round(curSilver / 1000).toLocaleString('en-IN')}</span><span class="rate-sub-text" id="hyd-sub-silver">₹${curSilver.toLocaleString('en-IN')} / 1 KG</span><span class="rate-info-pill">${isBullionVerified ? 'Published Spot' : isBullionCached ? 'Cached Rate' : 'Indicative'}</span></div>
+            </div>
+            <div class="hyd-table-wrapper">
+              <div class="hyd-table-title-bar"><span>📊 ${isTe ? 'గ్రాముల వారీగా అంచనా పట్టిక' : 'Gold Price Per Gram Breakdown'}</span><span class="groww-tag" id="hyd-rate-updated">${isBullionVerified ? (LIVE_RATES.lastUpdated || 'Published') : 'Indicative'}</span><span id="hyd-status-tag" style="display:none;"></span></div>
+              <div style="overflow-x:auto;"><table class="hyd-rate-table"><thead><tr><th>GRAM</th><th>24K GOLD</th><th>22K GOLD</th><th>18K GOLD</th></tr></thead><tbody>
+                <tr class="row-gold-wt" data-wt="1"><td><strong>1 Gram</strong></td><td>₹${(1 * p1g_24k).toLocaleString('en-IN')}</td><td>₹${(1 * p1g_22k).toLocaleString('en-IN')}</td><td>₹${(1 * p1g_18k).toLocaleString('en-IN')}</td></tr>
+                <tr class="row-gold-wt" data-wt="8"><td><strong>8 Gram (1 Savaran)</strong></td><td>₹${(8 * p1g_24k).toLocaleString('en-IN')}</td><td>₹${(8 * p1g_22k).toLocaleString('en-IN')}</td><td>₹${(8 * p1g_18k).toLocaleString('en-IN')}</td></tr>
+                <tr class="row-gold-wt" data-wt="10"><td><strong>10 Gram</strong></td><td>₹${(10 * p1g_24k).toLocaleString('en-IN')}</td><td>₹${(10 * p1g_22k).toLocaleString('en-IN')}</td><td>₹${(10 * p1g_18k).toLocaleString('en-IN')}</td></tr>
+                <tr class="row-gold-wt" data-wt="12"><td><strong>12 Gram (1 Tola)</strong></td><td>₹${(12 * p1g_24k).toLocaleString('en-IN')}</td><td>₹${(12 * p1g_22k).toLocaleString('en-IN')}</td><td>₹${(12 * p1g_18k).toLocaleString('en-IN')}</td></tr>
+              </tbody></table></div>
+            </div>
           </div>
         </div>
-
-        <div class="form-group">
-          <label>${isTe ? 'పాత బంగారం మినహాయింపు (Old Gold ₹):' : 'Old Gold Exchange (₹):'}</label>
-          <input type="number" id="gd-old" class="form-control" value="0">
-        </div>
-      </div>
+      </details>
 
       <button class="btn-calc-large" id="btn-run-gd"><span>⚡</span> ${isTe ? 'బంగారం బిల్లు లెక్కించు' : 'Calculate Gold Bill'}</button>
 
@@ -6453,12 +6447,29 @@ function renderGoldTool(container, isTe) {
     document.getElementById('gd-eff-gram').textContent = `₹${Math.round(effRatePerGram).toLocaleString('en-IN')} / g`;
     document.getElementById('gd-output').style.display = 'flex';
 
+    const isManualGd = rInput?.dataset.userEdited === '1';
+    const gdProv = isManualGd ? 'manual' : isBullionVerified ? 'published' : isBullionCached ? 'cached' : 'indicative';
+    const gdProvLbl = gdProv === 'manual'
+      ? (isTe ? 'మాన్యువల్ రేటు (Manual Rate)' : 'Manual Rate')
+      : gdProv === 'published'
+        ? (isTe ? 'ప్రచురించిన బెంచ్‌మార్క్' : 'Published Benchmark')
+        : gdProv === 'cached'
+          ? (isTe ? 'క్యాష్ రేటు' : 'Cached Rate')
+          : (isTe ? 'సూచన రేటు (Indicative)' : 'Indicative Rate');
+    const gdBadgeEl = document.getElementById('gd-rate-source-badge');
+    if (gdBadgeEl) {
+      gdBadgeEl.className = `status-badge ${gdProv === 'published' ? 'status-fresh' : gdProv === 'manual' || gdProv === 'cached' ? 'status-cached' : 'status-reference'}`;
+      gdBadgeEl.textContent = gdProvLbl;
+    }
+    const gdSubEl = document.getElementById('gd-hero-sub');
+    if (gdSubEl) gdSubEl.textContent = `Includes 3% GST & Making Charges • ${gdProvLbl}`;
+
     const purText = (purSelect && purSelect.options && purSelect.options[purSelect.selectedIndex]) ? purSelect.options[purSelect.selectedIndex].text : '';
     if (shouldSave === true) {
-      saveHistory(`Gold Jewellery (${wt}g @ ₹${rate10g.toLocaleString('en-IN')}/10g)`, `Net: ${formatCurrency(net)}`);
+      saveHistory(`Gold Jewellery (${wt}g @ ₹${rate10g.toLocaleString('en-IN')}/10g • ${gdProvLbl})`, `Net: ${formatCurrency(net)}`);
     }
 
-    const summary = `✨ AgroCalc - Gold Jewellery Bill (Hyderabad Live Rates):\n` +
+    const summary = `✨ AgroCalc - Gold Jewellery Estimate (${gdProvLbl}):\n` +
       `-----------------------------------\n` +
       `Purity: ${purText}\n` +
       `Weight: ${wt} Grams | Rate: ₹${rate10g.toLocaleString('en-IN')} per 10g (₹${Math.round(rate10g / 10).toLocaleString('en-IN')}/g)\n` +
@@ -6469,7 +6480,7 @@ function renderGoldTool(container, isTe) {
       `👉 Net Payable Amount: ${formatCurrency(net)}\n` +
       `Effective Rate per Gram: ₹${Math.round(effRatePerGram).toLocaleString('en-IN')}/g\n` +
       `-----------------------------------\n` +
-      `📲 Calculated on AgroCalc (IBJA Verified Benchmark)`;
+      `📲 Calculated on AgroCalc (Gold Rate Estimate)`;
     document.getElementById('gd-copy').onclick = () => copyText(summary);
     document.getElementById('gd-share').onclick = () => shareWhatsApp(summary);
   };
@@ -6485,6 +6496,7 @@ function renderGoldTool(container, isTe) {
     card24.addEventListener('click', () => {
       purSelect.value = '24';
       rInput.value = LIVE_RATES.gold_24k_10g || 137620;
+      rInput.dataset.userEdited = '0';
       syncRatePillActive('24');
       recalculate();
     });
@@ -6493,6 +6505,7 @@ function renderGoldTool(container, isTe) {
     card22.addEventListener('click', () => {
       purSelect.value = '22';
       rInput.value = LIVE_RATES.gold_22k_10g || 126150;
+      rInput.dataset.userEdited = '0';
       syncRatePillActive('22');
       recalculate();
     });
@@ -6501,6 +6514,7 @@ function renderGoldTool(container, isTe) {
     card18.addEventListener('click', () => {
       purSelect.value = '18';
       rInput.value = LIVE_RATES.gold_18k_10g || 103220;
+      rInput.dataset.userEdited = '0';
       syncRatePillActive('18');
       recalculate();
     });
@@ -6536,16 +6550,16 @@ function renderGoldTool(container, isTe) {
       if (dot) dot.textContent = hasRates ? '🟢' : '🟡';
       if (sub) {
         sub.textContent = verified
-          ? (isTe ? 'ధృవీకరించబడిన IBJA / API రేట్లు లోడ్ అయ్యాయి.' : 'Verified IBJA benchmark rates loaded. Tap any purity card to apply.')
+          ? (isTe ? 'ప్రచురించిన బంగారం బెంచ్‌మార్క్ రేట్లు లోడ్ అయ్యాయి.' : 'Published bullion benchmark rates loaded. Tap any purity card to apply.')
           : cached
-            ? (isTe ? 'చివరి పనిదినం యొక్క ధృవీకరించబడిన IBJA రేట్లు లోడ్ అయ్యాయి.' : `Last verified IBJA benchmark loaded (${LIVE_RATES.bullionSource || 'IBJA'}). Tap any purity card to apply.`)
-            : (isTe ? 'లైవ్ బులియన్ API కీ సెట్ చేయబడలేదు — క్రింది ఇన్‌పుట్‌లో మీ స్థానిక రేటును నమోదు చేయండి లేదా IBJA పేజీ చూడండి.' : 'Live IBJA/Bullion verification pending — values below are editable reference figures, not live quotes.');
+            ? (isTe ? 'చివరి పనిదినం యొక్క క్యాష్ బెంచ్‌మార్క్ రేట్లు లోడ్ అయ్యాయి.' : `Cached bullion benchmark loaded (${LIVE_RATES.bullionSource || 'IBJA'}). Tap any purity card to apply.`)
+            : (isTe ? 'లైవ్ బులియన్ ఫీడ్ అందుబాటులో లేదు — క్రింది ఇన్‌పుట్‌లో మీ స్థానిక రేటును నమోదు చేయండి.' : 'Live benchmark unavailable — values below are editable indicative figures.');
       }
-      if (tag) tag.textContent = verified ? '🟢 Verified API Rate' : cached ? '🟢 Last Verified IBJA' : '🟡 Reference Rate — Edit Below';
-      if (upd) upd.textContent = verified ? (LIVE_RATES.lastUpdated || 'Verified') : cached ? (LIVE_RATES.bullionSource || 'Last Verified IBJA') : 'Manual / Reference (See /gold-silver-rates for IBJA)';
+      if (tag) tag.textContent = verified ? '🟢 Published Benchmark' : cached ? '🟠 Cached Benchmark' : '🟡 Indicative Rate — Edit Below';
+      if (upd) upd.textContent = verified ? (LIVE_RATES.lastUpdated || 'Published') : cached ? (LIVE_RATES.bullionSource || 'Cached Benchmark') : 'Manual / Indicative Quote';
       document.querySelectorAll('.hyd-card-badge').forEach((el) => {
         el.style.color = hasRates ? 'var(--status-gain)' : 'var(--status-warn)';
-        el.textContent = verified ? 'Verified Rate' : cached ? 'Last Verified IBJA' : 'Reference (Editable)';
+        el.textContent = verified ? 'Published' : cached ? 'Cached' : 'Indicative';
       });
     });
   }
@@ -6577,7 +6591,7 @@ function renderGoldTool(container, isTe) {
 
   // Reactive inputs
   document.getElementById('gd-r').addEventListener('input', (e) => {
-    if (e.isTrusted) e.target.dataset.userEdited = '1';
+    e.target.dataset.userEdited = '1';
     recalculate(false);
   });
   document.getElementById('gd-w').addEventListener('input', () => recalculate(false));
@@ -6946,63 +6960,70 @@ function renderLoanTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
-        <h3>${isTe ? '🏦 హోమ్ & పర్సనల్ లోన్ ఈఎంఐ (ప్రీ-పేమెంట్ సేవర్)' : '🏦 Home & Personal Loan EMI (Prepayment Saver)'}</h3>
-        <p>${isTe ? 'నెలవారీ ఈఎంఐ, మొత్తం వడ్డీ మరియు అదనపు ప్రీ-పేమెంట్‌తో ఎన్ని లక్షల వడ్డీ ఆదా అవుతుందో లెక్కించండి.' : 'Calculate monthly EMI, total interest, and see how much interest & tenure you save with prepayments.'}</p>
+        <h3>${isTe ? '🏦 లోన్ ఈఎంఐ క్యాలిక్యులేటర్ (Loan EMI)' : '🏦 Home & Personal Loan EMI'}</h3>
+        <p>${isTe ? 'నెలవారీ ఈఎంఐ, మొత్తం వడ్డీ మరియు మొత్తం చెల్లింపు లెక్కించండి.' : 'Calculate monthly EMI, total interest, and total repayment.'}</p>
       </div>
 
       <div class="form-grid-3">
         <div class="form-group">
           <label>${isTe ? 'రుణ మొత్తం (Loan Amount ₹):' : 'Loan Principal (₹):'}</label>
-          <input type="number" id="ln-a" class="form-control" value="2500000">
+          <input type="number" id="ln-a" class="form-control" value="2500000" min="1" inputmode="decimal">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('ln-a').value='500000'">₹5 Lakh</button>
-            <button class="preset-pill" onclick="document.getElementById('ln-a').value='2500000'">₹25 Lakh</button>
-            <button class="preset-pill" onclick="document.getElementById('ln-a').value='5000000'">₹50 Lakh</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ln-a', '500000', this)">₹5 Lakh</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('ln-a', '2500000', this)">₹25 Lakh</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ln-a', '5000000', this)">₹50 Lakh</button>
           </div>
         </div>
 
         <div class="form-group">
           <label>${isTe ? 'వడ్డీ రేటు (% p.a):' : 'Interest Rate (% p.a):'}</label>
-          <input type="number" step="0.1" id="ln-r" class="form-control" value="8.5">
+          <input type="number" step="0.1" id="ln-r" class="form-control" value="8.5" min="0" inputmode="decimal">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('ln-r').value='8.5'">8.5% (Home)</button>
-            <button class="preset-pill" onclick="document.getElementById('ln-r').value='10.5'">10.5% (Personal)</button>
-            <button class="preset-pill" onclick="document.getElementById('ln-r').value='12.0'">12.0%</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('ln-r', '8.5', this)">8.5% (Home)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ln-r', '10.5', this)">10.5% (Personal)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ln-r', '12.0', this)">12.0%</button>
           </div>
         </div>
 
         <div class="form-group">
           <label>${isTe ? 'కాలపరిమితి (Tenure Years):' : 'Loan Tenure (Years):'}</label>
-          <input type="number" id="ln-y" class="form-control" value="20">
+          <input type="number" id="ln-y" class="form-control" value="20" min="0.1" step="0.5" inputmode="decimal">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('ln-y').value='5'">5 Yrs</button>
-            <button class="preset-pill" onclick="document.getElementById('ln-y').value='15'">15 Yrs</button>
-            <button class="preset-pill" onclick="document.getElementById('ln-y').value='20'">20 Yrs</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ln-y', '5', this)">5 Yrs</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ln-y', '15', this)">15 Yrs</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('ln-y', '20', this)">20 Yrs</button>
           </div>
         </div>
       </div>
 
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label>${isTe ? 'అదనపు నెలవారీ ప్రీ-పేమెంట్ (Extra Monthly ₹):' : 'Extra Monthly Prepayment (₹, optional):'}</label>
-          <input type="number" id="ln-extra" class="form-control" value="5000" placeholder="0">
+      <details class="adv-options-box">
+        <summary>${isTe ? 'అదనపు ఎంపికలు: ముందస్తు చెల్లింపు (Prepayment) & లోన్ రకం' : 'Advanced: Prepayment Savings & Loan Type'}</summary>
+        <div class="adv-options-body">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>${isTe ? 'అదనపు నెలవారీ ప్రీ-పేమెంట్ (Extra Monthly ₹):' : 'Extra Monthly Prepayment (₹, optional):'}</label>
+              <input type="number" id="ln-extra" class="form-control" value="0" min="0" placeholder="0" inputmode="decimal">
+            </div>
+            <div class="form-group">
+              <label>${isTe ? 'రుణ రకం (Loan Type):' : 'Loan Type:'}</label>
+              <select id="ln-type" class="select-control">
+                <option value="home" selected>Home Loan (గృహ రుణం - Reducing Balance)</option>
+                <option value="personal">Personal Loan (వ్యక్తిగత రుణం)</option>
+                <option value="flat">Flat Rate vs Reducing APR (ఫ్లాట్ వడ్డీ విశ్లేషణ)</option>
+                <option value="mudra">PM Mudra Loan (పీఎం ముద్రా - PMMY)</option>
+                <option value="education">Education Loan (విద్యా రుణం)</option>
+              </select>
+            </div>
+          </div>
         </div>
-        <div class="form-group">
-          <label>${isTe ? 'రుణ రకం (Loan Type):' : 'Loan Type:'}</label>
-          <select id="ln-type" class="select-control">
-            <option value="home" selected>Home Loan (గృహ రుణం - Reducing Balance)</option>
-            <option value="personal">Personal Loan (వ్యక్తిగత రుణం)</option>
-            <option value="flat">Flat Rate vs Reducing APR (ఫ్లాట్ వడ్డీ విశ్లేషణ)</option>
-            <option value="mudra">PM Mudra Loan (పీఎం ముద్రా - PMMY)</option>
-            <option value="education">Education Loan (విద్యా రుణం)</option>
-          </select>
-        </div>
-      </div>
+      </details>
 
-      <button class="btn-calc-large" id="btn-run-ln"><span>⚡</span> ${isTe ? 'ఈఎంఐ & ప్రీ-పేమెంట్ లాభం లెక్కించు' : 'Calculate EMI & Prepayment Savings'}</button>
+      <div id="ln-validation-msg" class="calc-inline-error" style="display:none;" role="alert"></div>
+
+      <button class="btn-calc-large" id="btn-run-ln"><span>⚡</span> ${isTe ? 'ఈఎంఐ లెక్కించు' : 'Calculate EMI'}</button>
       <div class="output-card" id="ln-output" style="display:none;">
         <div class="output-hero">
-          <span class="output-hero-label">${isTe ? 'నెలవారీ ఈఎంఐ (Monthly EMI)' : 'Standard Monthly EMI'}</span>
+          <span class="output-hero-label">${isTe ? 'నెలవారీ ఈఎంఐ (Monthly EMI)' : 'Monthly EMI'}</span>
           <span class="output-hero-val" id="ln-emi">₹0</span>
         </div>
         <div class="output-breakdown-grid">
@@ -7019,23 +7040,27 @@ function renderLoanTool(container, isTe) {
     </div>
   `;
 
-  document.getElementById('ln-type').addEventListener('change', (e) => {
-    const t = e.target.value;
-    if (t === 'mudra') {
-      document.getElementById('ln-a').value = '500000';
-      document.getElementById('ln-r').value = '8.75';
-      document.getElementById('ln-y').value = '5';
-    } else if (t === 'flat') {
-      document.getElementById('ln-r').value = '10.0';
-    }
-  });
-
-  document.getElementById('btn-run-ln').addEventListener('click', () => {
-    const P = parseFloat(document.getElementById('ln-a').value) || 0;
-    const annualR = parseFloat(document.getElementById('ln-r').value) || 0;
-    const yrs = parseFloat(document.getElementById('ln-y').value) || 0;
-    const extraMo = parseFloat(document.getElementById('ln-extra').value) || 0;
+  const runLoanCalc = (shouldSave = true) => {
+    const rawP = document.getElementById('ln-a').value.trim();
+    const rawR = document.getElementById('ln-r').value.trim();
+    const rawY = document.getElementById('ln-y').value.trim();
+    const P = parseFloat(rawP);
+    const annualR = rawR === '' ? NaN : parseFloat(rawR);
+    const yrs = parseFloat(rawY);
+    const extraMo = Math.max(0, parseFloat(document.getElementById('ln-extra').value) || 0);
     const loanType = document.getElementById('ln-type').value;
+    const errEl = document.getElementById('ln-validation-msg');
+    const outEl = document.getElementById('ln-output');
+
+    if (!rawP || !rawR || !rawY || !Number.isFinite(P) || P <= 0 || !Number.isFinite(annualR) || annualR < 0 || !Number.isFinite(yrs) || yrs <= 0) {
+      if (outEl) outEl.style.display = 'none';
+      if (errEl) {
+        errEl.textContent = isTe ? '⚠️ దయచేసి సరైన రుణ మొత్తం (> 0), వడ్డీ రేటు (>= 0), మరియు కాలవ్యవధి (> 0) నమోదు చేయండి.' : '⚠️ Enter valid Loan Amount (> 0), Interest Rate (>= 0), and Tenure (> 0).';
+        errEl.style.display = 'block';
+      }
+      return;
+    }
+    if (errEl) errEl.style.display = 'none';
 
     const n = yrs * 12;
 
@@ -7048,52 +7073,75 @@ function renderLoanTool(container, isTe) {
       document.getElementById('ln-emi').textContent = `${formatCurrency(flatEmi)} / mo`;
       document.getElementById('ln-int').textContent = `${formatCurrency(flatInterestTotal)} (Flat Total)`;
       document.getElementById('ln-tot').textContent = formatCurrency(flatTotal);
-      document.getElementById('ln-saved-int').textContent = `⚠️ True APR: ~${effectiveApr.toFixed(1)}% p.a.`;
-      document.getElementById('ln-saved-int').style.color = '#eab308';
+      document.getElementById('ln-saved-int').textContent = `True APR: ~${effectiveApr.toFixed(1)}% p.a.`;
+      document.getElementById('ln-saved-int').style.color = '#b45309';
       document.getElementById('ln-time-saved').textContent = `Flat ${annualR}% = ~${effectiveApr.toFixed(1)}% Reducing`;
-      document.getElementById('ln-output').style.display = 'flex';
+      if (outEl) outEl.style.display = 'flex';
 
-      saveHistory(`Flat Loan: ${formatCurrency(P)} @ ${annualR}% flat`, `EMI: ${formatCurrency(flatEmi)}/mo (True APR: ~${effectiveApr.toFixed(1)}%)`);
+      if (shouldSave) saveHistory(`Flat Loan: ${formatCurrency(P)} @ ${annualR}% flat`, `EMI: ${formatCurrency(flatEmi)}/mo (True APR: ~${effectiveApr.toFixed(1)}%)`);
       return;
     }
 
     const r = (annualR / 12) / 100;
-    const emi = n <= 0 || P <= 0 ? 0 : (r === 0 ? P / n : (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1));
+    const emi = r === 0 ? P / n : (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
     const standardTotal = emi * n;
     const standardInterest = standardTotal - P;
 
-    // Simulation with extra prepayment
     let balance = P;
     let prepayTotalInterest = 0;
     let actualMonths = 0;
     const effectiveMonthlyPay = emi + extraMo;
 
-    while (balance > 0 && actualMonths < n) {
+    while (balance > 0 && actualMonths < n && actualMonths < 1200) {
       actualMonths++;
       const moInterest = balance * r;
       prepayTotalInterest += moInterest;
-      const principalPaid = Math.min(balance, effectiveMonthlyPay - moInterest);
+      const principalPaid = Math.min(balance, Math.max(0.01, effectiveMonthlyPay - moInterest));
       balance -= principalPaid;
       if (balance <= 0) break;
     }
 
     const interestSaved = Math.max(0, standardInterest - prepayTotalInterest);
-    const monthsSaved = Math.max(0, n - actualMonths);
+    const monthsSaved = Math.max(0, Math.round(n - actualMonths));
     const yearsSaved = (monthsSaved / 12).toFixed(1);
 
     document.getElementById('ln-emi').textContent = `${formatCurrency(emi)} / mo`;
     document.getElementById('ln-int').textContent = formatCurrency(standardInterest);
     document.getElementById('ln-tot').textContent = formatCurrency(standardTotal);
-    document.getElementById('ln-saved-int').textContent = extraMo > 0 ? `+${formatCurrency(interestSaved)} Saved` : '₹0 (Add extra EMI)';
+    document.getElementById('ln-saved-int').textContent = extraMo > 0 ? `+${formatCurrency(interestSaved)} Saved` : '₹0 (Optional)';
+    document.getElementById('ln-saved-int').style.color = 'var(--success)';
     document.getElementById('ln-time-saved').textContent = extraMo > 0 ? `${yearsSaved} Years earlier (${actualMonths} mos)` : '0 Years';
-    document.getElementById('ln-output').style.display = 'flex';
+    if (outEl) outEl.style.display = 'flex';
 
-    saveHistory(`Loan: ${formatCurrency(P)} @ ${annualR}%`, `EMI: ${formatCurrency(emi)}/mo x ${yrs}y (Saved: ${formatCurrency(interestSaved)})`);
+    if (shouldSave) saveHistory(`Loan: ${formatCurrency(P)} @ ${annualR}%`, `EMI: ${formatCurrency(emi)}/mo x ${yrs}y`);
 
-    const summary = `🏦 Loan EMI & Prepayment Summary:\nPrincipal: ${formatCurrency(P)}\nRate: ${annualR}% p.a. for ${yrs} Years\n👉 Monthly EMI: ${formatCurrency(emi)}/month\nTotal Regular Interest: ${formatCurrency(standardInterest)}\nWith Extra ₹${extraMo}/mo Prepayment:\n💰 Interest Saved: ${formatCurrency(interestSaved)}\n⏱️ Loan Closes ${yearsSaved} Years Earlier!`;
+    const summary = `🏦 Loan EMI Summary:\nPrincipal: ${formatCurrency(P)}\nRate: ${annualR}% p.a. for ${yrs} Years\n👉 Monthly EMI: ${formatCurrency(emi)}/month\nTotal Interest: ${formatCurrency(standardInterest)}\nTotal Repayment: ${formatCurrency(standardTotal)}`;
     document.getElementById('ln-copy').onclick = () => copyText(summary);
     document.getElementById('ln-share').onclick = () => shareWhatsApp(summary);
+  };
+
+  ['ln-a', 'ln-r', 'ln-y', 'ln-extra'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', () => runLoanCalc(false));
+      el.addEventListener('change', () => runLoanCalc(false));
+    }
   });
+
+  document.getElementById('ln-type').addEventListener('change', (e) => {
+    const t = e.target.value;
+    if (t === 'mudra') {
+      document.getElementById('ln-a').value = '500000';
+      document.getElementById('ln-r').value = '8.75';
+      document.getElementById('ln-y').value = '5';
+    } else if (t === 'flat') {
+      document.getElementById('ln-r').value = '10.0';
+    }
+    runLoanCalc(false);
+  });
+
+  document.getElementById('btn-run-ln').addEventListener('click', () => runLoanCalc(true));
+  runLoanCalc(false);
 }
 
 function renderSalaryTool(container, isTe) {
@@ -7233,10 +7281,10 @@ function renderPowerTool(container, isTe) {
             <label>${isTe ? 'కాల్చిన యూనిట్లు (Units Consumed kWh):' : 'Units Consumed (kWh):'}</label>
             <input type="number" id="eb-u" class="form-control" value="180">
             <div class="preset-row">
-              <button class="preset-pill" onclick="document.getElementById('eb-u').value='85'">85 U</button>
-              <button class="preset-pill" onclick="document.getElementById('eb-u').value='180'">180 U</button>
-              <button class="preset-pill" onclick="document.getElementById('eb-u').value='320'">320 U</button>
-              <button class="preset-pill" onclick="document.getElementById('eb-u').value='550'">550 U</button>
+              <button type="button" class="preset-pill" onclick="setPreset('eb-u', '85', this)">85 U</button>
+              <button type="button" class="preset-pill active" onclick="setPreset('eb-u', '180', this)">180 U</button>
+              <button type="button" class="preset-pill" onclick="setPreset('eb-u', '320', this)">320 U</button>
+              <button type="button" class="preset-pill" onclick="setPreset('eb-u', '550', this)">550 U</button>
             </div>
           </div>
           <div class="form-group">
@@ -7617,7 +7665,7 @@ function renderWordsTool(container, isTe) {
         </div>
       </div>
 
-      <div id="wrd-result-area" style="margin-top:1.25rem;"></div>
+      <div id="wrd-result-area" class="output-card" style="margin-top:1.25rem;"></div>
     </div>
   `;
 
@@ -8049,25 +8097,25 @@ function mountCalculatorWidget(container, opts = {}) {
   let sciMode = opts.initialSci !== undefined ? Boolean(opts.initialSci) : !isHome;
   let sciDegMode = true;
   let lastCalcSummary = '';
+  let lastUnitBreakdownHtml = '';
 
-  const headerHtml = isHome ? `
+  const headerHtml = `
     <div class="home-calc-head">
       <div class="home-calc-title-group">
-        <span class="bento-icon-circle" data-svg-icon="calc">🧮</span>
+        <span class="bento-icon-circle" data-svg-icon="calc"></span>
         <div>
-          <h2 class="bento-serif-title">${isTe ? 'కాలిక్యులేటర్ (సాధారణ &amp; సైంటిఫిక్)' : 'Calculator'}</h2>
-          <p class="home-calc-sub">${isTe ? 'సాధారణ &amp; సైంటిఫిక్ లెక్కలు — మిగిలిన అన్ని టూల్స్ క్రింద ఉన్నాయి' : 'Normal &amp; Scientific modes • All Agro, Gold, Weather &amp; Finance tools below'}</p>
+          <h2 class="bento-serif-title">${isTe ? 'కాలిక్యులేటర్' : 'Calculator'}</h2>
         </div>
       </div>
       <div class="home-calc-head-actions">
         <div class="calc-mode-segmented" role="tablist" aria-label="Calculator Mode">
-          <button type="button" class="calc-mode-pill ${!sciMode ? 'active' : ''}" data-calc-mode="normal" role="tab" aria-selected="${!sciMode}">${isTe ? 'సాధారణ (Normal)' : 'Normal'}</button>
-          <button type="button" class="calc-mode-pill ${sciMode ? 'active' : ''}" data-calc-mode="sci" role="tab" aria-selected="${sciMode}">${isTe ? 'సైంటిఫిక్ (Sci)' : 'Scientific'}</button>
+          <button type="button" class="calc-mode-pill ${!sciMode ? 'active' : ''}" data-calc-mode="normal" role="tab" aria-selected="${!sciMode}">${isTe ? 'సాధారణ' : 'Normal'}</button>
+          <button type="button" class="calc-mode-pill ${sciMode ? 'active' : ''}" data-calc-mode="sci" role="tab" aria-selected="${sciMode}">${isTe ? 'సైంటిఫిక్' : 'Scientific'}</button>
         </div>
-        <button type="button" class="btn-explore-below" data-scroll-below="1">${isTe ? 'అన్ని టూల్స్ ↓' : 'All Tools ↓'}</button>
+        ${isHome ? `<button type="button" class="btn-explore-below" data-calc-history="1" title="${isTe ? 'చరిత్ర' : 'History'}">${isTe ? 'చరిత్ర' : 'History'}</button>` : ''}
       </div>
     </div>
-  ` : '';
+  `;
 
   container.innerHTML = `
     ${headerHtml}
@@ -8075,27 +8123,30 @@ function mountCalculatorWidget(container, opts = {}) {
       <div class="calc-screen">
         <div class="calc-screen-top">
           <div class="calc-status-dots">
-            <span class="calc-dot dot-gold" title="Agro Mode"></span>
-            <span class="calc-dot dot-green" title="Ready"></span>
+            <span class="calc-dot dot-gold" aria-hidden="true"></span>
+            <span class="calc-dot dot-green" aria-hidden="true"></span>
           </div>
           <div class="calc-brand-tag">AGROCALC${sciMode ? ' • SCI' : ''}</div>
         </div>
-        <div class="expression-line" ${isHome ? '' : 'id="calc-expression"'} data-calc-expr="1"></div>
-        <div class="result-line" ${isHome ? '' : 'id="calc-result"'} data-calc-res="1">0</div>
+        <div class="expression-line" ${isHome ? '' : 'id="calc-expression"'} data-calc-expr="1" aria-live="polite"></div>
+        <div class="result-line" ${isHome ? '' : 'id="calc-result"'} data-calc-res="1" aria-live="polite">0</div>
       </div>
 
-      <!-- Quick Agro Multipliers -->
+      <div class="calc-unit-breakdown" data-calc-unit-box="1" style="display:none;" role="region" aria-label="Unit Conversion Breakdown"></div>
+
+      <!-- Quick Unit-Aware Shortcuts (Single 4-button row) -->
       <div class="calc-agro-bar">
-        <button class="key-agro" type="button" data-agro="acre" title="1 Acre = 4840 Sq.Yds / 40 Guntas">🌾 ACRE</button>
-        <button class="key-agro" type="button" data-agro="gunta" title="1 Gunta = 121 Sq.Yards">📐 GUNTA</button>
-        <button class="key-agro" type="button" data-agro="qnt" title="1 Quintal = 100 KG">⚖️ QNT</button>
-        <button class="key-agro" type="button" data-agro="gst" title="+18% GST">+18% GST</button>
-        <button class="key-agro ${sciMode ? 'active' : ''}" ${isHome ? '' : 'id="btn-sci-toggle"'} data-sci-toggle="1" type="button" title="Toggle Scientific Functions">🔬 Sci</button>
+        <button class="key-agro" type="button" data-agro="acre" title="${isTe ? 'ఎకరం → గజాలు / గుంటలు' : 'Acre to Sq.Yd, Guntas, Sq.Ft, Cents'}">${isTe ? 'ఎకరం' : 'Acre'}</button>
+        <button class="key-agro" type="button" data-agro="gunta" title="${isTe ? 'గుంట → గజాలు' : 'Gunta to Sq.Yd & Sq.Ft'}">${isTe ? 'గుంట' : 'Gunta'}</button>
+        <button class="key-agro" type="button" data-agro="gst" title="${isTe ? 'GST కలుపు / తీసివేయి' : 'Add or Remove GST'}">GST ±</button>
+        <button class="key-agro" type="button" data-agro="more" title="${isTe ? 'మరిన్ని యూనిట్లు' : 'More Unit Shortcuts'}">${isTe ? 'మరిన్ని ▾' : 'More ▾'}</button>
       </div>
 
-      <!-- Scientific Functions Bar -->
-      <div class="calc-agro-bar" ${isHome ? '' : 'id="calc-sci-bar"'} data-calc-sci-bar="1" style="display:${sciMode ? 'flex' : 'none'}; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.5rem;">
+      <!-- Scientific Functions Bar (2x6 clean grid) -->
+      <div class="calc-sci-bar" ${isHome ? '' : 'id="calc-sci-bar"'} data-calc-sci-bar="1" style="display:${sciMode ? 'grid' : 'none'};">
         <button type="button" class="key-agro" ${isHome ? '' : 'id="btn-sci-deg"'} data-sci="deg">DEG</button>
+        <button type="button" class="key-agro" data-action="paren-open">(</button>
+        <button type="button" class="key-agro" data-action="paren-close">)</button>
         <button type="button" class="key-agro" data-sci="sin">sin</button>
         <button type="button" class="key-agro" data-sci="cos">cos</button>
         <button type="button" class="key-agro" data-sci="tan">tan</button>
@@ -8108,47 +8159,42 @@ function mountCalculatorWidget(container, opts = {}) {
       </div>
 
       <div class="keypad standard-keypad">
-        <button class="key action" type="button" data-action="clear">C</button>
-        <button class="key action" type="button" data-action="paren-open">(</button>
-        <button class="key action" type="button" data-action="paren-close">)</button>
-        <button class="key action" type="button" data-action="backspace">⌫</button>
-
+        <button class="key action" type="button" data-action="clear">AC</button>
         <button class="key action" type="button" data-action="pct">%</button>
-        <button class="key action" type="button" data-action="negate">±</button>
+        <button class="key action" type="button" data-action="backspace">⌫</button>
         <button class="key op" type="button" data-action="divide">÷</button>
-        <button class="key op" type="button" data-action="multiply">×</button>
 
         <button class="key num" type="button" data-val="7">7</button>
         <button class="key num" type="button" data-val="8">8</button>
         <button class="key num" type="button" data-val="9">9</button>
-        <button class="key op" type="button" data-action="subtract">−</button>
+        <button class="key op" type="button" data-action="multiply">×</button>
 
         <button class="key num" type="button" data-val="4">4</button>
         <button class="key num" type="button" data-val="5">5</button>
         <button class="key num" type="button" data-val="6">6</button>
-        <button class="key op" type="button" data-action="add">+</button>
+        <button class="key op" type="button" data-action="subtract">−</button>
 
         <button class="key num" type="button" data-val="1">1</button>
         <button class="key num" type="button" data-val="2">2</button>
         <button class="key num" type="button" data-val="3">3</button>
-        <button class="key equals" type="button" data-action="equals">=</button>
+        <button class="key op" type="button" data-action="add">+</button>
 
-        <button class="key num span-2" type="button" data-val="0">0</button>
+        <button class="key action" type="button" data-action="negate">±</button>
+        <button class="key num" type="button" data-val="0">0</button>
         <button class="key num" type="button" data-val=".">.</button>
+        <button class="key equals" type="button" data-action="equals">=</button>
       </div>
 
       <div class="calc-action-bar">
-        <button class="btn-copy" type="button" ${isHome ? '' : 'id="btn-calc-copy"'} data-calc-copy="1" style="flex:1;">📋 ${isTe ? 'ఫలితం కాపీ' : 'Copy Result'}</button>
-        <button class="btn-share" type="button" ${isHome ? '' : 'id="btn-calc-share"'} data-calc-share="1" style="flex:1;">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
+        <button class="btn-copy" type="button" ${isHome ? '' : 'id="btn-calc-copy"'} data-calc-copy="1" style="flex:1;">${window.AgroIcons ? window.AgroIcons.render('copy', { size: 15 }) : ''} <span>${isTe ? 'కాపీ' : 'Copy'}</span></button>
+        <button class="btn-share" type="button" ${isHome ? '' : 'id="btn-calc-share"'} data-calc-share="1" style="flex:1;">${window.AgroIcons ? window.AgroIcons.render('share', { size: 15 }) : ''} <span>${isTe ? 'షేర్' : 'Share'}</span></button>
       </div>
     </div>
   `;
 
-  const exprEl = container.querySelector('[data-calc-expr="1"]');
-  const resEl = container.querySelector('[data-calc-res="1"]');
   const sciBar = container.querySelector('[data-calc-sci-bar="1"]');
-  const sciToggleBtn = container.querySelector('[data-sci-toggle="1"]');
   const brandTag = container.querySelector('.calc-brand-tag');
+  const unitBox = container.querySelector('[data-calc-unit-box="1"]');
 
   function update() {
     document.querySelectorAll('[data-calc-expr="1"]').forEach((el) => {
@@ -8156,14 +8202,60 @@ function mountCalculatorWidget(container, opts = {}) {
     });
     document.querySelectorAll('[data-calc-res="1"]').forEach((el) => {
       el.textContent = STATE.calcResult || '0';
+      el.classList.toggle('is-error', STATE.calcResult === 'Cannot divide by 0' || STATE.calcResult === 'Invalid input' || STATE.calcResult === 'సున్నాతో భాగించలేము' || STATE.calcResult === 'సరైన సంఖ్య ఇవ్వండి');
+    });
+  }
+
+  function showUnitBreakdown(html, summaryText) {
+    lastUnitBreakdownHtml = html;
+    if (summaryText) lastCalcSummary = summaryText;
+    if (!unitBox) return;
+    if (!html) {
+      unitBox.style.display = 'none';
+      unitBox.innerHTML = '';
+      return;
+    }
+    unitBox.innerHTML = html;
+    unitBox.style.display = 'block';
+    unitBox.querySelectorAll('[data-unit-copy="1"]').forEach((b) => {
+      b.onclick = () => copyText(lastCalcSummary || unitBox.textContent);
+    });
+    unitBox.querySelectorAll('[data-unit-share="1"]').forEach((b) => {
+      b.onclick = () => shareWhatsApp(lastCalcSummary || unitBox.textContent);
+    });
+    unitBox.querySelectorAll('[data-unit-more]').forEach((b) => {
+      b.onclick = () => openTool(b.getAttribute('data-unit-more') || 'tool-dharani');
+    });
+    unitBox.querySelectorAll('[data-gst-rate]').forEach((b) => {
+      b.onclick = () => {
+        const rate = Number(b.getAttribute('data-gst-rate'));
+        const mode = b.getAttribute('data-gst-mode');
+        const base = Number(b.getAttribute('data-gst-base'));
+        if (!Number.isFinite(base)) return;
+        const total = mode === 'remove' ? base / (1 + rate / 100) : base * (1 + rate / 100);
+        const gstAmt = Math.abs(total - base);
+        const roundedTotal = parseFloat(total.toFixed(2));
+        STATE.calcExpr = mode === 'remove' ? `${base} incl. ${rate}% GST` : `${base} + ${rate}% GST`;
+        STATE.calcResult = `${roundedTotal.toLocaleString('en-IN')}`;
+        const label = mode === 'remove' ? (isTe ? `-${rate}% GST (అసలు ధర)` : `Excl. ${rate}% GST`) : (isTe ? `+${rate}% GST మొత్తం` : `Incl. ${rate}% GST`);
+        const gstMsg = `🧾 ${label}: ₹${roundedTotal.toLocaleString('en-IN')} (GST ₹${parseFloat(gstAmt.toFixed(2)).toLocaleString('en-IN')})`;
+        lastCalcSummary = gstMsg;
+        const pills = [5, 12, 18].map((r) =>
+          `<button type="button" class="preset-pill ${mode === 'add' && rate === r ? 'active' : ''}" data-gst-mode="add" data-gst-rate="${r}" data-gst-base="${base}">+${r}%</button>`
+        ).join('') + `<button type="button" class="preset-pill ${mode === 'remove' ? 'active' : ''}" data-gst-mode="remove" data-gst-rate="18" data-gst-base="${base}">-18% Incl</button>`;
+        showUnitBreakdown(
+          `<div class="calc-unit-head"><strong>${escapeHtml(gstMsg)}</strong></div><div class="calc-unit-pills">${pills}<button type="button" class="preset-pill" data-unit-more="tool-gst">GST Tool ↗</button></div>`,
+          gstMsg
+        );
+        update();
+      };
     });
   }
 
   function setSciMode(open) {
     sciMode = Boolean(open);
     if (isHome) STATE.homeCalcSci = sciMode;
-    if (sciBar) sciBar.style.display = sciMode ? 'flex' : 'none';
-    if (sciToggleBtn) sciToggleBtn.classList.toggle('active', sciMode);
+    if (sciBar) sciBar.style.display = sciMode ? 'grid' : 'none';
     if (brandTag) brandTag.textContent = `AGROCALC${sciMode ? ' • SCI' : ''}`;
     container.querySelectorAll('[data-calc-mode]').forEach((b) => {
       const active = (b.dataset.calcMode === 'sci') === sciMode;
@@ -8175,8 +8267,8 @@ function mountCalculatorWidget(container, opts = {}) {
   container.querySelectorAll('[data-calc-mode]').forEach((b) => {
     b.addEventListener('click', () => setSciMode(b.dataset.calcMode === 'sci'));
   });
-  container.querySelector('[data-scroll-below="1"]')?.addEventListener('click', () => {
-    document.getElementById('bento-home-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  container.querySelector('[data-calc-history="1"]')?.addEventListener('click', () => {
+    document.getElementById('history-toggle-btn')?.click();
   });
 
   function flashButton(selector) {
@@ -8187,42 +8279,148 @@ function mountCalculatorWidget(container, opts = {}) {
     }
   }
 
+  function previewExpression() {
+    lastCalcSummary = '';
+    showUnitBreakdown('');
+    const clean = STATE.calcExpr.trim().replace(/×/g,'*').replace(/÷/g,'/').replace(/[−–—]/g,'-');
+    if (!clean) STATE.calcResult = '0';
+    else {
+      try {
+        const n = safeEvaluateMath(clean.replace(/[+\-*/]$/, ''));
+        if (!Number.isFinite(n)) throw Error();
+        STATE.calcResult = String(parseFloat(n.toPrecision(12)));
+      } catch (err) {
+        STATE.calcResult = err.message === 'Div0' ? (isTe ? 'సున్నాతో భాగించలేము' : 'Cannot divide by 0') : '…';
+      }
+    }
+    update();
+  }
+
   function handleVal(val) {
     if (STATE.calcResult !== '0' && STATE.calcExpr === '') {
       STATE.calcExpr = val;
       STATE.calcResult = '0';
+      showUnitBreakdown('');
     } else {
       STATE.calcExpr += val;
     }
-    update();
+    previewExpression();
+  }
+
+  function getBasePositiveNum() {
+    const raw = getActiveNum();
+    return Number.isFinite(raw) && raw > 0 ? raw : 1;
   }
 
   function handleAgro(type) {
-    if (type === 'acre') {
-      STATE.calcExpr = (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr))
-        ? (STATE.calcExpr || '') + '4840'
-        : STATE.calcExpr + ' × 4840';
-    } else if (type === 'gunta') {
-      STATE.calcExpr = (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr))
-        ? (STATE.calcExpr || '') + '121'
-        : STATE.calcExpr + ' × 121';
-    } else if (type === 'qnt') {
-      STATE.calcExpr = (!STATE.calcExpr || /[\+\−\×\÷\(\s]$/.test(STATE.calcExpr))
-        ? (STATE.calcExpr || '') + '100'
-        : STATE.calcExpr + ' × 100';
-    } else if (type === 'gst') {
-      const baseExpr = STATE.calcExpr && STATE.calcExpr.trim()
-        ? STATE.calcExpr
-        : (STATE.calcResult && STATE.calcResult !== 'Error' ? STATE.calcResult : '0');
-      STATE.calcExpr = `(${baseExpr}) × 1.18`;
-      handleAction('equals');
+    if (type === 'more') {
+      if (unitBox && unitBox.style.display === 'block' && unitBox.dataset.moreOpen === '1') {
+        showUnitBreakdown('');
+        delete unitBox.dataset.moreOpen;
+        return;
+      }
+      if (unitBox) unitBox.dataset.moreOpen = '1';
+      showUnitBreakdown(`
+        <div class="calc-unit-head"><strong>📐 ${isTe ? 'త్వరిత మార్పిడులు' : 'Quick Farm & Business Converters'}</strong></div>
+        <div class="calc-unit-pills">
+          <button type="button" class="preset-pill" data-more-qnt="1">${isTe ? 'క్వింటాల్ → కిలోలు' : 'Quintal to Kg'}</button>
+          <button type="button" class="preset-pill" data-unit-more="tool-dharani">${isTe ? 'భూమి కొలతలు ↗' : 'Land Converter ↗'}</button>
+          <button type="button" class="preset-pill" data-unit-more="tool-paddy">${isTe ? 'వరి లెక్క ↗' : 'Paddy Tool ↗'}</button>
+          <button type="button" class="preset-pill" data-unit-more="tool-vaddi">${isTe ? 'వడ్డీ ↗' : 'Vaddi ↗'}</button>
+        </div>
+      `);
+      unitBox?.querySelector('[data-more-qnt="1"]')?.addEventListener('click', () => {
+        delete unitBox.dataset.moreOpen;
+        handleAgro('qnt');
+      });
       return;
     }
-    update();
-  }
-
-  if (sciToggleBtn && sciBar) {
-    sciToggleBtn.addEventListener('click', () => setSciMode(sciBar.style.display === 'none'));
+    if (unitBox) delete unitBox.dataset.moreOpen;
+    const n = getBasePositiveNum();
+    if (type === 'acre') {
+      const sqYd = parseFloat((n * 4840).toFixed(2));
+      const guntas = parseFloat((n * 40).toFixed(2));
+      const sqFt = parseFloat((n * 43560).toFixed(2));
+      const cents = parseFloat((n * 100).toFixed(2));
+      STATE.calcExpr = `${n} ${isTe ? 'ఎకరం' : (n === 1 ? 'Acre' : 'Acres')}`;
+      STATE.calcResult = `${sqYd.toLocaleString('en-IN')} Sq.Yd`;
+      const summary = `${n} Acre = ${sqYd.toLocaleString('en-IN')} Square Yards • ${guntas.toLocaleString('en-IN')} Guntas • ${sqFt.toLocaleString('en-IN')} Sq.Ft • ${cents.toLocaleString('en-IN')} Cents`;
+      saveHistory(`${n} Acre conversion`, `${sqYd.toLocaleString('en-IN')} Sq.Yd (${guntas} Guntas)`);
+      showUnitBreakdown(`
+        <div class="calc-unit-head"><strong>🌾 ${n} ${isTe ? 'ఎకరం' : 'Acre'}</strong></div>
+        <div class="calc-unit-chips">
+          <span><strong>${sqYd.toLocaleString('en-IN')}</strong> ${isTe ? 'గజాలు (Sq.Yd)' : 'Square Yards'}</span>
+          <span><strong>${guntas.toLocaleString('en-IN')}</strong> ${isTe ? 'గుంటలు' : 'Guntas'}</span>
+          <span><strong>${sqFt.toLocaleString('en-IN')}</strong> ${isTe ? 'చ.అడుగులు' : 'Square Feet'}</span>
+          <span><strong>${cents.toLocaleString('en-IN')}</strong> ${isTe ? 'సెంట్లు' : 'Cents'}</span>
+        </div>
+        <div class="calc-unit-actions">
+          <button type="button" class="preset-pill" data-unit-copy="1">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
+          <button type="button" class="preset-pill" data-unit-share="1">💬 ${isTe ? 'షేర్' : 'Share'}</button>
+          <button type="button" class="preset-pill" data-unit-more="tool-dharani">${isTe ? 'ధరణి కన్వర్టర్ ↗' : 'Convert More ↗'}</button>
+        </div>
+      `, summary);
+      update();
+      return;
+    }
+    if (type === 'gunta') {
+      const sqYd = parseFloat((n * 121).toFixed(2));
+      const sqFt = parseFloat((n * 1089).toFixed(2));
+      const acres = parseFloat((n / 40).toFixed(4));
+      STATE.calcExpr = `${n} ${isTe ? 'గుంట' : (n === 1 ? 'Gunta' : 'Guntas')}`;
+      STATE.calcResult = `${sqYd.toLocaleString('en-IN')} Sq.Yd`;
+      const summary = `${n} Gunta = ${sqYd.toLocaleString('en-IN')} Square Yards • ${sqFt.toLocaleString('en-IN')} Sq.Ft • ${acres} Acres`;
+      saveHistory(`${n} Gunta conversion`, `${sqYd.toLocaleString('en-IN')} Sq.Yd`);
+      showUnitBreakdown(`
+        <div class="calc-unit-head"><strong>📐 ${n} ${isTe ? 'గుంట' : 'Gunta'}</strong></div>
+        <div class="calc-unit-chips">
+          <span><strong>${sqYd.toLocaleString('en-IN')}</strong> ${isTe ? 'గజాలు (Sq.Yd)' : 'Square Yards'}</span>
+          <span><strong>${sqFt.toLocaleString('en-IN')}</strong> ${isTe ? 'చ.అడుగులు' : 'Square Feet'}</span>
+          <span><strong>${acres}</strong> ${isTe ? 'ఎకరాలు' : 'Acres'}</span>
+        </div>
+        <div class="calc-unit-actions">
+          <button type="button" class="preset-pill" data-unit-copy="1">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
+          <button type="button" class="preset-pill" data-unit-share="1">💬 ${isTe ? 'షేర్' : 'Share'}</button>
+          <button type="button" class="preset-pill" data-unit-more="tool-dharani">${isTe ? 'ధరణి కన్వర్టర్ ↗' : 'Convert More ↗'}</button>
+        </div>
+      `, summary);
+      update();
+      return;
+    }
+    if (type === 'qnt') {
+      const kg = parseFloat((n * 100).toFixed(2));
+      const bags40 = parseFloat((kg / 40).toFixed(2));
+      STATE.calcExpr = `${n} ${isTe ? 'క్వింటాల్' : 'Quintal'}`;
+      STATE.calcResult = `${kg.toLocaleString('en-IN')} KG`;
+      const summary = `${n} Quintal = ${kg.toLocaleString('en-IN')} KG (${bags40} bags of 40kg)`;
+      saveHistory(`${n} Quintal`, `${kg.toLocaleString('en-IN')} KG`);
+      showUnitBreakdown(`
+        <div class="calc-unit-head"><strong>⚖️ ${n} ${isTe ? 'క్వింటాల్' : 'Quintal'}</strong></div>
+        <div class="calc-unit-chips">
+          <span><strong>${kg.toLocaleString('en-IN')}</strong> KG</span>
+          <span><strong>${bags40}</strong> ${isTe ? 'బస్తాలు (40kg)' : 'Bags (40 kg)'}</span>
+        </div>
+        <div class="calc-unit-actions">
+          <button type="button" class="preset-pill" data-unit-copy="1">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
+          <button type="button" class="preset-pill" data-unit-share="1">💬 ${isTe ? 'షేర్' : 'Share'}</button>
+          <button type="button" class="preset-pill" data-unit-more="tool-paddy">${isTe ? 'వరి లెక్క ↗' : 'Paddy Tool ↗'}</button>
+        </div>
+      `, summary);
+      update();
+      return;
+    }
+    if (type === 'gst') {
+      const total18 = parseFloat((n * 1.18).toFixed(2));
+      const gstAmt = parseFloat((total18 - n).toFixed(2));
+      STATE.calcExpr = `${n} + 18% GST`;
+      STATE.calcResult = total18.toLocaleString('en-IN');
+      const summary = `🧾 +18% GST on ₹${n.toLocaleString('en-IN')}: Total ₹${total18.toLocaleString('en-IN')} (GST ₹${gstAmt.toLocaleString('en-IN')})`;
+      const pills = [5, 12, 18].map((r) =>
+        `<button type="button" class="preset-pill ${r === 18 ? 'active' : ''}" data-gst-mode="add" data-gst-rate="${r}" data-gst-base="${n}">+${r}%</button>`
+      ).join('') + `<button type="button" class="preset-pill" data-gst-mode="remove" data-gst-rate="18" data-gst-base="${n}">-18% Incl</button>`;
+      showUnitBreakdown(`<div class="calc-unit-head"><strong>${escapeHtml(summary)}</strong></div><div class="calc-unit-pills">${pills}<button type="button" class="preset-pill" data-unit-more="tool-gst">GST Tool ↗</button></div>`, summary);
+      update();
+    }
   }
 
   function getActiveNum() {
@@ -8233,7 +8431,7 @@ function mountCalculatorWidget(container, opts = {}) {
         if (Number.isFinite(v)) return v;
       } catch {}
     }
-    const r = parseFloat(STATE.calcResult);
+    const r = parseFloat(String(STATE.calcResult || '0').replace(/,/g, ''));
     return Number.isFinite(r) ? r : 0;
   }
 
@@ -8268,24 +8466,30 @@ function mountCalculatorWidget(container, opts = {}) {
         }
       }
       if (out === undefined || !Number.isFinite(out)) {
-        STATE.calcResult = 'Error';
+        STATE.calcResult = isTe ? 'సరైన సంఖ్య ఇవ్వండి' : 'Invalid input';
         STATE.calcExpr = '';
       } else {
-        const formatted = parseFloat(out.toFixed(8));
+        const formatted = parseFloat(out.toFixed(10));
         saveHistory(`${fn}(${x})`, String(formatted));
         STATE.calcResult = String(formatted);
         STATE.calcExpr = '';
       }
+      showUnitBreakdown('');
       update();
     });
   });
 
   function handleAction(action) {
+    if (['add','subtract','multiply','divide','pct','negate'].includes(action) &&
+        !STATE.calcExpr && STATE.calcResult !== '0' && Number.isFinite(Number(STATE.calcResult))) {
+      STATE.calcExpr = STATE.calcResult;
+    }
     if (action === 'clear') {
       STATE.calcExpr = '';
       STATE.calcResult = '0';
+      showUnitBreakdown('');
     } else if (action === 'backspace') {
-      STATE.calcExpr = STATE.calcExpr.slice(0, -1);
+      STATE.calcExpr = STATE.calcExpr.trimEnd().slice(0, -1).trimEnd();
     } else if (action === 'add') STATE.calcExpr += ' + ';
     else if (action === 'subtract') STATE.calcExpr += ' − ';
     else if (action === 'multiply') STATE.calcExpr += ' × ';
@@ -8299,7 +8503,7 @@ function mountCalculatorWidget(container, opts = {}) {
       STATE.calcExpr += ')';
     } else if (action === 'equals') {
       if (!STATE.calcExpr || !STATE.calcExpr.trim()) {
-        STATE.calcResult = '0';
+        STATE.calcResult = STATE.calcResult || '0';
         update();
         return;
       }
@@ -8309,27 +8513,31 @@ function mountCalculatorWidget(container, opts = {}) {
           .replace(/÷/g, '/')
           .replace(/[−–—]/g, '-');
         const evaluated = safeEvaluateMath(clean);
-        if (evaluated === undefined || isNaN(evaluated) || !isFinite(evaluated)) {
-          STATE.calcResult = 'Error';
+        if (evaluated === undefined || Number.isNaN(evaluated) || !Number.isFinite(evaluated)) {
+          STATE.calcResult = isTe ? 'సరైన సంఖ్య ఇవ్వండి' : 'Invalid input';
         } else {
-          const formattedRes = parseFloat(evaluated.toFixed(8));
-          lastCalcSummary = `🧮 AgroCalc Calculation:\nExpression: ${STATE.calcExpr}\n👉 Result: ${Number.isInteger(formattedRes) ? formattedRes.toLocaleString() : formattedRes}\n-----------------------------------\n📲 Calculated on AgroCalc`;
+          const formattedRes = parseFloat(evaluated.toPrecision(12));
+          lastCalcSummary = `🧮 AgroCalc:\nExpression: ${STATE.calcExpr}\n👉 Result: ${Number.isInteger(formattedRes) ? formattedRes.toLocaleString('en-IN') : formattedRes}\n-----------------------------------\n📲 Calculated on AgroCalc`;
           saveHistory(STATE.calcExpr, String(formattedRes));
           STATE.calcResult = String(formattedRes);
           STATE.calcExpr = '';
+          showUnitBreakdown('');
         }
-      } catch {
-        STATE.calcResult = 'Error';
+      } catch (err) {
+        STATE.calcResult = err && err.message === 'Div0'
+          ? (isTe ? 'సున్నాతో భాగించలేము' : 'Cannot divide by 0')
+          : (isTe ? 'సరైన సంఖ్య ఇవ్వండి' : 'Invalid input');
       }
     }
-    update();
+    if (action === 'equals') update();
+    else previewExpression();
   }
 
   container.querySelectorAll('.key-agro[data-agro]').forEach((btn) => {
     btn.addEventListener('click', () => handleAgro(btn.dataset.agro));
   });
 
-  container.querySelectorAll('.key').forEach((btn) => {
+  container.querySelectorAll('.key, .calc-sci-bar [data-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const val = btn.dataset.val;
       const action = btn.dataset.action;
@@ -8338,38 +8546,48 @@ function mountCalculatorWidget(container, opts = {}) {
     });
   });
 
-  if (!isHome) {
-    function onCalcKeyDown(e) {
-      if (STATE.currentTool !== 'tool-calc') return;
-      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  function onCalcKeyDown(e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || document.activeElement?.isContentEditable || !container.offsetWidth) return;
+    const onToolCalc = STATE.currentTool === 'tool-calc';
+    const onHomeDash = isHome && !STATE.currentTool && document.getElementById('view-dashboard')?.classList.contains('view-active');
+    if (isHome ? !onHomeDash : !onToolCalc) return;
+    if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
 
-      const key = e.key;
-      let handled = false;
-      if (/^[0-9]$/.test(key)) { handleVal(key); flashButton(`[data-val="${key}"]`); handled = true; }
-      else if (key === '.' || key === 'Decimal') { handleVal('.'); flashButton('[data-val="."]'); handled = true; }
-      else if (key === '+' || key === 'Add') { handleAction('add'); flashButton('[data-action="add"]'); handled = true; }
-      else if (key === '-' || key === 'Subtract') { handleAction('subtract'); flashButton('[data-action="subtract"]'); handled = true; }
-      else if (key === '*' || key === 'Multiply' || key.toLowerCase() === 'x') { handleAction('multiply'); flashButton('[data-action="multiply"]'); handled = true; }
-      else if (key === '/' || key === 'Divide') { handleAction('divide'); flashButton('[data-action="divide"]'); handled = true; }
-      else if (key === '%' || key === 'Percent') { handleAction('pct'); flashButton('[data-action="pct"]'); handled = true; }
-      else if (key === '(') { handleAction('paren-open'); flashButton('[data-action="paren-open"]'); handled = true; }
-      else if (key === ')') { handleAction('paren-close'); flashButton('[data-action="paren-close"]'); handled = true; }
-      else if (key === 'Enter' || key === '=') { handleAction('equals'); flashButton('[data-action="equals"]'); handled = true; }
-      else if (key === 'Backspace') { handleAction('backspace'); flashButton('[data-action="backspace"]'); handled = true; }
-      else if (key === 'Escape' || key.toLowerCase() === 'c') { handleAction('clear'); flashButton('[data-action="clear"]'); handled = true; }
-      else if (key.toLowerCase() === 'a') { handleAgro('acre'); flashButton('[data-agro="acre"]'); handled = true; }
-      else if (key.toLowerCase() === 'g') { handleAgro('gunta'); flashButton('[data-agro="gunta"]'); handled = true; }
-      else if (key.toLowerCase() === 'q') { handleAgro('qnt'); flashButton('[data-agro="qnt"]'); handled = true; }
+    const key = e.key;
+    let handled = false;
+    if (/^[0-9]$/.test(key)) { handleVal(key); flashButton(`[data-val="${key}"]`); handled = true; }
+    else if (key === '.' || key === 'Decimal') { handleVal('.'); flashButton('[data-val="."]'); handled = true; }
+    else if (key === '+' || key === 'Add') { handleAction('add'); flashButton('[data-action="add"]'); handled = true; }
+    else if (key === '-' || key === 'Subtract') { handleAction('subtract'); flashButton('[data-action="subtract"]'); handled = true; }
+    else if (key === '*' || key === 'Multiply' || key.toLowerCase() === 'x') { handleAction('multiply'); flashButton('[data-action="multiply"]'); handled = true; }
+    else if (key === '/' || key === 'Divide') { handleAction('divide'); flashButton('[data-action="divide"]'); handled = true; }
+    else if (key === '%' || key === 'Percent') { handleAction('pct'); flashButton('[data-action="pct"]'); handled = true; }
+    else if (key === '(') { handleAction('paren-open'); flashButton('[data-action="paren-open"]'); handled = true; }
+    else if (key === ')') { handleAction('paren-close'); flashButton('[data-action="paren-close"]'); handled = true; }
+    else if (key === 'Enter' || key === '=') { handleAction('equals'); flashButton('[data-action="equals"]'); handled = true; }
+    else if (key === 'Backspace') { handleAction('backspace'); flashButton('[data-action="backspace"]'); handled = true; }
+    else if (key === 'Escape' || key.toLowerCase() === 'c') { handleAction('clear'); flashButton('[data-action="clear"]'); handled = true; }
 
-      if (handled) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
+    if (handled) {
+      e.preventDefault();
+      e.stopPropagation();
     }
-    if (window._calcKeyListener) document.removeEventListener('keydown', window._calcKeyListener);
-    window._calcKeyListener = onCalcKeyDown;
-    document.addEventListener('keydown', onCalcKeyDown);
   }
+  const pasteSlot = isHome ? '_homeCalcPasteListener' : '_calcPasteListener';
+  if (window[pasteSlot]) document.removeEventListener('paste', window[pasteSlot]);
+  window[pasteSlot] = (e) => {
+    if (!container.offsetWidth || e.defaultPrevented || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+    const text = e.clipboardData?.getData('text/plain')?.trim();
+    if (!text || text.length > 200 || !/^[0-9+\-−×÷*/().% \t]+$/.test(text) || /\d\s+\d/.test(text)) return;
+    e.preventDefault();
+    STATE.calcExpr = text;
+    previewExpression();
+  };
+  document.addEventListener('paste', window[pasteSlot]);
+  const keySlot = isHome ? '_homeCalcKeyListener' : '_calcKeyListener';
+  if (window[keySlot]) document.removeEventListener('keydown', window[keySlot]);
+  window[keySlot] = onCalcKeyDown;
+  document.addEventListener('keydown', onCalcKeyDown);
 
   container.querySelector('[data-calc-copy="1"]')?.addEventListener('click', () => {
     copyText(lastCalcSummary || `Result: ${STATE.calcResult}`);
@@ -8378,6 +8596,7 @@ function mountCalculatorWidget(container, opts = {}) {
     shareWhatsApp(lastCalcSummary || `🧮 AgroCalc Calculation:\nResult: ${STATE.calcResult}\n-----------------------------------\n📲 Calculated on AgroCalc`);
   });
 
+  if (lastUnitBreakdownHtml && unitBox) unitBox.style.display = 'block';
   update();
 }
 
@@ -9108,6 +9327,7 @@ function convertNumberToWords(numStr) {
 }
 
 function saveHistory(expr, result) {
+  if (typeof window !== 'undefined' && window.__agroSkipHistorySave) return;
   const top = STATE.history[0];
   if (top && top.expr === expr && top.result === result) {
     return;
@@ -9403,7 +9623,7 @@ function renderGoldExchangeTool(container, isTe) {
         <div class="form-group">
           <label>${isTe ? 'పాత బంగారం స్వచ్ఛత (Purity / Carat):' : 'Old Gold Purity (Carat):'}</label>
           <select id="gx-purity" class="form-control">
-            <option value="91.6" selected>22K / 91.6% Hallmark KDM</option>
+            <option value="91.6" selected>22K / 91.6% BIS Hallmark</option>
             <option value="83.3">20K / 83.3% Traditional Gold</option>
             <option value="75.0">18K / 75.0% Diamond Ornaments</option>
             <option value="58.5">14K / 58.5% Low Carat</option>
@@ -11777,10 +11997,10 @@ function renderMeterVaddiTool(container, isTe) {
           <label>${isTe ? 'అసలు అప్పు (Principal ₹):' : 'Loan Principal (₹):'}</label>
           <input type="number" id="mv-p" class="form-control" value="10000">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('mv-p').value='1000'">₹1k</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-p').value='5000'">₹5k</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-p').value='10000'">₹10k</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-p').value='20000'">₹20k</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-p', '1000', this)">₹1k</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-p', '5000', this)">₹5k</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('mv-p', '10000', this)">₹10k</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-p', '20000', this)">₹20k</button>
           </div>
         </div>
 
@@ -11788,10 +12008,10 @@ function renderMeterVaddiTool(container, isTe) {
           <label>${isTe ? 'రోజువారీ వాయిదా (Daily Payment ₹):' : 'Daily Installment (₹/day):'}</label>
           <input type="number" id="mv-d" class="form-control" value="100">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('mv-d').value='50'">₹50</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-d').value='100'">₹100</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-d').value='200'">₹200</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-d').value='500'">₹500</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-d', '50', this)">₹50</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('mv-d', '100', this)">₹100</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-d', '200', this)">₹200</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-d', '500', this)">₹500</button>
           </div>
         </div>
 
@@ -11799,10 +12019,10 @@ function renderMeterVaddiTool(container, isTe) {
           <label>${isTe ? 'మొత్తం రోజుల గడువు (Total Days):' : 'Repayment Period (Days):'}</label>
           <input type="number" id="mv-days" class="form-control" value="120">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('mv-days').value='12'">12 Days</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-days').value='30'">30 Days</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-days').value='100'">100 Days</button>
-            <button class="preset-pill" onclick="document.getElementById('mv-days').value='120'">120 Days</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-days', '12', this)">12 Days</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-days', '30', this)">30 Days</button>
+            <button type="button" class="preset-pill" onclick="setPreset('mv-days', '100', this)">100 Days</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('mv-days', '120', this)">120 Days</button>
           </div>
         </div>
       </div>
@@ -11979,13 +12199,28 @@ function renderFertilizerTool(container, isTe) {
     });
   }
 
-  document.getElementById('btn-run-ft').addEventListener('click', () => {
-    const ac = parseFloat(document.getElementById('ft-acres').value) || 0;
-    const gn = parseFloat(document.getElementById('ft-guntas').value) || 0;
+  const runFtCalc = (shouldSave = true) => {
+    const ac = Math.max(0, parseFloat(document.getElementById('ft-acres').value) || 0);
+    const gn = Math.max(0, parseFloat(document.getElementById('ft-guntas').value) || 0);
     const crop = document.getElementById('ft-crop').value;
+    let errEl = document.getElementById('ft-validation-msg');
+    if (!errEl) {
+      errEl = document.createElement('div');
+      errEl.id = 'ft-validation-msg';
+      errEl.className = 'calc-inline-error';
+      errEl.setAttribute('role', 'alert');
+      document.getElementById('btn-run-ft')?.parentNode?.insertBefore(errEl, document.getElementById('btn-run-ft'));
+    }
 
     const totalAcres = ac + (gn / 40);
-    if (totalAcres <= 0) return alert('Please enter land acres or guntas.');
+    if (totalAcres <= 0) {
+      const outEl = document.getElementById('ft-output');
+      if (outEl) outEl.style.display = 'none';
+      errEl.textContent = isTe ? '⚠️ దయచేసి 0 కంటే ఎక్కువ ఎకరాలు లేదా గుంటలు నమోదు చేయండి.' : '⚠️ Please enter land acres or guntas (> 0).';
+      errEl.style.display = 'block';
+      return;
+    }
+    errEl.style.display = 'none';
 
     // Recommendations per acre
     let uPerAc = 2.5, dPerAc = 1.0, pPerAc = 0.8, znPerAc = 10;
@@ -12051,7 +12286,7 @@ function renderFertilizerTool(container, isTe) {
     }
     document.getElementById('ft-output').style.display = 'flex';
 
-    saveHistory(`Fertilizer: ${totalAcres.toFixed(2)} Ac (${crop})`, `${totalBags} Bags (Urea:${ureaBags}, DAP:${dapBags}, MOP:${potashBags})`);
+    if (shouldSave) saveHistory(`Fertilizer: ${totalAcres.toFixed(2)} Ac (${crop})`, `${totalBags} Bags (Urea:${ureaBags}, DAP:${dapBags}, MOP:${potashBags})`);
 
     const summary = `🌱 AgroCalc - Fertilizer NPK Dosage Report:\n` +
       `-----------------------------------\n` +
@@ -12065,7 +12300,9 @@ function renderFertilizerTool(container, isTe) {
       `📲 Calculated on AgroCalc`;
     document.getElementById('ft-copy').onclick = () => copyText(summary);
     document.getElementById('ft-share').onclick = () => shareWhatsApp(summary);
-  });
+  };
+  document.getElementById('btn-run-ft').addEventListener('click', () => runFtCalc(true));
+  runFtCalc(false);
 }
 
 // 4. DEDICATED PESTICIDE & SPRAY PUMP DOSAGE CALCULATOR
@@ -12435,23 +12672,23 @@ function renderDharaniTool(container, isTe) {
   container.innerHTML = `
     <div class="tool-detail-card">
       <div class="tool-detail-header">
-        <h3>${isTe ? '🗺️ భూ భారతి (ధరణి) భూమి కొలతల మార్పిడి' : '🗺️ Telangana Bhu Bharati (Dharani) Land Unit Converter'}</h3>
-        <p>${isTe ? 'గుంటలు, గజాలు, ఎకరాలు, సెంట్లు, అంకణాలు, బిఘాలు క్షణాల్లో మార్పిడి & భూ భారతి రిజిస్ట్రేషన్ ఫీజు అంచనా.' : 'Instant conversion between Guntas, Gajam (Sq. Yd), Acres, Cents, Ankanam, Bigha, and Telangana 7.5% registration stamp duty.'}</p>
+        <h3>${isTe ? '🗺️ భూ భారతి (ధరణి) భూమి కొలతల మార్పిడి' : '🗺️ Telangana Bhu Bharati (Land Unit Converter)'}</h3>
+        <p>${isTe ? 'గుంటలు, గజాలు, ఎకరాలు, సెంట్లు మరియు చదరపు అడుగుల తక్షణ మార్పిడి.' : 'Instant conversion between Guntas, Gajam (Sq. Yd), Acres, Cents, and Sq. Feet.'}</p>
       </div>
 
       <div class="form-grid-2">
         <div class="form-group">
-          <label>${isTe ? 'కొలత విలువ (Enter Land Value):' : 'Enter Land Area:'}</label>
-          <input type="number" step="0.01" id="dh-val" class="form-control" value="1">
+          <label>${isTe ? 'భూమి కొలత (Land Area):' : 'Land Area:'}</label>
+          <input type="number" step="0.01" id="dh-val" class="form-control" value="1" min="0" inputmode="decimal">
           <div class="preset-row">
-            <button type="button" class="preset-pill" onclick="document.getElementById('dh-val').value='1'; document.getElementById('dh-unit').value='acre'; document.getElementById('dh-val').dispatchEvent(new Event('input', {bubbles:true}));">1 Acre</button>
-            <button type="button" class="preset-pill" onclick="document.getElementById('dh-val').value='5'; document.getElementById('dh-unit').value='gunta'; document.getElementById('dh-val').dispatchEvent(new Event('input', {bubbles:true}));">5 Guntas</button>
-            <button type="button" class="preset-pill" onclick="document.getElementById('dh-val').value='200'; document.getElementById('dh-unit').value='gajam'; document.getElementById('dh-val').dispatchEvent(new Event('input', {bubbles:true}));">200 Gajalu</button>
+            <button type="button" class="preset-pill" onclick="document.getElementById('dh-unit').value='acre'; setPreset('dh-val', '1', this);">1 Acre</button>
+            <button type="button" class="preset-pill" onclick="document.getElementById('dh-unit').value='gunta'; setPreset('dh-val', '5', this);">5 Guntas</button>
+            <button type="button" class="preset-pill" onclick="document.getElementById('dh-unit').value='gajam'; setPreset('dh-val', '200', this);">200 Gajalu</button>
           </div>
         </div>
 
         <div class="form-group">
-          <label>${isTe ? 'యూనిట్ (Select Unit):' : 'Selected Unit:'}</label>
+          <label>${isTe ? 'యూనిట్ (Unit):' : 'Unit:'}</label>
           <select id="dh-unit" class="select-control">
             <option value="gunta" selected>${isTe ? 'గుంటలు (Guntas - 121 గజాలు)' : 'Guntas (121 Sq. Yd / 1,089 sq ft)'}</option>
             <option value="gajam">${isTe ? 'గజాలు / చదరపు గజాలు (Gajam / Sq. Yards)' : 'Gajam / Sq. Yards (9 sq ft)'}</option>
@@ -12464,22 +12701,29 @@ function renderDharaniTool(container, isTe) {
         </div>
       </div>
 
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label>${isTe ? 'మార్కెట్ రేటు (₹, ఐచ్ఛికం):' : 'Rate per Selected Unit (₹, Optional):'}</label>
-          <input type="number" id="dh-rate" class="form-control" placeholder="e.g. 500000 per gunta" value="500000">
+      <details class="adv-options-box">
+        <summary>${isTe ? 'ఐచ్ఛికం: భూమి విలువ & రిజిస్ట్రేషన్ స్టాంప్ డ్యూటీ అంచనా' : 'Optional: Land Valuation & Registration Stamp Duty Estimate'}</summary>
+        <div class="adv-options-body">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>${isTe ? 'మార్కెట్ రేటు (₹ / ఎంచుకున్న యూనిట్, ఐచ్ఛికం):' : 'Rate per Selected Unit (₹, Optional):'}</label>
+              <input type="number" id="dh-rate" class="form-control" placeholder="${isTe ? 'ఉదా. 500000 (ఐచ్ఛికం)' : 'Optional (e.g. 500000)'}" value="" min="0" inputmode="decimal">
+            </div>
+            <div class="form-group">
+              <label>${isTe ? 'రిజిస్ట్రేషన్ రకం (Registration Type):' : 'Telangana Registration Type:'}</label>
+              <select id="dh-reg-type" class="select-control">
+                <option value="agri">${isTe ? 'వ్యవసాయ భూమి (7.5% Stamp Duty + ₹300 Mutation)' : 'Agri Land (7.5% Stamp Duty + Mutation)'}</option>
+                <option value="non_agri">${isTe ? 'వ్యవసాయేతర / ఓపెన్ ప్లాట్ (7.5% Stamp Duty)' : 'Non-Agri / Open Plot (7.5% Stamp Duty)'}</option>
+              </select>
+            </div>
+          </div>
         </div>
-        <div class="form-group">
-          <label>${isTe ? 'రిజిస్ట్రేషన్ రకం (Dharani Registration):' : 'Telangana Registration Type:'}</label>
-          <select id="dh-reg-type" class="select-control">
-            <option value="agri">${isTe ? 'వ్యవసాయ భూమి (Agriculture Land - 7.5% Stamp Duty + ₹300 Mutation)' : 'Agri Land (7.5% Stamp Duty + Mutation)'}</option>
-            <option value="non_agri">${isTe ? 'వ్యవసాయేతర / ఓపెన్ ప్లాట్ (Non-Agri Plot - 7.5% Stamp Duty)' : 'Non-Agri / Open Plot (7.5% Stamp Duty)'}</option>
-          </select>
-        </div>
-      </div>
+      </details>
+
+      <div id="dh-validation-msg" class="calc-inline-error" style="display:none;" role="alert"></div>
 
       <button class="btn-calc-large" id="btn-run-dh">
-        <span>⚡</span> ${isTe ? 'ధరణి కొలతలు & ఫీజు మార్పిడి' : 'Convert Land Units & Estimate Fees'}
+        <span>⚡</span> ${isTe ? 'కొలతలను మార్చండి' : 'Convert Land Units'}
       </button>
 
       <div class="output-card" id="dh-output" style="display:none;">
@@ -12513,13 +12757,13 @@ function renderDharaniTool(container, isTe) {
             <span class="breakdown-label">${isTe ? 'చదరపు అడుగులు (Sq. Feet)' : 'Square Feet'}</span>
             <span class="breakdown-val" id="dh-res-sqft">0</span>
           </div>
-          <div class="breakdown-item">
-            <span class="breakdown-label">${isTe ? 'మొత్తం భూమి విలువ (Total Cost)' : 'Total Land Value'}</span>
-            <span class="breakdown-val" id="dh-res-cost">₹0</span>
+          <div class="breakdown-item" id="dh-row-cost">
+            <span class="breakdown-label">${isTe ? 'మొత్తం భూమి విలువ (Total Cost)' : 'Estimated Land Value'}</span>
+            <span class="breakdown-val" id="dh-res-cost">Enter rate (Optional)</span>
           </div>
-          <div class="breakdown-item">
-            <span class="breakdown-label">${isTe ? 'ధరణి స్టాంప్ డ్యూటీ (7.5%)' : 'Dharani Stamp Duty (7.5%)'}</span>
-            <span class="breakdown-val" id="dh-res-stamp">₹0</span>
+          <div class="breakdown-item" id="dh-row-stamp">
+            <span class="breakdown-label">${isTe ? 'స్టాంప్ డ్యూటీ (7.5%)' : 'Stamp Duty (7.5%)'}</span>
+            <span class="breakdown-val" id="dh-res-stamp">Enter rate (Optional)</span>
           </div>
         </div>
 
@@ -12534,10 +12778,17 @@ function renderDharaniTool(container, isTe) {
   const runDharaniCalc = (recordHistory = true) => {
     const rawVal = document.getElementById('dh-val').value.trim();
     const val = parseFloat(rawVal);
+    const errEl = document.getElementById('dh-validation-msg');
+    const outEl = document.getElementById('dh-output');
     if (!rawVal || !Number.isFinite(val) || val <= 0) {
-      if (recordHistory) showToast(isTe ? 'దయచేసి 0 కంటే ఎక్కువ భూమి కొలతను నమోదు చేయండి.' : 'Please enter a positive land area.');
+      if (outEl) outEl.style.display = 'none';
+      if (errEl) {
+        errEl.textContent = isTe ? '⚠️ దయచేసి 0 కంటే ఎక్కువ భూమి కొలతను నమోదు చేయండి.' : '⚠️ Please enter a positive land area (> 0).';
+        errEl.style.display = 'block';
+      }
       return;
     }
+    if (errEl) errEl.style.display = 'none';
     const unit = document.getElementById('dh-unit').value;
     const rate = Math.max(0, parseFloat(document.getElementById('dh-rate').value) || 0);
 
@@ -12575,15 +12826,26 @@ function renderDharaniTool(container, isTe) {
     document.getElementById('dh-res-cents').textContent = `${cents.toFixed(2)} Cents`;
     document.getElementById('dh-res-ankanam').textContent = `${ankanam.toFixed(2)} Ankanam`;
     document.getElementById('dh-res-sqft').textContent = `${sqft.toLocaleString('en-IN', { maximumFractionDigits: 1 })} Sq. Ft`;
-    document.getElementById('dh-res-cost').textContent = formatCurrency(totalCost);
-    document.getElementById('dh-res-stamp').textContent = `${formatCurrency(totalReg)} (7.5% + ₹300 mut)`;
-    document.getElementById('dh-output').style.display = 'flex';
+    const rowCost = document.getElementById('dh-row-cost');
+    const rowStamp = document.getElementById('dh-row-stamp');
+    if (rate > 0) {
+      document.getElementById('dh-res-cost').textContent = formatCurrency(totalCost);
+      document.getElementById('dh-res-stamp').textContent = `${formatCurrency(totalReg)} (7.5% + ₹300 mut)`;
+      if (rowCost) rowCost.style.display = 'flex';
+      if (rowStamp) rowStamp.style.display = 'flex';
+    } else {
+      document.getElementById('dh-res-cost').textContent = 'Optional';
+      document.getElementById('dh-res-stamp').textContent = 'Optional';
+      if (rowCost) rowCost.style.display = 'none';
+      if (rowStamp) rowStamp.style.display = 'none';
+    }
+    if (outEl) outEl.style.display = 'flex';
 
     if (recordHistory) {
-      saveHistory(`Dharani: ${val} ${unit}`, `${guntas.toFixed(2)} Guntas = ${gajam.toFixed(1)} Gajalu (${formatCurrency(totalCost)})`);
+      saveHistory(`Dharani: ${val} ${unit}`, `${guntas.toFixed(2)} Guntas = ${gajam.toFixed(1)} Gajalu${rate > 0 ? ' (' + formatCurrency(totalCost) + ')' : ''}`);
     }
 
-    const summary = `🗺️ Telangana Dharani Land Units:\nInput: ${val} ${unit}\n= ${guntas.toFixed(2)} Guntas\n= ${gajam.toFixed(2)} Gajalu (Sq. Yds)\n= ${acres.toFixed(4)} Acres\n= ${cents.toFixed(2)} Cents\n= ${sqft.toFixed(0)} Sq. Feet\nTotal Land Cost: ${formatCurrency(totalCost)}\nEst. Dharani Reg (7.5%): ${formatCurrency(totalReg)}`;
+    const summary = `🗺️ Telangana Land Units:\nInput: ${val} ${unit}\n= ${guntas.toFixed(2)} Guntas\n= ${gajam.toFixed(2)} Gajalu (Sq. Yds)\n= ${acres.toFixed(4)} Acres\n= ${cents.toFixed(2)} Cents\n= ${sqft.toFixed(0)} Sq. Feet` + (rate > 0 ? `\nEstimated Value: ${formatCurrency(totalCost)}\nEst. Reg Fee (7.5%): ${formatCurrency(totalReg)}` : '');
     document.getElementById('dh-copy').onclick = () => copyText(summary);
     document.getElementById('dh-share').onclick = () => shareWhatsApp(summary);
   };
@@ -12617,9 +12879,9 @@ function renderLivestockTool(container, isTe) {
           <label>${isTe ? 'సజీవ బరువు (Live Weight KG):' : 'Live Body Weight (KG):'}</label>
           <input type="number" step="0.5" id="ls-wt" class="form-control" value="35">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('ls-wt').value='25'">25 kg</button>
-            <button class="preset-pill" onclick="document.getElementById('ls-wt').value='35'">35 kg</button>
-            <button class="preset-pill" onclick="document.getElementById('ls-wt').value='50'">50 kg</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ls-wt', '25', this)">25 kg</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('ls-wt', '35', this)">35 kg</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ls-wt', '50', this)">50 kg</button>
           </div>
         </div>
 
@@ -12634,9 +12896,9 @@ function renderLivestockTool(container, isTe) {
           <label>${isTe ? 'కొనుగోలు ధర (Animal Cost ₹):' : 'Animal Purchase Price (₹):'}</label>
           <input type="number" id="ls-cost" class="form-control" value="12000">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('ls-cost').value='8000'">₹8k</button>
-            <button class="preset-pill" onclick="document.getElementById('ls-cost').value='12000'">₹12k</button>
-            <button class="preset-pill" onclick="document.getElementById('ls-cost').value='15000'">₹15k</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ls-cost', '8000', this)">₹8k</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('ls-cost', '12000', this)">₹12k</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ls-cost', '15000', this)">₹15k</button>
           </div>
         </div>
 
@@ -12644,9 +12906,9 @@ function renderLivestockTool(container, isTe) {
           <label>${isTe ? 'మటన్ అమ్మకపు ధర (₹/KG):' : 'Retail Meat Rate (₹/KG):'}</label>
           <input type="number" id="ls-retail" class="form-control" value="800">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('ls-retail').value='700'">₹700</button>
-            <button class="preset-pill" onclick="document.getElementById('ls-retail').value='800'">₹800</button>
-            <button class="preset-pill" onclick="document.getElementById('ls-retail').value='900'">₹900</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ls-retail', '700', this)">₹700</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('ls-retail', '800', this)">₹800</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ls-retail', '900', this)">₹900</button>
           </div>
         </div>
 
@@ -13304,10 +13566,10 @@ function renderLandPartitionTool(container, isTe) {
           <label>${isTe ? 'వాటాదారుల సంఖ్య (Number of Heirs/Shares):' : 'Number of Heirs / Shares:'}</label>
           <input type="number" id="lp-shares" class="form-control" value="3" min="1">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('lp-shares').value='2'">2 Shares</button>
-            <button class="preset-pill" onclick="document.getElementById('lp-shares').value='3'">3 Shares</button>
-            <button class="preset-pill" onclick="document.getElementById('lp-shares').value='4'">4 Shares</button>
-            <button class="preset-pill" onclick="document.getElementById('lp-shares').value='5'">5 Shares</button>
+            <button type="button" class="preset-pill" onclick="setPreset('lp-shares', '2', this)">2 Shares</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('lp-shares', '3', this)">3 Shares</button>
+            <button type="button" class="preset-pill" onclick="setPreset('lp-shares', '4', this)">4 Shares</button>
+            <button type="button" class="preset-pill" onclick="setPreset('lp-shares', '5', this)">5 Shares</button>
           </div>
         </div>
       </div>
@@ -13439,9 +13701,9 @@ function renderGoldLoanTool(container, isTe) {
           <label>${isTe ? 'స్థూల నగల బరువు (Gross Weight Grams):' : 'Gross Gold Weight (Grams):'}</label>
           <input type="number" step="0.01" id="gl-gross" class="form-control" value="35.0">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('gl-gross').value='16'">16g (2 Tolas)</button>
-            <button class="preset-pill" onclick="document.getElementById('gl-gross').value='35'">35g</button>
-            <button class="preset-pill" onclick="document.getElementById('gl-gross').value='80'">80g (10 Tolas)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('gl-gross', '16', this)">16g (2 Tolas)</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('gl-gross', '35', this)">35g</button>
+            <button type="button" class="preset-pill" onclick="setPreset('gl-gross', '80', this)">80g (10 Tolas)</button>
           </div>
         </div>
 
@@ -13453,7 +13715,7 @@ function renderGoldLoanTool(container, isTe) {
         <div class="form-group">
           <label>${isTe ? 'బంగారం నాణ్యత (Gold Purity):' : 'Gold Purity / Karat:'}</label>
           <select id="gl-pur" class="select-control">
-            <option value="0.9167" selected>22 Karat (916 KDM - 91.67%)</option>
+            <option value="0.9167" selected>22 Karat (916 BIS - 91.67%)</option>
             <option value="0.8333">20 Karat (83.33%)</option>
             <option value="0.7500">18 Karat (75.00%)</option>
             <option value="0.9990">24 Karat (99.90%)</option>
@@ -13463,10 +13725,13 @@ function renderGoldLoanTool(container, isTe) {
 
       <div class="form-grid-3">
         <div class="form-group">
-          <label>${isTe ? 'మార్కెట్ 24K రేటు (₹/10g):' : 'Market 24K Rate (₹/10g):'}</label>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <label for="gl-rate">${isTe ? 'మార్కెట్ 24K రేటు (₹/10g):' : 'Market 24K Rate (₹/10g):'}</label>
+            <span id="gl-rate-source-badge" class="status-badge ${isVerifiedBullion ? 'status-fresh' : LIVE_RATES.bullionStatus === 'cached' ? 'status-cached' : 'status-reference'}" style="font-size:0.72rem;">${isVerifiedBullion ? (isTe ? 'ప్రచురించిన బెంచ్‌మార్క్' : 'Published Rate') : LIVE_RATES.bullionStatus === 'cached' ? (isTe ? 'క్యాష్ రేటు' : 'Cached Rate') : (isTe ? 'సూచన రేటు' : 'Indicative Rate')}</span>
+          </div>
           <input type="number" id="gl-rate" class="form-control" value="${live24k}">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('gl-rate').value='${live24k}'">Live ₹${live24k.toLocaleString()}</button>
+            <button type="button" class="preset-pill active" id="gl-rate-live-btn" onclick="document.getElementById('gl-rate').dataset.userEdited='0'; setPreset('gl-rate', '${live24k}', this)">${isVerifiedBullion ? 'Benchmark' : 'Reference'} ₹${live24k.toLocaleString()}</button>
           </div>
         </div>
 
@@ -13482,9 +13747,9 @@ function renderGoldLoanTool(container, isTe) {
           <label>${isTe ? 'వార్షిక వడ్డీ రేటు (% p.a.):' : 'Annual Interest Rate (% p.a.):'}</label>
           <input type="number" step="0.25" id="gl-int" class="form-control" value="${glCfg.defaultBankInterestPct}">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('gl-int').value='8.75'">8.75% (SBI)</button>
-            <button class="preset-pill" onclick="document.getElementById('gl-int').value='9.5'">9.5% (Bank)</button>
-            <button class="preset-pill" onclick="document.getElementById('gl-int').value='12.0'">12% (NBFC)</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('gl-int', '8.75', this)">8.75% (SBI)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('gl-int', '9.5', this)">9.5% (Bank)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('gl-int', '12.0', this)">12% (NBFC)</button>
           </div>
         </div>
       </div>
@@ -13524,7 +13789,30 @@ function renderGoldLoanTool(container, isTe) {
     </div>
   `;
 
+  const glRateEl = document.getElementById('gl-rate');
+  const syncGlBadge = () => {
+    const badge = document.getElementById('gl-rate-source-badge');
+    if (!badge) return;
+    const isMan = glRateEl?.dataset.userEdited === '1';
+    const prov = isMan ? 'manual' : isVerifiedBullion ? 'published' : LIVE_RATES.bullionStatus === 'cached' ? 'cached' : 'indicative';
+    badge.className = `status-badge ${prov === 'published' ? 'status-fresh' : prov === 'manual' || prov === 'cached' ? 'status-cached' : 'status-reference'}`;
+    badge.style.fontSize = '0.72rem';
+    badge.textContent = prov === 'manual'
+      ? (isTe ? 'మాన్యువల్ రేటు' : 'Manual Rate')
+      : prov === 'published'
+        ? (isTe ? 'ప్రచురించిన రేటు' : 'Published Rate')
+        : prov === 'cached'
+          ? (isTe ? 'క్యాష్ రేటు' : 'Cached Rate')
+          : (isTe ? 'సూచన రేటు' : 'Indicative Rate');
+    return badge.textContent;
+  };
+  glRateEl?.addEventListener('input', (e) => {
+    e.target.dataset.userEdited = '1';
+    syncGlBadge();
+  });
+
   document.getElementById('btn-run-gl').addEventListener('click', () => {
+    const glProvLbl = syncGlBadge() || 'Reference Rate';
     const gross = parseFloat(document.getElementById('gl-gross').value) || 0;
     const deduct = parseFloat(document.getElementById('gl-deduct').value) || 0;
     const purity = parseFloat(document.getElementById('gl-pur').value) || 0.9167;
@@ -13553,9 +13841,9 @@ function renderGoldLoanTool(container, isTe) {
     document.getElementById('gl-lakh-int').textContent = `₹${Math.round(intPerLakh)} / month`;
     document.getElementById('gl-output').style.display = 'flex';
 
-    saveHistory(`Gold Loan: ${netWeight.toFixed(1)}g @ ${ltv}% LTV`, `Eligible Cash: ${formatCurrency(maxLoan)} (Int: ${formatCurrency(monthlyInterest)}/mo)`);
+    saveHistory(`Gold Loan (${glProvLbl}): ${netWeight.toFixed(1)}g @ ${ltv}% LTV`, `Eligible Cash: ${formatCurrency(maxLoan)} (Int: ${formatCurrency(monthlyInterest)}/mo)`);
 
-    const summary = `🪙 Gold Loan / Girvi Valuation:\nNet Weight: ${netWeight.toFixed(2)} Grams\nMarket Value: ${formatCurrency(totalMarketVal)}\nMax Loan (${ltv}% LTV): ${formatCurrency(maxLoan)}\nRate per Gram: ₹${Math.round(perGramLoan)}/g\nMonthly Interest (${annualInt}% p.a.): ${formatCurrency(monthlyInterest)}/month (₹${Math.round(intPerLakh)} per ₹1 Lakh)`;
+    const summary = `🪙 Gold Loan / Girvi Valuation (${glProvLbl}):\nNet Weight: ${netWeight.toFixed(2)} Grams\nMarket Value: ${formatCurrency(totalMarketVal)}\nMax Loan (${ltv}% LTV): ${formatCurrency(maxLoan)}\nRate per Gram: ₹${Math.round(perGramLoan)}/g\nMonthly Interest (${annualInt}% p.a.): ${formatCurrency(monthlyInterest)}/month (₹${Math.round(intPerLakh)} per ₹1 Lakh)`;
     document.getElementById('gl-copy').onclick = () => copyText(summary);
     document.getElementById('gl-share').onclick = () => shareWhatsApp(summary);
   });
@@ -13577,9 +13865,9 @@ function renderCarLoanTool(container, isTe) {
           <label>${isTe ? 'ఎక్స్-షోరూమ్ ధర (Ex-Showroom Price ₹):' : 'Ex-Showroom Price (₹):'}</label>
           <input type="number" id="cl-ex" class="form-control" value="1000000">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('cl-ex').value='120000'">₹1.2L Bike</button>
-            <button class="preset-pill" onclick="document.getElementById('cl-ex').value='700000'">₹7L Car</button>
-            <button class="preset-pill" onclick="document.getElementById('cl-ex').value='1200000'">₹12L SUV</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-ex', '120000', this)">₹1.2L Bike</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-ex', '700000', this)">₹7L Car</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-ex', '1200000', this)">₹12L SUV</button>
           </div>
         </div>
 
@@ -13587,9 +13875,9 @@ function renderCarLoanTool(container, isTe) {
           <label>${isTe ? 'RTO రోడ్ టాక్స్ & రిజిస్ట్రేషన్ (%):' : 'RTO Road Tax (%):'}</label>
           <input type="number" step="0.5" id="cl-rto" class="form-control" value="12">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('cl-rto').value='9'">9%</button>
-            <button class="preset-pill" onclick="document.getElementById('cl-rto').value='12'">12% (Telangana)</button>
-            <button class="preset-pill" onclick="document.getElementById('cl-rto').value='14'">14%</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-rto', '9', this)">9%</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('cl-rto', '12', this)">12% (Telangana)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-rto', '14', this)">14%</button>
           </div>
         </div>
 
@@ -13604,9 +13892,9 @@ function renderCarLoanTool(container, isTe) {
           <label>${isTe ? 'డౌన్ పేమెంట్ (Down Payment ₹):' : 'Down Payment (₹):'}</label>
           <input type="number" id="cl-dp" class="form-control" value="200000">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('cl-dp').value='100000'">₹1 Lakh</button>
-            <button class="preset-pill" onclick="document.getElementById('cl-dp').value='200000'">₹2 Lakh</button>
-            <button class="preset-pill" onclick="document.getElementById('cl-dp').value='300000'">₹3 Lakh</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-dp', '100000', this)">₹1 Lakh</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('cl-dp', '200000', this)">₹2 Lakh</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-dp', '300000', this)">₹3 Lakh</button>
           </div>
         </div>
 
@@ -13614,9 +13902,9 @@ function renderCarLoanTool(container, isTe) {
           <label>${isTe ? 'లోన్ వడ్డీ రేటు (% p.a.):' : 'Loan Interest Rate (% p.a.):'}</label>
           <input type="number" step="0.1" id="cl-rate" class="form-control" value="8.8">
           <div class="preset-row">
-            <button class="preset-pill" onclick="document.getElementById('cl-rate').value='8.65'">8.65%</button>
-            <button class="preset-pill" onclick="document.getElementById('cl-rate').value='8.8'">8.80%</button>
-            <button class="preset-pill" onclick="document.getElementById('cl-rate').value='9.5'">9.50%</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-rate', '8.65', this)">8.65%</button>
+            <button type="button" class="preset-pill active" onclick="setPreset('cl-rate', '8.8', this)">8.80%</button>
+            <button type="button" class="preset-pill" onclick="setPreset('cl-rate', '9.5', this)">9.50%</button>
           </div>
         </div>
 
@@ -14352,7 +14640,7 @@ function updateFavoritesShelf() {
   favGrid.innerHTML = '';
 
   favs.forEach(toolId => {
-    const origCard = document.querySelector(`#view-dashboard .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-open="${toolId}"]`);
+    const origCard = document.querySelector(`.dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-open="${toolId}"]`);
     if (origCard) {
       const clone = origCard.cloneNode(true);
       const oldStar = clone.querySelector('.card-fav-btn');
@@ -14394,6 +14682,10 @@ function toggleFavorite(toolId) {
   });
 
   updateFavoritesShelf();
+  if (typeof window !== 'undefined') {
+    window.AgroShell?.renderQuickTiles?.();
+    window.AgroShell?.renderRecentTools?.();
+  }
 }
 if (typeof window !== 'undefined') {
   window.toggleFavorite = toggleFavorite;
@@ -14428,6 +14720,10 @@ function initFavorites() {
   });
 
   updateFavoritesShelf();
+  if (typeof window !== 'undefined') {
+    window.AgroShell?.renderQuickTiles?.();
+    window.AgroShell?.renderRecentTools?.();
+  }
 }
 if (typeof window !== 'undefined') {
   window.toggleFavorite = toggleFavorite;

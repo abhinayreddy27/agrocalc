@@ -1,0 +1,4 @@
+# Google AdSense ads.txt for AgroCalc
+# After your AdSense account is approved for agrocalcc.pages.dev (or your custom domain),
+# uncomment the line below and replace pub-0000000000000000 with your real Publisher ID:
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

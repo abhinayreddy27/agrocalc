@@ -9,7 +9,8 @@
 
   const DEFAULT_CONFIG = {
     gaMeasurementId: '',
-    clarityProjectId: ''
+    clarityProjectId: '',
+    adsensePublisherId: ''
   };
 
   function getMetaContent(name) {
@@ -19,7 +20,8 @@
 
   const config = {
     gaMeasurementId: (global.AGRO_ANALYTICS_CONFIG?.gaMeasurementId || getMetaContent('agro-ga-id') || DEFAULT_CONFIG.gaMeasurementId).trim(),
-    clarityProjectId: (global.AGRO_ANALYTICS_CONFIG?.clarityProjectId || getMetaContent('agro-clarity-id') || DEFAULT_CONFIG.clarityProjectId).trim()
+    clarityProjectId: (global.AGRO_ANALYTICS_CONFIG?.clarityProjectId || getMetaContent('agro-clarity-id') || DEFAULT_CONFIG.clarityProjectId).trim(),
+    adsensePublisherId: (global.AGRO_ANALYTICS_CONFIG?.adsensePublisherId || getMetaContent('agro-adsense-id') || DEFAULT_CONFIG.adsensePublisherId).trim()
   };
 
   let initialized = false;
@@ -55,6 +57,18 @@
     return true;
   }
 
+  function loadAdSense(publisherId) {
+    if (!/^ca-pub-\d{10,}$/.test(publisherId)) return false;
+    if (typeof document === 'undefined') return false;
+    if (global.location?.pathname?.startsWith('/admin')) return false;
+    const s = document.createElement('script');
+    s.async = true;
+    s.crossOrigin = 'anonymous';
+    s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(publisherId)}`;
+    document.head.appendChild(s);
+    return true;
+  }
+
   function scheduleIdle(fn) {
     if (typeof global.requestIdleCallback === 'function') {
       global.requestIdleCallback(fn, { timeout: 2500 });
@@ -69,6 +83,7 @@
     scheduleIdle(() => {
       if (config.gaMeasurementId) loadGoogleAnalytics(config.gaMeasurementId);
       if (config.clarityProjectId) loadClarity(config.clarityProjectId);
+      if (config.adsensePublisherId) loadAdSense(config.adsensePublisherId);
     });
   }
 

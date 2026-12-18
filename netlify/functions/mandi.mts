@@ -206,11 +206,9 @@ export default async (req: Request) => {
       ok: false,
       status: "unconfigured",
       source: "data.gov.in Agmarknet API",
-      requiresEnv: ["DATA_GOV_API_KEY"],
       lastUpdated: null,
       records: [],
-      message:
-        "Live all-India Mandi API requires DATA_GOV_API_KEY configured on Netlify (Telangana state works directly via Govt. of Telangana Marketing portal).",
+      message: `Live all-India Agmarknet feed for ${state} is currently unavailable on this server. Select Telangana markets or inspect official CACP MSP reference rates below.`,
     });
   }
 

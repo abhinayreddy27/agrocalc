@@ -59,7 +59,7 @@ for (const lang of ['en', 'te']) {
   const { window } = dom;
   const { document } = window;
 
-  const cards = Array.from(document.querySelectorAll('#view-dashboard .dashboard-category[data-region-group] .tool-card[data-open]'));
+  const cards = Array.from(document.querySelectorAll('.dashboard-category[data-region-group] .tool-card[data-open]'));
   const uniqueIds = Array.from(new Set(cards.map((c) => c.getAttribute('data-open')).filter((id) => id && id.startsWith('tool-'))));
   assert.ok(uniqueIds.length >= 100, `Expected at least 100 tools (76 existing + 25 new), got ${uniqueIds.length}`);
 
@@ -162,7 +162,7 @@ for (const lang of ['en', 'te']) {
   assert.strictEqual(mlAc.getAttribute('aria-invalid'), 'true', 'Accessible validation failed');
 
   // 13. Recently used populated
-  const recentCards = document.querySelectorAll('#recent-grid .tool-card');
+  const recentCards = document.querySelectorAll('#recent-tools-section .tool-card, #recent-grid .tool-card');
   assert.ok(recentCards.length > 0, 'Recent calculators shelf did not populate');
 
   // 14. Search autocomplete
@@ -181,14 +181,14 @@ for (const lang of ['en', 'te']) {
   const adminPill = document.getElementById('pill-admin');
   assert.ok(adminPill && adminPill.style.display === 'none', 'Admin pill must be hidden for unauthenticated normal users');
 
-  // 17. Search keywords (transliteration + no-results state)
+  // 17. Search keywords (unified search -> autocomplete + directory filtering)
   const searchInp = document.getElementById('tool-search');
   searchInp.value = 'bangaram';
   searchInp.dispatchEvent(new window.Event('input'));
-  assert.strictEqual(document.querySelector('#view-dashboard .dashboard-category[data-region-group]:not(#favorites-section):not(#recent-section) .tool-card[data-open="tool-gold"]').style.display, 'flex', 'Transliterated search bangaram should show Gold card');
+  assert.ok(document.getElementById('search-autocomplete').textContent.includes('Gold'), 'Transliterated search bangaram should match Gold in unified search');
   searchInp.value = 'xyznonexistent999';
   searchInp.dispatchEvent(new window.Event('input'));
-  assert.strictEqual(document.getElementById('search-no-results').style.display, 'block', 'No results message should display');
+  assert.ok(document.getElementById('search-autocomplete').textContent.includes('No matching calculators'), 'No results message should display');
   searchInp.value = '';
   searchInp.dispatchEvent(new window.Event('input'));
 

@@ -1,12 +1,15 @@
-const CACHE_NAME = 'agrocalc-v59';
+const CACHE_NAME = 'agrocalc-v66';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/tokens.css',
-  './css/tokens.css?v=55',
+  './css/tokens.css?v=64',
   './style.css',
-  './style.css?v=58',
-  './app.js?v=58',
+  './style.css?v=64',
+  './js/seo-routes.js?v=62',
+  './js/market-store.js?v=60',
+  './js/features-v4.js?v=64',
+  './app.js?v=66',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
@@ -21,20 +24,21 @@ const STATIC_ASSETS = [
   './js/rates.config.js?v=44',
   './js/calculator-registry.js?v=55',
   './js/icons.js?v=44',
-  './js/core.js?v=57',
-  './js/exports.js?v=57',
-  './js/agri-tools.js?v=44',
-  './js/extra-tools.js?v=55',
-  './js/price-compare.js?v=44',
-  './js/live-agri.js?v=55',
-  './js/farm-manager.js?v=54',
+  './js/core.js?v=64',
+  './js/exports.js?v=60',
+  './js/agri-tools.js?v=62',
+  './js/extra-tools.js?v=62',
+  './js/price-compare.js?v=62',
+  './js/live-agri.js?v=60',
+  './js/farm-manager.js?v=60',
   './js/disease-schemes.js?v=53',
   './js/admin-panel.js?v=44',
-  './js/bullion.js?v=53',
-  './js/platform.js?v=57',
-  './js/calc-shell.js?v=55',
+  './js/bullion.js?v=64',
+  './js/platform.js?v=62',
+  './js/calc-shell.js?v=64',
   './js/telemetry.js?v=56',
-  './js/seo-widget.js?v=59',
+  './js/seo-widget.js?v=60',
+  './gold-silver-rates',
   './gold-silver-rates.html',
   './vaddi-calculator.html',
   './gunta-to-gajam.html',
@@ -44,7 +48,12 @@ const STATIC_ASSETS = [
   './meter-vaddi.html',
   './fertilizer-calculator.html',
   './gold-calculator.html',
-  './land-partition.html'
+  './land-partition.html',
+  './loan-emi-calculator.html',
+  './paddy-yield-calculator.html',
+  './mandi-prices.html',
+  './village-weather.html',
+  './te/vaddi-calculator.html'
 ];
 
 self.addEventListener('install', (event) => {
@@ -55,7 +64,6 @@ self.addEventListener('install', (event) => {
       );
     })
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -108,7 +116,14 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(request).then((m) => m || caches.match('./index.html')))
+        .catch(async () => {
+          const direct = await caches.match(request);
+          if (direct) return direct;
+          const cleanPath = url.pathname.replace(/\/+$/, '') || '/index';
+          const htmlMatch = (await caches.match('.' + cleanPath + '.html')) || (await caches.match(cleanPath + '.html'));
+          if (htmlMatch) return htmlMatch;
+          return caches.match('./index.html');
+        })
     );
     return;
   }

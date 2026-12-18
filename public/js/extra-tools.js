@@ -1253,9 +1253,9 @@
   function injectExtraCards() {
     const isTe = global.STATE?.lang === 'te';
     const grids = {
-      telangana: document.querySelector('#view-dashboard .dashboard-category[data-region-group="telangana"] .tools-grid'),
-      india: document.querySelector('#view-dashboard .dashboard-category[data-region-group="india"] .tools-grid'),
-      intl: document.querySelector('#view-dashboard .dashboard-category[data-region-group="intl"] .tools-grid')
+      telangana: document.querySelector('.dashboard-category[data-region-group="telangana"] .tools-grid'),
+      india: document.querySelector('.dashboard-category[data-region-group="india"] .tools-grid'),
+      intl: document.querySelector('.dashboard-category[data-region-group="intl"] .tools-grid')
     };
     for (const calc of CALCULATORS) {
       const targetGrid = grids[calc.region] || grids.india;
@@ -1268,13 +1268,14 @@
         card.setAttribute('data-cat', calc.category || 'conv');
         card.setAttribute('data-subcat', calc.subCategory || '');
         card.setAttribute('data-keywords', (calc.keywords || []).join(' '));
+        const slug = (global.AGRO_SEO_ROUTES && global.AGRO_SEO_ROUTES[calc.id]) || calc.id.replace(/^tool-/, '');
         card.innerHTML = `
           <div class="tool-card-icon tool-svg-badge"></div>
           <div class="tool-card-info">
             <h4></h4>
             <p></p>
           </div>
-          <span class="arrow-indicator">➔</span>
+          <a href="/${slug}" class="arrow-indicator" data-open="${calc.id}" aria-label="Open ${calc.title}">➔</a>
         `;
         targetGrid.appendChild(card);
       } else {
@@ -1417,7 +1418,7 @@
       if (!calc) return prevOpen.apply(this, arguments);
 
       if (global.STATE) global.STATE.currentTool = toolId;
-      ['view-dashboard', 'view-farmers-news', 'view-platform'].forEach((vid) => {
+      ['view-dashboard', 'view-all-tools', 'view-farmers-news', 'view-platform'].forEach((vid) => {
         const el = document.getElementById(vid);
         if (el) { el.classList.remove('view-active'); el.classList.add('view-hidden'); }
       });
@@ -1432,6 +1433,7 @@
       }
       const content = document.getElementById('tool-view-content');
       if (content) renderExtraCalculator(calc, content, isTe);
+      if (typeof global.syncFocusedToolHeader === 'function') global.syncFocusedToolHeader(toolId, isTe ? calc.titleTe : calc.title);
 
       if (global.AgroCore?.enhanceOpenedTool) global.AgroCore.enhanceOpenedTool(toolId);
       if (global.AgroShell?.wrapToolIntoTwoPanel) global.AgroShell.wrapToolIntoTwoPanel(toolId);
@@ -1466,7 +1468,16 @@
     };
   }
 
-  global.AgroExtraTools = { CALCULATORS, injectExtraCards };
+  global.AgroExtraTools = {
+    CALCULATORS,
+    injectExtraCards,
+    renderById: function (toolId, container, isTe) {
+      const calc = CALCULATORS.find((c) => c.id === toolId);
+      if (!calc || !container) return false;
+      renderExtraCalculator(calc, container, isTe);
+      return true;
+    }
+  };
 
   function boot() {
     injectExtraCards();

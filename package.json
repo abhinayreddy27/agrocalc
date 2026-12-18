@@ -8,7 +8,8 @@
     "test:regression": "node tests/regression-71.js",
     "test:functions": "node tests/functions.test.js",
     "dev": "netlify dev",
-    "build": "node scripts/verify-build.js",
+    "build": "node scripts/generate-seo-pages.js && node scripts/verify-build.js",
+    "seo:audit": "node scripts/seo-audit.js",
     "build:vite": "vite build --config vite.config.mjs"
   },
   "dependencies": {

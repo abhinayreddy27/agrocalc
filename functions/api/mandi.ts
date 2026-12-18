@@ -77,6 +77,21 @@ function parseTgTable(html: string, arrivalDate: string) {
   return records;
 }
 
+async function fetchWithRetry(url: string, init: RequestInit = {}, timeoutMs = 8500, retries = 1): Promise<Response> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if (res.status >= 500 && attempt < retries) continue;
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (attempt >= retries) throw lastErr;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Mandi network timeout");
+}
+
 export const onRequestGet = async (context: { request: Request; env: Record<string, string | undefined> }) => {
   const url = new URL(context.request.url);
   const state = (url.searchParams.get("state") || "Telangana").trim().slice(0, 60);
@@ -93,7 +108,7 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-IN,en;q=0.9",
       };
-      const r1 = await fetch(TG_MARKETING_URL, { headers: browserHeaders });
+      const r1 = await fetchWithRetry(TG_MARKETING_URL, { headers: browserHeaders }, 8000, 1);
       if (!r1.ok) throw new Error(`TG Marketing HTTP ${r1.status}`);
       const html1 = await r1.text();
       const vs = (html1.match(/id="__VIEWSTATE"\s+value="([^"]*)"/) || [])[1] || "";
@@ -102,6 +117,7 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
       const cookie = (r1.headers.get("set-cookie") || "").split(";")[0];
 
       let records: Array<Record<string, unknown>> = [];
+      let arrivalDate = "";
       for (let offset = 0; offset < 4; offset++) {
         const dt = formatIstDDMMYYYY(offset);
         const form = new URLSearchParams({
@@ -111,21 +127,29 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
           "ctl00$ContentPlaceHolder1$txtDate": dt,
           "ctl00$ContentPlaceHolder1$btnShow": "Show",
         });
-        const r2 = await fetch(TG_MARKETING_URL, {
-          method: "POST",
-          headers: {
-            ...browserHeaders,
-            Referer: TG_MARKETING_URL,
-            Origin: "http://183.82.5.184", // NOSONAR: Matches HTTP-only Telangana Marketing portal origin
-            "Content-Type": "application/x-www-form-urlencoded",
-            ...(cookie ? { Cookie: cookie } : {}),
+        const r2 = await fetchWithRetry(
+          TG_MARKETING_URL,
+          {
+            method: "POST",
+            headers: {
+              ...browserHeaders,
+              Referer: TG_MARKETING_URL,
+              Origin: "http://183.82.5.184", // NOSONAR: Matches HTTP-only Telangana Marketing portal origin
+              "Content-Type": "application/x-www-form-urlencoded",
+              ...(cookie ? { Cookie: cookie } : {}),
+            },
+            body: form.toString(),
           },
-          body: form.toString(),
-        });
+          8500,
+          1
+        );
         if (!r2.ok) continue;
-        const parsed = parseTgTable(await r2.text(), dt);
+        const parsed = parseTgTable(await r2.text(), dt).filter(
+          (rec) => Number.isFinite(Number(rec.modalPrice)) && String(rec.market || "").trim() && String(rec.commodity || "").trim()
+        );
         if (parsed.length > 0) {
           const mQ = (market || district).toLowerCase().trim();
+          arrivalDate = dt;
           records = parsed
             .filter((rec) => (!mQ || String(rec.market).toLowerCase().includes(mQ)) && matchesCommodity(String(rec.commodity), commodity))
             .slice(0, limit);
@@ -137,6 +161,7 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
           ok: true,
           status: "live",
           source: "Dept. of Agricultural Marketing, Govt. of Telangana (tgmarketing)",
+          arrivalDate: arrivalDate || formatIstDDMMYYYY(0),
           lastUpdated: new Date().toISOString(),
           records,
         }),
@@ -148,11 +173,12 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
           JSON.stringify({
             ok: false,
             status: "unavailable",
+            source: "Dept. of Agricultural Marketing, Govt. of Telangana (tgmarketing)",
             error: err instanceof Error ? err.message : "Mandi fetch failed",
-            message: "Telangana live yard portal blocks cloud edge IPs. Add DATA_GOV_API_KEY in Cloudflare for live Agmarknet fallback, or view official CACP MSP rates below.",
+            message: "Live Telangana market yard feed is temporarily busy or unreachable. Retry shortly or view official CACP / Telangana MSP reference rates below.",
             records: [],
           }),
-          { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } }
+          { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }
         );
       }
     }
@@ -165,9 +191,9 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
         status: "unconfigured",
         source: "data.gov.in Agmarknet API",
         records: [],
-        message: `Live yard feed for ${state} requires DATA_GOV_API_KEY in Cloudflare environment variables. Telangana state works directly.`,
+        message: `Live yard feed for ${state} is currently unavailable on this server. Select Telangana markets or view official CACP MSP reference rates below.`,
       }),
-      { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } }
+      { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }
     );
   }
 
@@ -177,29 +203,44 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
     if (district) qs.set("filters[district]", district);
     if (market) qs.set("filters[market]", market);
     if (commodity) qs.set("filters[commodity]", commodity);
-    const r = await fetch(`https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${qs.toString()}`);
+    const r = await fetchWithRetry(`https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${qs.toString()}`, {}, 8500, 1);
     if (!r.ok) throw new Error(`Agmarknet HTTP ${r.status}`);
     const json = (await r.json()) as { records?: Array<Record<string, unknown>> };
-    const records = (json.records || []).map((rec) => ({
-      state: String(rec.state || ""),
-      district: String(rec.district || ""),
-      market: String(rec.market || ""),
-      commodity: String(rec.commodity || ""),
-      variety: String(rec.variety || ""),
-      grade: String(rec.grade || ""),
-      arrivalDate: String(rec.arrival_date || ""),
-      minPrice: Number(rec.min_price || 0),
-      maxPrice: Number(rec.max_price || 0),
-      modalPrice: Number(rec.modal_price || 0),
-    }));
+    const records = (json.records || [])
+      .map((rec) => ({
+        state: String(rec.state || "").trim(),
+        district: String(rec.district || "").trim(),
+        market: String(rec.market || "").trim(),
+        commodity: String(rec.commodity || "").trim(),
+        variety: String(rec.variety || "").trim(),
+        grade: String(rec.grade || "").trim(),
+        arrivalDate: String(rec.arrival_date || "").trim(),
+        minPrice: Number(rec.min_price || 0),
+        maxPrice: Number(rec.max_price || 0),
+        modalPrice: Number(rec.modal_price || 0),
+      }))
+      .filter((rec) => rec.market && rec.commodity && Number.isFinite(rec.modalPrice));
     return new Response(
-      JSON.stringify({ ok: true, status: "live", source: "Government of India Open Data (data.gov.in / Agmarknet)", lastUpdated: new Date().toISOString(), records }),
+      JSON.stringify({
+        ok: true,
+        status: "live",
+        source: "Government of India Open Data (data.gov.in / Agmarknet)",
+        lastUpdated: new Date().toISOString(),
+        records,
+      }),
       { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=900, s-maxage=900" } }
     );
   } catch (err) {
     return new Response(
-      JSON.stringify({ ok: false, status: "unavailable", error: err instanceof Error ? err.message : "Agmarknet failed", records: [] }),
-      { status: 502, headers: { "Content-Type": "application/json; charset=utf-8" } }
+      JSON.stringify({
+        ok: false,
+        status: "unavailable",
+        source: "Government of India Open Data (data.gov.in / Agmarknet)",
+        error: err instanceof Error ? err.message : "Agmarknet failed",
+        message: "Live market yard service timed out or could not be reached. Please retry or check official CACP MSP reference rates below.",
+        records: [],
+      }),
+      { status: 502, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }
     );
   }
 };

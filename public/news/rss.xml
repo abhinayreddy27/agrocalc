@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>AgroCalc Farmer News, Schemes &amp; Advisories</title>
+    <link>https://agrocalcc.pages.dev/news</link>
+    <description>Official scheme checklists, MSP procurement norms, and seasonal crop advisories from AgroCalc.</description>
+    <language>en-IN</language>
+    <lastBuildDate>Fri, 18 Dec 2026 06:55:25 GMT</lastBuildDate>
+    <atom:link href="https://agrocalcc.pages.dev/news/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Rythu Bharosa Financial Support: Land Seeding, NPCI DBT &amp; Application Checklist</title>
+      <link>https://agrocalcc.pages.dev/news/rythu-bharosa-application-dbt-checklist</link>
+      <guid isPermaLink="true">https://agrocalcc.pages.dev/news/rythu-bharosa-application-dbt-checklist</guid>
+      <pubDate>Sun, 15 Nov 2026 00:00:00 GMT</pubDate>
+      <description>Step-by-step verification guide for Rythu Bharosa per-acre assistance: revenue passbook verification, Rythu Vedika submission, NPCI Aadhaar DBT seeding, and digital crop survey.</description>
+    </item>
+    <item>
+      <title>Telangana Crop Loan Waiver (Rythu Runa Mafi): Bank Verification &amp; Family Grievance Guide</title>
+      <link>https://agrocalcc.pages.dev/news/crop-loan-waiver-runa-mafi-grievance-steps</link>
+      <guid isPermaLink="true">https://agrocalcc.pages.dev/news/crop-loan-waiver-runa-mafi-grievance-steps</guid>
+      <pubDate>Thu, 12 Nov 2026 00:00:00 GMT</pubDate>
+      <description>Checklist for short-term crop loan waiver up to ₹2 Lakhs: verifying primary bank lists, clearing excess balance over ₹2 Lakhs, ration card family verification, and NOC release.</description>
+    </item>
+    <item>
+      <title>PM-KISAN Samman Nidhi: Resolving e-KYC, Land Seeding &amp; Aadhaar Bank Seeding Blocks</title>
+      <link>https://agrocalcc.pages.dev/news/pm-kisan-ekyc-land-seeding-verification</link>
+      <guid isPermaLink="true">https://agrocalcc.pages.dev/news/pm-kisan-ekyc-land-seeding-verification</guid>
+      <pubDate>Tue, 10 Nov 2026 00:00:00 GMT</pubDate>
+      <description>Complete guide to checking PM-KISAN Know Your Status: fixing Land Seeding (NO), Aadhaar Bank Seeding errors via NPCI, and completing OTP/facial e-KYC.</description>
+    </item>
+    <item>
+      <title>Paddy &amp; Cotton MSP Procurement: Moisture Limits (17%), Token Slots &amp; Weight Deductions</title>
+      <link>https://agrocalcc.pages.dev/news/paddy-cotton-msp-moisture-procurement-guide</link>
+      <guid isPermaLink="true">https://agrocalcc.pages.dev/news/paddy-cotton-msp-moisture-procurement-guide</guid>
+      <pubDate>Wed, 18 Nov 2026 00:00:00 GMT</pubDate>
+      <description>Prepare paddy and cotton lots for PACS / IKP / CCI procurement: optimal grain moisture under 17%, electronic kaata weighing, and checking weight-cut losses.</description>
+    </item>
+    <item>
+      <title>TSMIP Micro-Irrigation &amp; PM-KUSUM Solar Pump Subsidies: Eligibility &amp; Inspection Steps</title>
+      <link>https://agrocalcc.pages.dev/news/tsmip-drip-pm-kusum-solar-subsidy-checklist</link>
+      <guid isPermaLink="true">https://agrocalcc.pages.dev/news/tsmip-drip-pm-kusum-solar-subsidy-checklist</guid>
+      <pubDate>Sun, 08 Nov 2026 00:00:00 GMT</pubDate>
+      <description>Application stages for 80–100% TSMIP drip/sprinkler subsidy and 60% PM-KUSUM off-grid solar water pumps (3HP to 7.5HP) for Telangana farms.</description>
+    </item>
+    <item>
+      <title>[Archived Seasonal Advisory] Heavy Rain Field Drainage &amp; Grain Tarpaulin Protection Protocol</title>
+      <link>https://agrocalcc.pages.dev/news/kharif-post-harvest-rain-drainage-archive</link>
+      <guid isPermaLink="true">https://agrocalcc.pages.dev/news/kharif-post-harvest-rain-drainage-archive</guid>
+      <pubDate>Tue, 20 Oct 2026 00:00:00 GMT</pubDate>
+      <description>Archived post-harvest rain readiness protocol: grain heap covering, cotton/chilli drainage, and suspending foliar sprays during gusty winds. Check Village Weather for current alerts.</description>
+    </item>
+  </channel>
+</rss>

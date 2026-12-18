@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#064E3B">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <!-- Google Search Console Verification Tag (replace token only if Search Console issues a new one) -->
+  <meta name="google-site-verification" content="K8l1tFoEDSzVoLCaQggMmtKboqv66kL2w5XTHX-DozY">
+  <meta name="agro-ga-id" content="">
+  <meta name="agro-clarity-id" content="">
+  <meta name="agro-adsense-id" content="">
+  <title>పంట లాభం &amp; బ్రేక్-ఈవెన్ లెక్క (Crop Profit &amp; Break-Even Estimator) - ఆగ్రోక్యాల్క్</title>
+  <meta name="description" content="పెట్టుబడి ఖర్చులు, దిగుబడి ఆదాయం, నికర లాభం &amp; బ్రేక్-ఈవెన్ ధర. తెలంగాణ &amp; భారతీయ రైతుల కోసం ఉచిత ఆఫ్‌లైన్ తెలుగు కాలిక్యులేటర్.">
+  <meta name="keywords" content="crop profit calculator, Crop Profit &amp; Break-Even Estimator, పంట లాభం &amp; బ్రేక్-ఈవెన్ లెక్క, crop profit break even roi పంట లాభం, AgroCalc">
+  <meta property="og:title" content="పంట లాభం &amp; బ్రేక్-ఈవెన్ లెక్క (Crop Profit &amp; Break-Even Estimator) - ఆగ్రోక్యాల్క్">
+  <meta property="og:description" content="పెట్టుబడి ఖర్చులు, దిగుబడి ఆదాయం, నికర లాభం &amp; బ్రేక్-ఈవెన్ ధర. తెలంగాణ &amp; భారతీయ రైతుల కోసం ఉచిత ఆఫ్‌లైన్ తెలుగు కాలిక్యులేటర్.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="te_IN">
+  <meta property="og:url" content="https://agrocalcc.pages.dev/te/crop-profit-calculator">
+  <meta property="og:image" content="https://agrocalcc.pages.dev/screenshots/screenshot-wide.png">
+  <meta name="twitter:card" content="summary_large_image">
+  
+  <link rel="canonical" href="https://agrocalcc.pages.dev/te/crop-profit-calculator">
+  <link rel="alternate" type="application/rss+xml" title="AgroCalc News & Advisories RSS" href="https://agrocalcc.pages.dev/news/rss.xml">
+  <link rel="alternate" hreflang="en-IN" href="https://agrocalcc.pages.dev/crop-profit-calculator">
+  <link rel="alternate" hreflang="te-IN" href="https://agrocalcc.pages.dev/te/crop-profit-calculator">
+  <link rel="alternate" hreflang="x-default" href="https://agrocalcc.pages.dev/crop-profit-calculator">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="icon" type="image/png" href="../icons/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
+  <link rel="stylesheet" href="../css/tokens.css?v=62">
+  <link rel="stylesheet" href="../style.css?v=62">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Crop Profit & Break-Even Estimator","url":"https://agrocalcc.pages.dev/te/crop-profit-calculator","applicationCategory":"UtilitiesApplication, FinanceApplication","operatingSystem":"All","inLanguage":["en-IN","te-IN"],"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What does Break-Even Price mean for farmers?","acceptedAnswer":{"@type":"Answer","text":"Break-even price is the minimum mandi rate needed per Quintal just to recover your cultivation costs without profit or loss."}},{"@type":"Question","name":"Can I save these crop profit numbers?","acceptedAnswer":{"@type":"Answer","text":"Use Save or Save to My Farm inside AgroCalc to track multi-season income and expenses offline."}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"హోమ్","item":"https://agrocalcc.pages.dev/"},{"@type":"ListItem","position":2,"name":"టూల్స్","item":"https://agrocalcc.pages.dev/calculators"},{"@type":"ListItem","position":3,"name":"వ్యవసాయం","item":"https://agrocalcc.pages.dev/calculators/agriculture"},{"@type":"ListItem","position":4,"name":"పంట లాభం & బ్రేక్-ఈవెన్ లెక్క","item":"https://agrocalcc.pages.dev/te/crop-profit-calculator"}]}</script>
+  <script defer src="../js/rates.config.js?v=44"></script>
+  <script defer src="../js/calculator-registry.js?v=55"></script>
+  <script defer src="../js/icons.js?v=44"></script>
+  <script defer src="../app.js?v=61"></script>
+  <script defer src="../js/core.js?v=61"></script>
+  <script defer src="../js/exports.js?v=60"></script>
+  <script defer src="../js/agri-tools.js?v=44"></script>
+  <script defer src="../js/extra-tools.js?v=55"></script>
+  <script defer src="../js/price-compare.js?v=44"></script>
+  <script defer src="../js/calc-shell.js?v=61"></script>
+  <script defer src="../js/seo-widget.js?v=61"></script>
+  <script defer src="../js/telemetry.js?v=56"></script>
+</head>
+<body class="light-theme" data-seo-standalone="1" data-seo-slug="te/crop-profit-calculator" data-seo-tool="tool-crop-profit">
+  <div class="app-container">
+    <header class="app-header" id="seo-header"></header>
+    <main class="main-content">
+      <nav aria-label="Breadcrumb" style="font-size:0.84rem; margin:10px 0;"><a href="/">హోమ్</a> › <a href="/calculators">కాలిక్యులేటర్లు</a> › <a href="/calculators/agriculture">వ్యవసాయం</a> › <span>పంట లాభం &amp; బ్రేక్-ఈవెన్ లెక్క</span></nav>
+      <section class="platform-hero" style="margin-bottom:14px;">
+        <h1>పంట లాభం &amp; బ్రేక్-ఈవెన్ లెక్క (Crop Profit &amp; Break-Even Estimator)</h1>
+        <p>పెట్టుబడి ఖర్చులు, దిగుబడి ఆదాయం, నికర లాభం &amp; బ్రేక్-ఈవెన్ ధర.</p>
+      </section>
+
+      <section id="seo-app-mount" data-tool-id="tool-crop-profit" style="min-height:320px; margin-bottom:16px;">
+        <div class="tool-detail-card">
+          <h2 style="font-size:1.05rem; margin-bottom:8px;">పంట లాభం &amp; బ్రేక్-ఈవెన్ లెక్క</h2>
+          <p style="color:var(--muted); margin-bottom:12px;">పెట్టుబడి ఖర్చులు, దిగుబడి ఆదాయం, నికర లాభం &amp; బ్రేక్-ఈవెన్ ధర.</p>
+          <a href="/?tool=crop-profit" class="btn-calc-large" style="text-decoration:none;">⚡ పూర్తి కాలిక్యులేటర్ తెరవండి</a>
+        </div>
+      </section>
+
+      <section class="platform-card" style="margin-bottom:16px;">
+        <h2 style="font-size:1.05rem; margin-bottom:8px;">ఎలా ఉపయోగించాలి (How to Use)</h2>
+        <ol style="margin:0 0 12px 18px; line-height:1.65; color:var(--ink);">
+          <li>Enter cultivated acreage and itemized expenses (seed, fertilizer, pesticide, labour, irrigation &amp; rent).</li>
+          <li>Enter expected harvest yield in Quintals and market selling price per Quintal.</li>
+          <li>Check Net Profit, Profit per Acre, Break-Even Price, and ROI %.</li>
+        </ol>
+        <h2 style="font-size:1.05rem; margin-bottom:8px;">గణిత సూత్రం & ఉదాహరణ</h2>
+        <div class="formula-explain-box" style="margin-bottom:10px;"><strong>సూత్రం:</strong> Net Profit = (Yield × Price) - Total Costs. Break-Even Price = Total Costs / Expected Yield. • Source: AgroCalc Farm Economics Standard</div>
+        <div class="weather-advisory-box"><strong>ఉదాహరణ:</strong> 2 Acres cotton costing ₹48,000 total yielding 20 Quintals sold at ₹7,400/Qtl -&gt; Revenue ₹1,48,000, Net Profit ₹1,00,000 (₹50,000/acre), Break-Even ₹2,400/Qtl.</div>
+        <div class="surface-subtle" style="padding:12px; margin-top:10px;"><strong>తెలుగు వివరణ (Telugu Guide):</strong><p style="margin-top:4px; color:var(--muted);">పెట్టుబడి ఖర్చులు, దిగుబడి ఆదాయం, నికర లాభం &amp; బ్రేక్-ఈవెన్ ధర.</p></div>
+      </section>
+
+      <section class="platform-card" style="margin-bottom:16px;">
+        <h2 style="font-size:1.05rem; margin-bottom:10px;">తరచుగా అడిగే ప్రశ్నలు (FAQs)</h2>
+        <div style="display:grid; gap:10px;">
+          <div class="surface-subtle" style="padding:12px;"><strong>What does Break-Even Price mean for farmers?</strong><p style="margin-top:4px; color:var(--muted); font-size:0.88rem;">Break-even price is the minimum mandi rate needed per Quintal just to recover your cultivation costs without profit or loss.</p></div><div class="surface-subtle" style="padding:12px;"><strong>Can I save these crop profit numbers?</strong><p style="margin-top:4px; color:var(--muted); font-size:0.88rem;">Use Save or Save to My Farm inside AgroCalc to track multi-season income and expenses offline.</p></div>
+        </div>
+      </section>
+
+      <section class="related-tools-strip">
+        <div style="font-size:0.82rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; margin-bottom:8px;">సంబంధిత కాలిక్యులేటర్లు</div>
+        <div class="related-tools-row" id="seo-related-links">
+          <a href="/calculators" class="cat-filter-chip">అన్ని 110 టూల్స్</a>
+          <a href="/calculators/agriculture" class="cat-filter-chip">వ్యవసాయం</a>
+          <a href="/fertilizer-calculator" class="cat-filter-chip">ఎరువుల ఎన్‌పీకే (NPK) మోతాదు</a><a href="/spray-pump-dosage-calculator" class="cat-filter-chip">పురుగుమందు మోతాదు &amp; స్ప్రే పంపులు</a><a href="/paddy-calculator" class="cat-filter-chip">తెలంగాణ వరి &amp; రైస్ మిల్లు దిగుబడి</a><a href="/grain-kata-calculator" class="cat-filter-chip">వరి ధాన్యం కాటా, తేమ తగ్గింపు &amp; హమాలీ</a><a href="/mirchi-kaata" class="cat-filter-chip">పత్తి &amp; మిర్చి మార్కెట్ కాటా తరుగు</a>
+          
+          <a href="/crop-profit-calculator" class="cat-filter-chip">English Version</a>
+        </div>
+      </section>
+    </main>
+    <footer class="app-footer" id="seo-footer"></footer>
+  </div>
+</body>
+</html>

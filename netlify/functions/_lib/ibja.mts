@@ -52,8 +52,21 @@ export function getKolkataNow(now = new Date()) {
   };
 }
 
+export function getConfiguredBullionProvider() {
+  const url = readEnv("BULLION_PROVIDER_URL") || readEnv("IBJA_API_URL");
+  const key = readEnv("BULLION_API_KEY") || readEnv("IBJA_API_KEY");
+  const name = readEnv("BULLION_PROVIDER_NAME") || "Configured Bullion Provider";
+  const authHeader = readEnv("BULLION_AUTH_HEADER") || readEnv("IBJA_AUTH_HEADER") || "x-api-key";
+  const authScheme = readEnv("BULLION_AUTH_SCHEME") || readEnv("IBJA_AUTH_SCHEME") || "";
+  return { url, key, name, authHeader, authScheme, configured: Boolean(url && key) };
+}
+
 export function isIbjaConfigured(): boolean {
-  return Boolean(readEnv("IBJA_API_URL") && readEnv("IBJA_API_KEY"));
+  return getConfiguredBullionProvider().configured;
+}
+
+export function isPublicBullionFallbackAllowed(): boolean {
+  return readEnv("ALLOW_PUBLIC_BULLION_FALLBACK") === "1";
 }
 
 function toPositiveNumber(val: unknown): number | null {
@@ -78,7 +91,7 @@ function normalizeRateDate(rawDate: unknown, fallbackDate: string): string {
 }
 
 /**
- * Normalizes official IBJA API JSON responses into strict validated records.
+ * Normalizes bullion API JSON responses into strict validated records.
  * Supports:
  *  1. Documented IBJA JSON blueprint: { status, date, rates: { gold_999: { am_price, pm_price }, ... } }
  *  2. Flat/array IBJA formats: [{ date/RateDate, session/Type, gold_999/Gold999, ... }]
@@ -183,10 +196,11 @@ export async function syncIbjaRates(
   triggerType: "scheduled" | "manual" | "on_demand"
 ) {
   const kolkata = getKolkataNow();
-  const apiUrl = readEnv("IBJA_API_URL");
-  const apiKey = readEnv("IBJA_API_KEY");
-  const authHeader = readEnv("IBJA_AUTH_HEADER") || "x-api-key";
-  const authScheme = readEnv("IBJA_AUTH_SCHEME");
+  const provider = getConfiguredBullionProvider();
+  const apiUrl = provider.url;
+  const apiKey = provider.key;
+  const authHeader = provider.authHeader;
+  const authScheme = provider.authScheme;
 
   const logAttempt = async (ok: boolean, statusCode: number | null, upserted: number, message: string) => {
     if (!db) return;
@@ -199,7 +213,18 @@ export async function syncIbjaRates(
   };
 
   if (!apiUrl || !apiKey) {
-    // Fallback to public https://www.ibjarates.com/ HTML benchmark when paid JSON API is not configured
+    if (!isPublicBullionFallbackAllowed()) {
+      const msg = "Licensed bullion provider API is not configured (ALLOW_PUBLIC_BULLION_FALLBACK is disabled).";
+      await logAttempt(false, 200, 0, msg);
+      return {
+        ok: false,
+        status: "unconfigured" as const,
+        isMarketClosed: kolkata.isMarketClosed,
+        kolkataDate: kolkata.dateStr,
+        upserted: 0,
+        message: msg,
+      };
+    }
     try {
       const publicData = await fetchPublicIbjaWebsite();
       const normalized = publicData.todayRows;
@@ -234,7 +259,7 @@ export async function syncIbjaRates(
         }
       }
 
-      const msg = `Synced ${normalized.length} verified IBJA rates from ibjarates.com for ${normalized[0].rateDate}.`;
+      const msg = `Synced ${normalized.length} published bullion reference rates for ${normalized[0].rateDate}.`;
       await logAttempt(true, 200, upserted, msg);
       return {
         ok: true,
@@ -310,7 +335,7 @@ export async function syncIbjaRates(
       }
     }
 
-    const msg = `Synced ${upserted} verified IBJA bullion rate rows for ${normalized[0].rateDate}.`;
+    const msg = `Synced ${upserted} published bullion rate rows for ${normalized[0].rateDate}.`;
     await logAttempt(true, res.status, upserted, msg);
     return {
       ok: true,
@@ -602,6 +627,103 @@ export async function fetchPublicIbjaWebsite(now = new Date()): Promise<PublicIb
     }
     const html = await res.text();
     return parseIbjaWebsiteHtml(html, now);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+const TROY_OZ_IN_GRAMS = 31.1034768;
+
+export interface SpotBullionResult {
+  ok: boolean;
+  rateDate: string;
+  publishedAt: string;
+  source: string;
+  usdInr: number;
+  xauUsd: number;
+  xagUsd: number | null;
+  rates: Array<{
+    id: number;
+    metal: "gold" | "silver";
+    purity: "999" | "995" | "916" | "750" | "585";
+    rate: number;
+    unit: "10g" | "1kg";
+    session: "SPOT";
+    rateDate: string;
+    publishedAt: string;
+    fetchedAt: string;
+    source: string;
+    verified: boolean;
+    provenance: "indicative";
+  }>;
+}
+
+export async function fetchSpotBullionReference(now = new Date()): Promise<SpotBullionResult | null> {
+  if (readEnv("DISABLE_SPOT_FALLBACK") === "1") return null;
+  const kolkata = getKolkataNow(now);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7500);
+  try {
+    const [auRes, agRes, fxRes] = await Promise.all([
+      fetch("https://api.gold-api.com/price/XAU", { headers: { Accept: "application/json" }, signal: controller.signal }),
+      fetch("https://api.gold-api.com/price/XAG", { headers: { Accept: "application/json" }, signal: controller.signal }).catch(() => null),
+      fetch("https://open.er-api.com/v6/latest/USD", { headers: { Accept: "application/json" }, signal: controller.signal }),
+    ]);
+    if (!auRes.ok || !fxRes.ok) return null;
+    const au = (await auRes.json()) as { price?: number; updatedAt?: string };
+    const fx = (await fxRes.json()) as { rates?: { INR?: number } };
+    const ag = agRes && agRes.ok ? ((await agRes.json()) as { price?: number }) : null;
+
+    const xauUsd = Number(au?.price);
+    const usdInr = Number(fx?.rates?.INR);
+    const xagUsd = ag && Number.isFinite(Number(ag.price)) && Number(ag.price) > 0 ? Number(ag.price) : null;
+    if (!Number.isFinite(xauUsd) || xauUsd <= 0 || !Number.isFinite(usdInr) || usdInr <= 0) return null;
+
+    const publishedAt =
+      typeof au?.updatedAt === "string" && !isNaN(Date.parse(au.updatedAt))
+        ? new Date(au.updatedAt).toISOString()
+        : now.toISOString();
+    const fetchedAt = now.toISOString();
+    const goldPerGramPure = (xauUsd / TROY_OZ_IN_GRAMS) * usdInr;
+    const source = "Gold-API.com (Intl. Spot) + ExchangeRate-API (USD/INR)";
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+
+    const rates: SpotBullionResult["rates"] = [
+      { id: 1, metal: "gold", purity: "999", rate: round2(goldPerGramPure * 10), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
+      { id: 2, metal: "gold", purity: "995", rate: round2(goldPerGramPure * 10 * (995 / 999)), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
+      { id: 3, metal: "gold", purity: "916", rate: round2(goldPerGramPure * 10 * (916 / 999)), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
+      { id: 4, metal: "gold", purity: "750", rate: round2(goldPerGramPure * 10 * (750 / 999)), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
+      { id: 5, metal: "gold", purity: "585", rate: round2(goldPerGramPure * 10 * (585 / 999)), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
+    ];
+    if (xagUsd !== null) {
+      const silverPerKg = ((xagUsd / TROY_OZ_IN_GRAMS) * usdInr) * 1000;
+      rates.push({
+        id: 6,
+        metal: "silver",
+        purity: "999",
+        rate: round2(silverPerKg),
+        unit: "1kg",
+        session: "SPOT",
+        rateDate: kolkata.dateStr,
+        publishedAt,
+        fetchedAt,
+        source,
+        verified: true,
+        provenance: "indicative",
+      });
+    }
+    return {
+      ok: true,
+      rateDate: kolkata.dateStr,
+      publishedAt,
+      source,
+      usdInr,
+      xauUsd,
+      xagUsd,
+      rates,
+    };
+  } catch {
+    return null;
   } finally {
     clearTimeout(timeout);
   }
