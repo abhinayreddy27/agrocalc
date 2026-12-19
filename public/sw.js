@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agrocalc-v66';
+const CACHE_NAME = 'agrocalc-v67';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -7,9 +7,9 @@ const STATIC_ASSETS = [
   './style.css',
   './style.css?v=64',
   './js/seo-routes.js?v=62',
-  './js/market-store.js?v=60',
+  './js/market-store.js?v=67',
   './js/features-v4.js?v=64',
-  './app.js?v=66',
+  './app.js?v=67',
   './manifest.json',
   './favicon.png',
   './icons/logo.png',
@@ -33,7 +33,7 @@ const STATIC_ASSETS = [
   './js/farm-manager.js?v=60',
   './js/disease-schemes.js?v=53',
   './js/admin-panel.js?v=44',
-  './js/bullion.js?v=64',
+  './js/bullion.js?v=67',
   './js/platform.js?v=62',
   './js/calc-shell.js?v=64',
   './js/telemetry.js?v=56',
