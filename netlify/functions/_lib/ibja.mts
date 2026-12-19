@@ -633,6 +633,8 @@ export async function fetchPublicIbjaWebsite(now = new Date()): Promise<PublicIb
 }
 
 const TROY_OZ_IN_GRAMS = 31.1034768;
+// India Union Budget FY24-25 statutory import duty factor on gold & silver (5% BCD + 1% AIDC = 6%)
+const INDIA_CUSTOMS_DUTY_FACTOR = 1.06;
 
 export interface SpotBullionResult {
   ok: boolean;
@@ -642,11 +644,15 @@ export interface SpotBullionResult {
   usdInr: number;
   xauUsd: number;
   xagUsd: number | null;
+  indiaCustomsDutyPct: number;
   rates: Array<{
     id: number;
     metal: "gold" | "silver";
     purity: "999" | "995" | "916" | "750" | "585";
     rate: number;
+    rawSpotRate: number;
+    indiaLandedRate: number;
+    indiaRetailEstRate: number;
     unit: "10g" | "1kg";
     session: "SPOT";
     rateDate: string;
@@ -658,18 +664,32 @@ export interface SpotBullionResult {
   }>;
 }
 
+async function fetchJsonWithTimeout(url: string, timeoutMs: number, retries = 0): Promise<Response | null> {
+  for (let i = 0; i <= retries; i++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
+      if (res.ok) return res;
+    } catch {
+      // Retry on transient timeout/network error when retries remain
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
 export async function fetchSpotBullionReference(now = new Date()): Promise<SpotBullionResult | null> {
   if (readEnv("DISABLE_SPOT_FALLBACK") === "1") return null;
   const kolkata = getKolkataNow(now);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 7500);
   try {
     const [auRes, agRes, fxRes] = await Promise.all([
-      fetch("https://api.gold-api.com/price/XAU", { headers: { Accept: "application/json" }, signal: controller.signal }),
-      fetch("https://api.gold-api.com/price/XAG", { headers: { Accept: "application/json" }, signal: controller.signal }).catch(() => null),
-      fetch("https://open.er-api.com/v6/latest/USD", { headers: { Accept: "application/json" }, signal: controller.signal }),
+      fetchJsonWithTimeout("https://api.gold-api.com/price/XAU", 7000, 1),
+      fetchJsonWithTimeout("https://api.gold-api.com/price/XAG", 6500, 1),
+      fetchJsonWithTimeout("https://open.er-api.com/v6/latest/USD", 7000, 1),
     ]);
-    if (!auRes.ok || !fxRes.ok) return null;
+    if (!auRes || !auRes.ok || !fxRes || !fxRes.ok) return null;
     const au = (await auRes.json()) as { price?: number; updatedAt?: string };
     const fx = (await fxRes.json()) as { rates?: { INR?: number } };
     const ag = agRes && agRes.ok ? ((await agRes.json()) as { price?: number }) : null;
@@ -687,21 +707,49 @@ export async function fetchSpotBullionReference(now = new Date()): Promise<SpotB
     const goldPerGramPure = (xauUsd / TROY_OZ_IN_GRAMS) * usdInr;
     const source = "Gold-API.com (Intl. Spot) + ExchangeRate-API (USD/INR)";
     const round2 = (n: number) => Math.round(n * 100) / 100;
+    const makeGoldRow = (id: number, purity: "999" | "995" | "916" | "750" | "585", ratio: number) => {
+      const rawSpotRate = round2(goldPerGramPure * 10 * ratio);
+      const indiaLandedRate = round2(rawSpotRate * INDIA_CUSTOMS_DUTY_FACTOR);
+      const indiaRetailEstRate = round2(indiaLandedRate * 1.03);
+      return {
+        id,
+        metal: "gold" as const,
+        purity,
+        rate: rawSpotRate,
+        rawSpotRate,
+        indiaLandedRate,
+        indiaRetailEstRate,
+        unit: "10g" as const,
+        session: "SPOT" as const,
+        rateDate: kolkata.dateStr,
+        publishedAt,
+        fetchedAt,
+        source,
+        verified: true,
+        provenance: "indicative" as const,
+      };
+    };
 
     const rates: SpotBullionResult["rates"] = [
-      { id: 1, metal: "gold", purity: "999", rate: round2(goldPerGramPure * 10), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
-      { id: 2, metal: "gold", purity: "995", rate: round2(goldPerGramPure * 10 * (995 / 999)), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
-      { id: 3, metal: "gold", purity: "916", rate: round2(goldPerGramPure * 10 * (916 / 999)), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
-      { id: 4, metal: "gold", purity: "750", rate: round2(goldPerGramPure * 10 * (750 / 999)), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
-      { id: 5, metal: "gold", purity: "585", rate: round2(goldPerGramPure * 10 * (585 / 999)), unit: "10g", session: "SPOT", rateDate: kolkata.dateStr, publishedAt, fetchedAt, source, verified: true, provenance: "indicative" },
+      makeGoldRow(1, "999", 1),
+      makeGoldRow(2, "995", 995 / 999),
+      makeGoldRow(3, "916", 916 / 999),
+      makeGoldRow(4, "750", 750 / 999),
+      makeGoldRow(5, "585", 585 / 999),
     ];
     if (xagUsd !== null) {
       const silverPerKg = ((xagUsd / TROY_OZ_IN_GRAMS) * usdInr) * 1000;
+      const rawSpotRate = round2(silverPerKg);
+      const indiaLandedRate = round2(rawSpotRate * INDIA_CUSTOMS_DUTY_FACTOR);
+      const indiaRetailEstRate = round2(indiaLandedRate * 1.03);
       rates.push({
         id: 6,
         metal: "silver",
         purity: "999",
-        rate: round2(silverPerKg),
+        rate: rawSpotRate,
+        rawSpotRate,
+        indiaLandedRate,
+        indiaRetailEstRate,
         unit: "1kg",
         session: "SPOT",
         rateDate: kolkata.dateStr,
@@ -720,11 +768,10 @@ export async function fetchSpotBullionReference(now = new Date()): Promise<SpotB
       usdInr,
       xauUsd,
       xagUsd,
+      indiaCustomsDutyPct: 6,
       rates,
     };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timeout);
   }
 }

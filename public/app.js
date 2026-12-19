@@ -1049,10 +1049,17 @@ async function fetchLiveRates(manual = false) {
         const g916 = findR('gold', '916');
         const g750 = findR('gold', '750');
         const s999 = findR('silver', '999');
-        if (g999) LIVE_RATES.gold_24k_10g = g999.rate;
-        if (g916) LIVE_RATES.gold_22k_10g = g916.rate;
-        if (g750) LIVE_RATES.gold_18k_10g = g750.rate;
-        if (s999) LIVE_RATES.silver_1kg = s999.rate;
+        const eff = (row) => {
+          if (!row) return null;
+          if ((row.session === 'SPOT' || row.provenance === 'indicative') && Number.isFinite(Number(row.indiaLandedRate)) && Number(row.indiaLandedRate) > 0) {
+            return Number(row.indiaLandedRate);
+          }
+          return row.rate;
+        };
+        if (g999) LIVE_RATES.gold_24k_10g = eff(g999);
+        if (g916) LIVE_RATES.gold_22k_10g = eff(g916);
+        if (g750) LIVE_RATES.gold_18k_10g = eff(g750);
+        if (s999) LIVE_RATES.silver_1kg = eff(s999);
         LIVE_RATES.bullionStatus = ibja.status === 'verified' ? 'verified' : (ibja.status === 'spot_indicative' || ibja.provenance === 'indicative') ? 'indicative' : 'cached';
         LIVE_RATES.bullionFetchedAt = ibja.lastPublishedAt || ibja.lastFetchedAt || null;
         LIVE_RATES.bullionSource = `${ibja.source || 'Benchmark Reference'} (${ibja.activeSession || ''} ${ibja.rateDate || ''})`;
@@ -1063,7 +1070,7 @@ async function fetchLiveRates(manual = false) {
     } else {
       const [ratesOutcome, ibjaOutcome] = await Promise.allSettled([
         fetchWithTimeoutAndRetry('/api/rates', 6000, 1),
-        fetchWithTimeoutAndRetry('/api/bullion/latest', 6000, 1)
+        fetchWithTimeoutAndRetry('/api/bullion/latest?live=1', 6000, 1)
       ]);
       if (ratesOutcome.status === 'fulfilled' && ratesOutcome.value.ok) {
         const payload = await ratesOutcome.value.json();
@@ -1078,7 +1085,7 @@ async function fetchLiveRates(manual = false) {
         const ibja = await ibjaOutcome.value.json();
         if (ibja?.ok && Array.isArray(ibja.rates) && ibja.rates.length > 0) {
           const g999 = ibja.rates.find((r) => r.metal === 'gold' && r.purity === '999' && r.verified);
-          if (g999) LIVE_RATES.gold_24k_10g = g999.rate;
+          if (g999) LIVE_RATES.gold_24k_10g = g999.indiaLandedRate ?? g999.rate;
           LIVE_RATES.bullionStatus = ibja.status === 'verified' ? 'verified' : (ibja.status === 'spot_indicative' || ibja.provenance === 'indicative') ? 'indicative' : 'cached';
         }
       }

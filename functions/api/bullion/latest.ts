@@ -147,6 +147,7 @@ export const onRequestGet = async (context: { request: Request }) => {
   if (allowLive) {
     const spot = await fetchSpotBullionReference();
     if (spot && spot.ok && spot.rates.length > 0) {
+      const hasSilver = spot.rates.some((r) => r.metal === "silver");
       return new Response(
         JSON.stringify({
           ok: true,
@@ -162,17 +163,20 @@ export const onRequestGet = async (context: { request: Request }) => {
           isWeekend: false,
           isHoliday: false,
           isMarketClosed: false,
+          indiaMarketClosed: kolkata.isMarketClosed,
+          indiaCustomsDutyPct: spot.indiaCustomsDutyPct,
           lastPublishedAt: spot.publishedAt,
           lastFetchedAt: new Date().toISOString(),
           source: spot.source,
-          disclaimer: "Indicative international spot rates converted via USD/INR (excl. Indian import duty, 3% GST & local dealer premium). AgroCalc is independent and not affiliated with IBJA.",
+          disclaimer:
+            "Est. India landed rates apply India's 6% customs duty on Gold-API.com international spot converted via USD/INR (excl. 3% GST & local dealer making charges). Raw spot is shown in details. AgroCalc is independent and not affiliated with IBJA.",
           rates: spot.rates,
         }),
         {
           status: 200,
           headers: {
             "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600",
+            "Cache-Control": hasSilver ? "public, s-maxage=900, stale-while-revalidate=3600" : "public, s-maxage=60, stale-while-revalidate=300",
           },
         }
       );

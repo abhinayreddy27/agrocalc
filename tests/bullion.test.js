@@ -155,8 +155,9 @@ async function run() {
     assert.strictEqual(cfSpotJson.activeSession, 'SPOT');
     assert.ok(cfSpotJson.source.includes('Gold-API.com'), 'Must attribute spot reference source');
     const spot999 = cfSpotJson.rates.find((r) => r.metal === 'gold' && r.purity === '999');
-    // 3600 / 31.1034768 * 90 * 10 = 104168.42
+    // 3600 / 31.1034768 * 90 * 10 = 104168.42; India landed (+6% customs duty) = 110418.53
     assert.strictEqual(spot999.rate, 104168.42, 'Spot XAU to 10g INR conversion mismatch');
+    assert.strictEqual(spot999.indiaLandedRate, 110418.53, 'India landed +6% customs duty adjustment mismatch');
     console.log('✓ Licensed provider & automatic free-commercial Spot Reference INR fallback verified');
 
     // 5. Admin bullion auth & RBAC checks

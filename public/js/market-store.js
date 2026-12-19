@@ -189,6 +189,43 @@
           if (res.ok) {
             const data = await res.json();
             if (data && data.ok && Array.isArray(data.rates) && data.rates.length > 0) {
+              // Ensure Silver 999 isn't missing due to an intermittent XAG glitch
+              if (!data.rates.some((r) => r.metal === 'silver' && r.purity === '999')) {
+                const prevSilver = (lsGet(KEYS.bullion)?.rates || []).find((r) => r.metal === 'silver' && r.purity === '999');
+                try {
+                  const [agRes, fxData] = await Promise.all([
+                    fetchJson('https://api.gold-api.com/price/XAG', 5000, 0).catch(() => null),
+                    fetchForex(false)
+                  ]);
+                  const ag = agRes && agRes.ok ? await agRes.json() : null;
+                  const xagUsd = Number(ag?.price);
+                  const usdInr = Number(fxData?.rates?.INR);
+                  if (Number.isFinite(xagUsd) && xagUsd > 0 && Number.isFinite(usdInr) && usdInr > 0) {
+                    const round2 = (n) => Math.round(n * 100) / 100;
+                    const rawS = round2(((xagUsd / 31.1034768) * usdInr) * 1000);
+                    const landedS = round2(rawS * 1.06);
+                    data.rates.push({
+                      id: 6,
+                      metal: 'silver',
+                      purity: '999',
+                      rate: rawS,
+                      rawSpotRate: rawS,
+                      indiaLandedRate: landedS,
+                      indiaRetailEstRate: round2(landedS * 1.03),
+                      unit: '1kg',
+                      session: 'SPOT',
+                      rateDate: data.rateDate,
+                      publishedAt: ag?.updatedAt || data.lastPublishedAt,
+                      verified: true,
+                      provenance: 'indicative'
+                    });
+                  } else if (prevSilver) {
+                    data.rates.push({ ...prevSilver, provenance: 'cached' });
+                  }
+                } catch {
+                  if (prevSilver) data.rates.push({ ...prevSilver, provenance: 'cached' });
+                }
+              }
               const provenance = data.provenance || (data.status === 'verified' ? 'published' : data.status === 'spot_indicative' ? 'indicative' : 'cached');
               const stamped = {
                 ...data,
@@ -223,22 +260,33 @@
             const todayIso = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
             const pubAt = au?.updatedAt || new Date().toISOString();
             const src = 'Gold-API.com (Intl. Spot) + ExchangeRate-API (USD/INR)';
+            const mkG = (id, purity, ratio) => {
+              const raw = round2(perG24 * 10 * ratio);
+              const landed = round2(raw * 1.06);
+              return { id, metal: 'gold', purity, rate: raw, rawSpotRate: raw, indiaLandedRate: landed, indiaRetailEstRate: round2(landed * 1.03), unit: '10g', session: 'SPOT', rateDate: todayIso, publishedAt: pubAt, verified: true, provenance: 'indicative' };
+            };
             const rates = [
-              { id: 1, metal: 'gold', purity: '999', rate: round2(perG24 * 10), unit: '10g', session: 'SPOT', rateDate: todayIso, publishedAt: pubAt, verified: true, provenance: 'indicative' },
-              { id: 2, metal: 'gold', purity: '995', rate: round2(perG24 * 10 * (995 / 999)), unit: '10g', session: 'SPOT', rateDate: todayIso, publishedAt: pubAt, verified: true, provenance: 'indicative' },
-              { id: 3, metal: 'gold', purity: '916', rate: round2(perG24 * 10 * (916 / 999)), unit: '10g', session: 'SPOT', rateDate: todayIso, publishedAt: pubAt, verified: true, provenance: 'indicative' },
-              { id: 4, metal: 'gold', purity: '750', rate: round2(perG24 * 10 * (750 / 999)), unit: '10g', session: 'SPOT', rateDate: todayIso, publishedAt: pubAt, verified: true, provenance: 'indicative' },
-              { id: 5, metal: 'gold', purity: '585', rate: round2(perG24 * 10 * (585 / 999)), unit: '10g', session: 'SPOT', rateDate: todayIso, publishedAt: pubAt, verified: true, provenance: 'indicative' }
+              mkG(1, '999', 1),
+              mkG(2, '995', 995 / 999),
+              mkG(3, '916', 916 / 999),
+              mkG(4, '750', 750 / 999),
+              mkG(5, '585', 585 / 999)
             ];
             const xagUsd = Number(ag?.price);
             if (Number.isFinite(xagUsd) && xagUsd > 0) {
-              rates.push({ id: 6, metal: 'silver', purity: '999', rate: round2(((xagUsd / 31.1034768) * usdInr) * 1000), unit: '1kg', session: 'SPOT', rateDate: todayIso, publishedAt: pubAt, verified: true, provenance: 'indicative' });
+              const rawS = round2(((xagUsd / 31.1034768) * usdInr) * 1000);
+              const landedS = round2(rawS * 1.06);
+              rates.push({ id: 6, metal: 'silver', purity: '999', rate: rawS, rawSpotRate: rawS, indiaLandedRate: landedS, indiaRetailEstRate: round2(landedS * 1.03), unit: '1kg', session: 'SPOT', rateDate: todayIso, publishedAt: pubAt, verified: true, provenance: 'indicative' });
+            } else {
+              const prevSilver = (lsGet(KEYS.bullion)?.rates || []).find((r) => r.metal === 'silver' && r.purity === '999');
+              if (prevSilver) rates.push({ ...prevSilver, provenance: 'cached' });
             }
             const spotOut = {
               ok: true,
               status: 'spot_indicative',
               provenance: 'indicative',
               rateType: 'spot_reference',
+              indiaCustomsDutyPct: 6,
               rateDate: todayIso,
               activeSession: 'SPOT',
               lastPublishedAt: pubAt,

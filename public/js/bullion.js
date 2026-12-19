@@ -202,22 +202,35 @@
     };
   }
 
+  function effectiveRateValue(row) {
+    if (!row) return null;
+    if ((row.session === 'SPOT' || row.provenance === 'indicative') && Number.isFinite(Number(row.indiaLandedRate)) && Number(row.indiaLandedRate) > 0) {
+      return Number(row.indiaLandedRate);
+    }
+    return Number.isFinite(Number(row.rate)) ? Number(row.rate) : null;
+  }
+
   function detectMarketStatus(data) {
     const kolkata = getKolkataClock();
     const rateDate = data?.rateDate || '';
-    const isWeekend = Boolean(data?.isWeekend || kolkata.isWeekend);
-    const isHoliday = Boolean(
-      data?.holidayType === 'holiday' ||
-      data?.isHoliday ||
-      (!isWeekend && rateDate && rateDate < kolkata.dateStr && kolkata.hour >= 13)
-    );
-    const isPreMarket = Boolean(
-      !isWeekend && !isHoliday && (data?.holidayType === 'pre_market' || (rateDate && rateDate < kolkata.dateStr))
-    );
+    const isSpotLive = Boolean(data?.activeSession === 'SPOT' || data?.rateType === 'spot_reference');
+    const isWeekend = isSpotLive ? false : Boolean(data?.isWeekend || kolkata.isWeekend);
+    const isHoliday = isSpotLive
+      ? false
+      : Boolean(
+          data?.holidayType === 'holiday' ||
+          data?.isHoliday ||
+          (!isWeekend && rateDate && rateDate < kolkata.dateStr && kolkata.hour >= 13)
+        );
+    const isPreMarket = isSpotLive
+      ? false
+      : Boolean(!isWeekend && !isHoliday && (data?.holidayType === 'pre_market' || (rateDate && rateDate < kolkata.dateStr)));
     return {
       kolkataDate: kolkata.dateStr,
       weekday: kolkata.weekday,
       rateDate,
+      isSpotLive,
+      indiaMarketClosed: Boolean(data?.indiaMarketClosed || kolkata.isWeekend),
       isWeekend,
       isHoliday,
       isPreMarket,
@@ -227,9 +240,10 @@
   }
 
   function ratePerGramFromRow(row) {
-    if (!row || !Number.isFinite(Number(row.rate))) return null;
+    const val = effectiveRateValue(row);
+    if (val === null) return null;
     const baseGrams = row.unit === '1kg' || (row.metal === 'silver' && !row.unit) ? 1000 : 10;
-    return Number(row.rate) / baseGrams;
+    return val / baseGrams;
   }
 
   function scaleRateForUnit(row, targetUnitKey) {
@@ -495,7 +509,11 @@
     const shortRateDate = formatShortDate(data.rateDate);
 
     if (badge) {
-      badge.textContent = market.isHoliday ? (isTe ? 'గత పనిదినం' : 'Last Trading Day') : provInfo.label;
+      if (market.isSpotLive) {
+        badge.textContent = isTe ? 'భారత అంచనా (+6% సుంకం)' : 'Est. India (+6% Duty)';
+      } else {
+        badge.textContent = market.isHoliday ? (isTe ? 'గత పనిదినం' : 'Last Trading Day') : provInfo.label;
+      }
     }
     if (sessEl) {
       if (market.type === 'weekend' || market.type === 'holiday') {
@@ -510,7 +528,7 @@
           : `Last Close (${shortRateDate})`;
       } else if (data.activeSession === 'SPOT' || data.rateType === 'spot_reference') {
         sessEl.classList.remove('holiday-pill');
-        sessEl.textContent = isTe ? 'లైవ్ స్పాట్ (అంచనా)' : 'Live Intl. Spot';
+        sessEl.textContent = isTe ? 'లైవ్ స్పాట్' : 'Live Intl. Spot';
       } else {
         sessEl.classList.remove('holiday-pill');
         sessEl.textContent = `${data.activeSession} Session`;
@@ -520,23 +538,26 @@
       const shortIst = formatIstDateTime(data.lastPublishedAt);
       if (market.type === 'weekend' || market.type === 'holiday') {
         dateEl.textContent = isTe ? `మార్కెట్ సెలవు • ${shortRateDate}` : `Market Holiday • ${shortRateDate}`;
-      } else if (data.activeSession === 'SPOT' || data.rateType === 'spot_reference') {
-        dateEl.textContent = shortIst || shortRateDate;
+      } else if (market.isSpotLive && market.indiaMarketClosed) {
+        dateEl.textContent = isTe ? `${shortRateDate} • IBJA వారాంతం` : `${shortRateDate} • IBJA Weekend`;
       } else {
         dateEl.textContent = shortIst || shortRateDate;
       }
     }
     if (srcDetailEl) {
-      const per22 = gold916 ? formatInr(gold916.rate / 10) : '—';
+      const eff999 = effectiveRateValue(gold999);
+      const eff22 = effectiveRateValue(gold916);
+      const per22 = eff22 ? formatInr(eff22 / 10) : '—';
+      const raw999 = gold999?.rawSpotRate ? formatInr(gold999.rawSpotRate) : null;
       if (market.type === 'weekend' || market.type === 'holiday') {
         const reasonEn = market.type === 'weekend' ? `Weekend (${market.weekday})` : 'Market Holiday';
         srcDetailEl.textContent = isTe
           ? `మూలం: ${esc(data.source || 'Benchmark')} • ${reasonEn} — ${shortRateDate} (${data.activeSession}) రేట్లు చూపబడుతున్నాయి.`
-          : `Source: ${esc(data.source || 'Benchmark')} • ${reasonEn}. Showing previous trading session (${shortRateDate}, ${data.activeSession}). Excl. import duty & 3% GST.`;
+          : `Source: ${esc(data.source || 'Benchmark')} • ${reasonEn}. Showing previous trading session (${shortRateDate}, ${data.activeSession}). Excl. 3% GST.`;
       } else if (data.activeSession === 'SPOT' || data.rateType === 'spot_reference') {
         srcDetailEl.textContent = isTe
-          ? `మూలం: ${esc(data.source || 'Spot Feed')} • 22K సూచన: ${per22}/g (దిగుమతి సుంకం & 3% GST అదనం).`
-          : `Source: ${esc(data.source || 'Spot Feed')} • Reference 22K rate: ${per22}/g. Figures exclude local jeweller making charges, import duty adjustments, and 3% GST.`;
+          ? `మూలం: ${esc(data.source || 'Spot Feed')} • భారత అంచనా (+6% దిగుమతి సుంకం, 3% GST అదనం): 22K ${per22}/g${raw999 ? ` (రా స్పాట్ 24K: ${raw999}/10g)` : ''}.`
+          : `Source: ${esc(data.source || 'Spot Feed')} • Est. India pre-GST price (+6% customs duty on Intl. Spot): 22K ${per22}/g${raw999 ? `, Raw Spot 24K: ${raw999}/10g` : ''}. Excl. making charges & 3% GST.`;
       } else {
         srcDetailEl.textContent = isTe
           ? `మూలం: ${esc(data.source || 'Benchmark Feed')} • ${shortRateDate} (${formatIstDateTime(data.lastPublishedAt)}).`
@@ -548,23 +569,26 @@
       if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
       return '₹' + Math.round(Number(n)).toLocaleString('en-IN');
     };
-    if (gold999 && gVal) {
-      gVal.textContent = formatHomeInr(gold999.rate);
-      if (gDiff) gDiff.innerHTML = `${formatHomeInr(gold999.rate / 10)}/g`;
+    const g999Eff = effectiveRateValue(gold999);
+    const g916Eff = effectiveRateValue(gold916);
+    const s999Eff = effectiveRateValue(silver999);
+    if (g999Eff !== null && gVal) {
+      gVal.textContent = formatHomeInr(g999Eff);
+      if (gDiff) gDiff.innerHTML = `${formatHomeInr(g999Eff / 10)}/g`;
     } else if (gVal) {
       gVal.textContent = 'Not Published';
     }
 
-    if (gold916 && g916Val) {
-      g916Val.textContent = formatHomeInr(gold916.rate);
-      if (g916Diff) g916Diff.innerHTML = `${formatHomeInr(gold916.rate / 10)}/g`;
+    if (g916Eff !== null && g916Val) {
+      g916Val.textContent = formatHomeInr(g916Eff);
+      if (g916Diff) g916Diff.innerHTML = `${formatHomeInr(g916Eff / 10)}/g`;
     } else if (g916Val) {
       g916Val.textContent = 'Not Published';
     }
 
-    if (silver999 && sVal) {
-      sVal.textContent = formatHomeInr(silver999.rate);
-      if (sDiff) sDiff.innerHTML = `${formatHomeInr(silver999.rate / 1000)}/g`;
+    if (s999Eff !== null && sVal) {
+      sVal.textContent = formatHomeInr(s999Eff);
+      if (sDiff) sDiff.innerHTML = `${formatHomeInr(s999Eff / 1000)}/g`;
     } else if (sVal) {
       sVal.textContent = 'Not Published';
     }
@@ -1189,7 +1213,7 @@
 
       const match = byKey(metal, purity, sess) || (sess === 'SPOT' ? null : byKey(metal, purity, 'SPOT'));
       if (match) {
-        rateInput.value = match.rate;
+        rateInput.value = effectiveRateValue(match) ?? match.rate;
         if (presetsWrap) presetsWrap.style.display = 'none';
         const curProv = resolvePayloadProvenance(data);
         const matchProv = match.provenance === 'indicative' || match.session === 'SPOT'
@@ -1201,7 +1225,7 @@
         const cachedMatch = (cachedData?.rates || []).find((r) => r.metal === metal && r.purity === purity && r.session === sess) ||
           (cachedData?.rates || []).find((r) => r.metal === metal && r.purity === purity);
         if (cachedMatch && Number(cachedMatch.rate) > 0) {
-          rateInput.value = cachedMatch.rate;
+          rateInput.value = effectiveRateValue(cachedMatch) ?? cachedMatch.rate;
           if (presetsWrap) presetsWrap.style.display = 'none';
           updateJcBadge('cached', cachedMatch.rateDate || 'saved');
         } else {

@@ -198,6 +198,22 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
   }
 
   try {
+    const mapAgmarknetRows = (rawRows: Array<Record<string, unknown>>) =>
+      rawRows
+        .map((rec) => ({
+          state: String(rec.state || "").trim(),
+          district: String(rec.district || "").trim(),
+          market: String(rec.market || "").trim(),
+          commodity: String(rec.commodity || "").trim(),
+          variety: String(rec.variety || "").trim(),
+          grade: String(rec.grade || "").trim(),
+          arrivalDate: String(rec.arrival_date || "").trim(),
+          minPrice: Number(rec.min_price || 0),
+          maxPrice: Number(rec.max_price || 0),
+          modalPrice: Number(rec.modal_price || 0),
+        }))
+        .filter((rec) => rec.market && rec.commodity && Number.isFinite(rec.modalPrice));
+
     const qs = new URLSearchParams({ "api-key": apiKey, format: "json", limit: String(limit) });
     if (state && state !== "ALL") qs.set("filters[state]", state);
     if (district) qs.set("filters[district]", district);
@@ -206,20 +222,22 @@ export const onRequestGet = async (context: { request: Request; env: Record<stri
     const r = await fetchWithRetry(`https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${qs.toString()}`, {}, 8500, 1);
     if (!r.ok) throw new Error(`Agmarknet HTTP ${r.status}`);
     const json = (await r.json()) as { records?: Array<Record<string, unknown>> };
-    const records = (json.records || [])
-      .map((rec) => ({
-        state: String(rec.state || "").trim(),
-        district: String(rec.district || "").trim(),
-        market: String(rec.market || "").trim(),
-        commodity: String(rec.commodity || "").trim(),
-        variety: String(rec.variety || "").trim(),
-        grade: String(rec.grade || "").trim(),
-        arrivalDate: String(rec.arrival_date || "").trim(),
-        minPrice: Number(rec.min_price || 0),
-        maxPrice: Number(rec.max_price || 0),
-        modalPrice: Number(rec.modal_price || 0),
-      }))
-      .filter((rec) => rec.market && rec.commodity && Number.isFinite(rec.modalPrice));
+    let records = mapAgmarknetRows(json.records || []);
+
+    // Fallback: if exact Agmarknet district/market filter returned 0 rows, fetch state rows and match case-insensitively
+    if (records.length === 0 && (district || market || commodity)) {
+      const broadQs = new URLSearchParams({ "api-key": apiKey, format: "json", limit: String(Math.max(limit, 200)) });
+      if (state && state !== "ALL") broadQs.set("filters[state]", state);
+      const rBroad = await fetchWithRetry(`https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${broadQs.toString()}`, {}, 8500, 1);
+      if (rBroad.ok) {
+        const broadJson = (await rBroad.json()) as { records?: Array<Record<string, unknown>> };
+        const dQ = district.toLowerCase();
+        const mQ = market.toLowerCase();
+        records = mapAgmarknetRows(broadJson.records || [])
+          .filter((rec) => (!dQ || rec.district.toLowerCase().includes(dQ) || rec.market.toLowerCase().includes(dQ)) && (!mQ || rec.market.toLowerCase().includes(mQ)) && matchesCommodity(rec.commodity, commodity))
+          .slice(0, limit);
+      }
+    }
     return new Response(
       JSON.stringify({
         ok: true,
