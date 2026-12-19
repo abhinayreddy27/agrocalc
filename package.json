@@ -1,7 +1,13 @@
 {
   "name": "agrocalc",
-  "version": "2.0.0",
-  "description": "AgroCalc 2.0 - India's All-in-One Calculator & Farmer Platform",
+  "version": "4.0.0",
+  "description": "AgroCalc - India's Bilingual Agricultural, Financial & Universal Calculator Platform",
+  "homepage": "https://agrocalcc.pages.dev/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/abhinayreddy27/agrocalc.git"
+  },
+  "license": "MIT",
   "private": true,
   "scripts": {
     "test": "node tests/run-all.js",
