@@ -109,7 +109,7 @@
       ((sectionId === 'admin' || sectionId === 'feedback') && !global.AgroAdmin);
     if (missingModule && global.AgroLazy?.ensureForSection) {
       pContent.innerHTML = `<div class="tool-detail-card"><p class="text-muted">${isTe ? '⏳ లోడ్ అవుతోంది...' : '⏳ Loading module...'}</p></div>`;
-      global.AgroLazy.ensureForSection(sectionId).then(() => renderPlatformSection(sectionId)).catch((err) => {
+      global.AgroLazy.ensureForSection(sectionId).then(() => openPlatformSection(sectionId)).catch((err) => {
         pContent.innerHTML = `<div class="tool-detail-card"><p style="color:var(--danger);font-weight:700;">Failed to load section: ${err?.message || 'Network error'}</p></div>`;
       });
       return;

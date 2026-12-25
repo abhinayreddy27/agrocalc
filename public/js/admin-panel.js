@@ -542,9 +542,11 @@
     isAuthenticated: () => Boolean(sessionState.authenticated)
   };
   if (typeof document !== 'undefined') {
-    document.addEventListener('DOMContentLoaded', () => {
+    const bootAdmin = () => {
       syncAdminVisibility();
       fetchSession();
-    });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootAdmin);
+    else bootAdmin();
   }
 })(window);
