@@ -157,4 +157,28 @@ assert(diseaseFn.includes('Retry-After'), 'disease-guide.ts missing 429 Retry-Af
 const rateLib = fs.readFileSync(path.join(ROOT, 'netlify/functions/_lib/rate-limit.mts'), 'utf8');
 assert(rateLib.includes('export function checkRateLimit'), 'Missing shared rate-limit helper');
 
-console.log('✅ v4-validation.test.js passed (110 tools EN/TE, SIP 0% edge case, KMS 2026-27, no fake Today data, API hardening)');
+// 3. Test Cloudflare Pages WebCrypto HMAC admin login/session/health
+const esbuild = require('esbuild');
+const cfAdminOut = path.join(ROOT, '.tmp-cf-admin.cjs');
+esbuild.buildSync({
+  entryPoints: [path.join(ROOT, 'functions/api/admin/[[path]].ts')],
+  outfile: cfAdminOut,
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  logLevel: 'silent'
+});
+const cfAdmin = require(cfAdminOut).onRequest;
+(async () => {
+  const cfEnv = { AGRO_ADMIN_PASSWORD: 'TestAdminSecret#2026', AGRO_ADMIN_JWT_SECRET: '0123456789abcdef0123456789abcdef' };
+  const bad = await cfAdmin({ request: new Request('https://agrocalcc.pages.dev/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'wrong' }) }), env: cfEnv });
+  assert.strictEqual(bad.status, 401);
+  const ok = await cfAdmin({ request: new Request('https://agrocalcc.pages.dev/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'TestAdminSecret#2026' }) }), env: cfEnv });
+  assert.strictEqual(ok.status, 200);
+  const okJson = await ok.json();
+  assert(okJson.authenticated && okJson.token && okJson.role === 'admin');
+  const hlth = await cfAdmin({ request: new Request('https://agrocalcc.pages.dev/api/admin/health', { headers: { Authorization: `Bearer ${okJson.token}` } }), env: cfEnv });
+  assert.strictEqual(hlth.status, 200);
+  fs.rmSync(cfAdminOut, { force: true });
+  console.log('✅ v4-validation.test.js passed (110 tools EN/TE, SIP 0% edge case, KMS 2026-27, no fake Today data, API & CF Admin HMAC hardening)');
+})();
