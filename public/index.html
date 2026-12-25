@@ -20,7 +20,6 @@
   <meta name="agro-clarity-id" content="">
   <meta name="agro-adsense-id" content="ca-pub-4357800227466407">
   <meta name="google-adsense-account" content="ca-pub-4357800227466407">
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4357800227466407" crossorigin="anonymous"></script>
   <link rel="canonical" href="https://agrocalcc.pages.dev/">
   <link rel="alternate" hreflang="x-default" href="https://agrocalcc.pages.dev/">
   <title>AgroCalc 3.0 - India's All-in-One Calculator & Farmer Platform</title>
@@ -29,8 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="css/tokens.css?v=64">
-  <link rel="stylesheet" href="style.css?v=64">
+  <link rel="stylesheet" href="dist/app.min.css?v=68">
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <script type="application/ld+json">
   {
@@ -107,7 +105,7 @@
     <!-- Collapsible App Sidebar (Desktop >=1024px expanded, Tablet 768-1023px icon rail) -->
     <aside class="app-sidebar" id="app-sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand-row">
-        <button type="button" class="sidebar-brand-trigger" id="sidebar-home-btn" aria-label="AgroCalc Home">
+        <button type="button" class="sidebar-brand-trigger" id="sidebar-home-btn" title="AgroCalc Home">
           <span class="rail-logo-tile"><img src="icons/logo-sm.png" width="32" height="32" class="brand-logo-img" alt="AgroCalc Logo"></span>
           <div class="brand-text-wrap">
             <span class="side-brand-name">AgroCalc</span>
@@ -124,7 +122,7 @@
           <span class="side-icon" data-svg-icon="home"></span>
           <span class="side-label" data-en="Home" data-te="హోమ్">Home</span>
         </button>
-        <button type="button" class="sidebar-link" data-side-nav="all-tools" aria-label="All Calculators" title="All Calculators">
+        <button type="button" class="sidebar-link" data-side-nav="all-tools" title="All Calculators">
           <span class="side-icon" data-svg-icon="grid"></span>
           <span class="side-label" data-en="All Calculators" data-te="అన్ని కాలిక్యులేటర్లు">All Calculators</span>
           <span class="side-badge" id="sidebar-tools-count">110</span>
@@ -181,7 +179,7 @@
     <!-- App Topbar: Mobile 2-row Header + Desktop Inline Header -->
     <header class="app-header slim-header">
       <div class="header-main-bar">
-        <button type="button" class="header-greeting-wrap" id="brand-home-btn" aria-label="AgroCalc Home">
+        <button type="button" class="header-greeting-wrap" id="brand-home-btn" title="AgroCalc Home">
           <span class="mobile-header-logo"><img src="icons/logo-sm.png" width="32" height="32" alt="AgroCalc Logo"></span>
           <span class="mobile-brand-name">AgroCalc</span>
           <div class="header-title-stack">
@@ -193,7 +191,7 @@
         </button>
 
         <div class="header-actions header-top-actions">
-          <button class="lang-switch-btn" id="lang-toggle-btn" title="Switch Language" aria-label="Switch between Telugu and English">
+          <button class="lang-switch-btn" id="lang-toggle-btn" title="Switch Language">
             <span id="lang-btn-text">తెలుగు / EN</span>
           </button>
           <button class="icon-btn settings-trigger-btn" id="header-theme-btn" title="Switch Light / Dark" aria-label="Toggle Light or Dark theme">
@@ -269,17 +267,17 @@
                 </button>
               </div>
               <div class="cm-cards-row cm-cards-3" id="live-rates-bar">
-                <button type="button" class="cm-mini-card" data-platform="weather" aria-label="Village Weather">
+                <button type="button" class="cm-mini-card" data-platform="weather">
                   <span class="cm-mini-label" data-en="Weather" data-te="వాతావరణం">Weather</span>
                   <strong class="cm-mini-value serif-num" id="cm-weather-val"><span class="skeleton-pill"></span></strong>
                   <span class="cm-mini-time" id="cm-weather-time">&nbsp;</span>
                 </button>
-                <button type="button" class="cm-mini-card" data-platform="mandi" aria-label="Mandi Price">
+                <button type="button" class="cm-mini-card" data-platform="mandi">
                   <span class="cm-mini-label" data-en="Mandi" data-te="మండి">Mandi</span>
                   <strong class="cm-mini-value serif-num" id="cm-mandi-val"><span class="skeleton-pill"></span></strong>
                   <span class="cm-mini-time" id="cm-mandi-time">&nbsp;</span>
                 </button>
-                <button type="button" class="cm-mini-card" data-open="tool-currency" aria-label="USD to INR Currency Converter">
+                <button type="button" class="cm-mini-card" data-open="tool-currency">
                   <span class="cm-mini-label" data-en="USD Rate" data-te="USD ధర">USD Rate</span>
                   <strong class="cm-mini-value serif-num" id="ticker-usd"><span class="skeleton-pill"></span></strong>
                   <span class="cm-mini-time" id="cm-usd-time">&nbsp;</span>
@@ -343,7 +341,7 @@
         <section id="category-tools-view" class="category-tools-view" aria-label="All Calculators directory"></section>
 
         <!-- Hidden Legacy Compatibility Source Registry & Crawler Links (never displayed directly on screen) -->
-        <div id="legacy-tools-catalog" style="display:none;" aria-hidden="true">
+        <div id="legacy-tools-catalog" style="display:none;" aria-hidden="true" inert>
           <nav class="region-tabs directory-region-tabs" id="region-nav" aria-label="Calculator region filter">
             <button type="button" class="region-pill active" data-region="all"><span class="r-label" data-i18n="tab_all">All Tools</span></button>
             <button type="button" class="region-pill" data-region="telangana"><span class="r-label" data-i18n="tab_tg">Farmer &amp; Telangana</span></button>
@@ -1223,7 +1221,7 @@
     </footer>
 
     <!-- Slide-over Calculation History Drawer -->
-    <aside class="history-drawer" id="history-drawer" aria-hidden="true">
+    <aside class="history-drawer" id="history-drawer" aria-hidden="true" inert>
       <div class="history-header">
         <div class="drawer-title">
           <span data-svg-icon="history"></span>
@@ -1437,26 +1435,8 @@
   </div>
   </div>
 
-  <script defer src="js/db.js?v=44"></script>
-  <script defer src="js/rates.config.js?v=44"></script>
-  <script defer src="js/seo-routes.js?v=62"></script>
-  <script defer src="js/market-store.js?v=67"></script>
-  <script defer src="js/calculator-registry.js?v=55"></script>
-  <script defer src="js/icons.js?v=44"></script>
-  <script defer src="app.js?v=67"></script>
-  <script defer src="js/core.js?v=64"></script>
-  <script defer src="js/exports.js?v=60"></script>
-  <script defer src="js/agri-tools.js?v=62"></script>
-  <script defer src="js/extra-tools.js?v=62"></script>
-  <script defer src="js/price-compare.js?v=62"></script>
-  <script defer src="js/live-agri.js?v=60"></script>
-  <script defer src="js/farm-manager.js?v=60"></script>
-  <script defer src="js/disease-schemes.js?v=53"></script>
-  <script defer src="js/admin-panel.js?v=44"></script>
-  <script defer src="js/bullion.js?v=67"></script>
-  <script defer src="js/platform.js?v=62"></script>
-  <script defer src="js/calc-shell.js?v=64"></script>
-  <script defer src="js/features-v4.js?v=64"></script>
-  <script defer src="js/telemetry.js?v=56"></script>
+  <script defer src="dist/core-bundle.min.js?v=68"></script>
+  <script defer src="dist/app-core.min.js?v=68"></script>
+  <script defer src="dist/ui-bundle.min.js?v=68"></script>
 </body>
 </html>

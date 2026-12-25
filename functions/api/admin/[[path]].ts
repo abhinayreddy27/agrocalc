@@ -1,9 +1,12 @@
-function jsonRes(body: unknown, status = 200) {
+import { checkRateLimit } from "../../../netlify/functions/_lib/rate-limit.mts";
+
+function jsonRes(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 }
@@ -26,6 +29,14 @@ export const onRequest = async (context: { request: Request; env?: Record<string
   }
 
   if (subPath === "login" && context.request.method === "POST") {
+    const rl = checkRateLimit(context.request, "admin-login", 5, 60_000);
+    if (!rl.allowed) {
+      return jsonRes(
+        { ok: false, error: `Too many login attempts. Retry in ${rl.retryAfterSec}s.` },
+        429,
+        { "Retry-After": String(rl.retryAfterSec) }
+      );
+    }
     return jsonRes(
       {
         ok: false,

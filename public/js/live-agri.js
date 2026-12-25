@@ -9,8 +9,103 @@
 
   const WEATHER_CACHE_KEY = 'agrocalc_weather_cache_v2';
   const MANDI_CACHE_KEY = 'agrocalc_mandi_cache_v1';
+  const MANDI_HISTORY_KEY = 'agrocalc_mandi_history_v1';
+  const MANDI_ALERTS_KEY = 'agrocalc_mandi_alerts_v1';
   const QUICK_VILLAGES = ['Suryapet', 'Warangal', 'Khammam', 'Nalgonda', 'Nizamabad', 'Karimnagar', 'Siddipet', 'Miryalaguda'];
   const STATES = ['Telangana', 'Andhra Pradesh', 'Maharashtra', 'Karnataka', 'Madhya Pradesh', 'Punjab', 'Tamil Nadu', 'ALL'];
+
+  function recordMandiSnapshots(records, arrivalDate) {
+    if (!Array.isArray(records) || !records.length) return;
+    const hist = safeLSGet(MANDI_HISTORY_KEY) || {};
+    const dt = String(arrivalDate || records[0]?.arrivalDate || '').trim() || new Date().toISOString().slice(0, 10);
+    for (const r of records.slice(0, 80)) {
+      const comm = String(r.commodity || '').trim();
+      const mkt = String(r.market || '').trim();
+      const price = Number(r.modalPrice);
+      if (!comm || !mkt || !Number.isFinite(price) || price <= 0) continue;
+      const key = `${comm.toLowerCase()}|${mkt.toLowerCase()}`;
+      const list = Array.isArray(hist[key]) ? hist[key] : [];
+      const rowDate = String(r.arrivalDate || dt).trim();
+      if (!list.some((x) => x.date === rowDate)) {
+        list.push({ date: rowDate, modalPrice: price, minPrice: Number(r.minPrice || 0), maxPrice: Number(r.maxPrice || 0), commodity: comm, market: mkt });
+        hist[key] = list.slice(-30);
+      }
+    }
+    safeLSSet(MANDI_HISTORY_KEY, hist);
+  }
+
+  function getMandiTrendSeries(commodityFilter, marketFilter) {
+    const hist = safeLSGet(MANDI_HISTORY_KEY) || {};
+    const cQ = String(commodityFilter || '').toLowerCase().trim();
+    const mQ = String(marketFilter || '').toLowerCase().trim();
+    const matched = Object.values(hist).filter((arr) => {
+      if (!Array.isArray(arr) || !arr.length) return false;
+      const sample = arr[0];
+      return (!cQ || sample.commodity.toLowerCase().includes(cQ)) && (!mQ || sample.market.toLowerCase().includes(mQ));
+    });
+    matched.sort((a, b) => b.length - a.length);
+    return matched[0] || [];
+  }
+
+  function renderMandiHistoryChartSvg(series, isTe) {
+    if (!Array.isArray(series) || series.length < 2) {
+      return `
+        <div class="surface-subtle" style="padding:10px 12px; font-size:0.82rem; color:var(--muted);">
+          📈 <strong>${isTe ? 'చారిత్రక ధరల గ్రాఫ్:' : 'Historical Price Trend:'}</strong>
+          ${isTe
+            ? 'నిజమైన రోజువారీ మార్కెట్ స్నాప్‌షాట్లు కనీసం 2 తేదీలు సేవ్ అయిన తర్వాత ఇక్కడ ట్రెండ్ గ్రాఫ్ చూపబడుతుంది (కల్పిత ధరలు చూపబడవు).'
+            : 'Real historical price trend lines appear automatically once 2+ trading-day snapshots are recorded (AgroCalc never fabricates historical points).'}
+        </div>
+      `;
+    }
+    const pts = series.slice(-14);
+    const prices = pts.map((p) => Number(p.modalPrice || 0));
+    const minP = Math.min(...prices);
+    const maxP = Math.max(...prices);
+    const span = Math.max(100, maxP - minP);
+    const w = 640, h = 150, padX = 36, padY = 24;
+    const coords = pts.map((p, i) => {
+      const x = padX + (i / Math.max(1, pts.length - 1)) * (w - padX * 2);
+      const y = h - padY - ((Number(p.modalPrice) - minP) / span) * (h - padY * 2);
+      return { x: Math.round(x), y: Math.round(y), ...p };
+    });
+    const pathD = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x},${c.y}`).join(' ');
+    return `
+      <div style="margin-top:0.75rem;">
+        <div style="font-size:0.82rem; font-weight:700; margin-bottom:4px;">📈 ${global.escapeHtml(pts[0].commodity)} — ${global.escapeHtml(pts[0].market)} (${pts.length} ${isTe ? 'నమోదు చేసిన తేదీలు' : 'recorded trading dates'})</div>
+        <svg viewBox="0 0 ${w} ${h}" class="chart-bars-svg" role="img" aria-label="Observed Mandi Price History">
+          <path d="${pathD}" fill="none" stroke="#087F5B" stroke-width="2.5" />
+          ${coords.map((c) => `
+            <circle cx="${c.x}" cy="${c.y}" r="4" fill="#087F5B" />
+            <text x="${c.x}" y="${c.y - 8}" text-anchor="middle" font-size="9" font-weight="700" fill="#064E3B">₹${c.modalPrice}</text>
+            <text x="${c.x}" y="${h - 6}" text-anchor="middle" font-size="8.5" fill="#64748b">${global.escapeHtml(String(c.date).slice(0, 5))}</text>
+          `).join('')}
+        </svg>
+      </div>
+    `;
+  }
+
+  function getPriceAlerts() {
+    const arr = safeLSGet(MANDI_ALERTS_KEY);
+    return Array.isArray(arr) ? arr : [];
+  }
+
+  function evaluatePriceAlerts(records) {
+    const alerts = getPriceAlerts();
+    if (!alerts.length || !Array.isArray(records) || !records.length) return [];
+    const hits = [];
+    for (const a of alerts) {
+      const cQ = String(a.commodity || '').toLowerCase().trim();
+      const target = Number(a.targetPrice || 0);
+      if (!cQ || target <= 0) continue;
+      const matches = records.filter((r) => String(r.commodity || '').toLowerCase().includes(cQ) && Number(r.modalPrice) >= target);
+      if (matches.length > 0) {
+        const best = matches.slice().sort((x, y) => Number(y.modalPrice) - Number(x.modalPrice))[0];
+        hits.push({ alert: a, match: best });
+      }
+    }
+    return hits;
+  }
 
   let currentWeather = null;
   let currentMandi = null;
@@ -283,8 +378,11 @@
         if (ct.includes('application/json')) {
           const data = await res.json();
           if (res.ok || data?.status === 'unconfigured') {
-            if (data.ok && Array.isArray(data.records) && data.records.length > 0 && !filters.district && !filters.commodity) {
-              safeLSSet(`${MANDI_CACHE_KEY}:${filters.state || 'Telangana'}`, data);
+            if (data.ok && Array.isArray(data.records) && data.records.length > 0) {
+              recordMandiSnapshots(data.records, data.arrivalDate);
+              if (!filters.district && !filters.commodity) {
+                safeLSSet(`${MANDI_CACHE_KEY}:${filters.state || 'Telangana'}`, data);
+              }
             }
             currentMandi = data;
             return data;
@@ -309,7 +407,10 @@
 
     const cached = safeLSGet(`${MANDI_CACHE_KEY}:${filters.state || 'Telangana'}`);
     if (cached && cached.ok && Array.isArray(cached.records) && cached.records.length > 0) {
-      currentMandi = Object.assign({}, cached, { status: 'cached' });
+      currentMandi = Object.assign({}, cached, {
+        status: 'cached',
+        isStale: isStaleIso(cached.lastUpdated || cached.fetchedAt, 24)
+      });
       return currentMandi;
     }
 
@@ -735,6 +836,7 @@
           <button type="button" class="btn-export-pill" data-md-open-tool="tool-mirchi">${isTe ? 'మిర్చి కాటా' : 'Mirchi Kaata'}</button>
         </div>
         <div id="md-results-area" style="margin-top:0.9rem;"></div>
+        <div id="md-alerts-panel" style="margin-top:1rem;"></div>
         <div id="md-msp-panel" style="display:none; margin-top:1rem;"></div>
         <div id="md-compare-panel" style="margin-top:1.1rem;"></div>
       </div>
@@ -742,13 +844,13 @@
 
     const buildMspReferenceRows = (commodityQuery) => {
       const msp = (global.AGRO_RATES_CONFIG && global.AGRO_RATES_CONFIG.msp) || {
-        paddyCommon: 2300,
-        paddyGradeA: 2320,
+        paddyCommon: 2441,
+        paddyGradeA: 2461,
         tgPaddyFineBonus: 500,
-        cottonLongStaple: 7521,
-        turRedGram: 7550,
-        maize: 2225,
-        soybean: 4892
+        cottonLongStaple: 8667,
+        turRedGram: 8450,
+        maize: 2410,
+        soybean: 5708
       };
       const all = [
         { commodity: 'Cotton (Kapas)', variety: 'Long Staple (CCI MSP)', minPrice: msp.cottonLongStaple, modalPrice: msp.cottonLongStaple, maxPrice: msp.cottonLongStaple + 250, market: 'Telangana CCI Centres (Official MSP)', tool: 'tool-cotton' },
@@ -978,12 +1080,27 @@
       const arrDate = data.arrivalDate || data.records[0]?.arrivalDate || 'Latest';
       const uniqueMarkets = new Set(data.records.map((r) => r.market)).size;
       const liveState = data.status === 'live' ? 'fresh' : 'cached';
+      const isStaleMandi = liveState === 'cached' && (data.isStale || isStaleIso(data.lastUpdated, 24));
+      const badgeLbl = data.status === 'live'
+        ? (isTe ? 'లైవ్ మార్కెట్' : 'Fresh Market Data')
+        : isStaleMandi
+          ? (isTe ? 'పాత క్యాష్ డేటా' : 'Stale Cached Data')
+          : (isTe ? 'క్యాష్ డేటా' : 'Cached Data');
+      const alertHits = evaluatePriceAlerts(data.records);
+      const trendSeries = getMandiTrendSeries(commQ || data.records[0]?.commodity, distQ || data.records[0]?.market);
 
       area.innerHTML = `
         <div class="source-badge-strip">
-          <span><strong>${isTe ? 'మూలం:' : 'Source:'}</strong> ${global.escapeHtml(data.source)} • <strong>${isTe ? 'మార్కెట్ తేదీ:' : 'Arrival Date:'}</strong> ${global.escapeHtml(arrDate)} • <strong>${isTe ? 'నవీకరణ:' : 'Updated:'}</strong> ${global.escapeHtml(updated)}</span>
-          ${renderStatusBadgeHtml(liveState, data.status === 'live' ? (isTe ? 'లైవ్ మార్కెట్' : 'Fresh Market Data') : (isTe ? 'క్యాష్ డేటా' : 'Cached Data'))}
+          <span><strong>${isTe ? 'మూలం:' : 'Source:'}</strong> ${global.escapeHtml(data.source)} ${data.sourceUrl ? `(<a href="${global.escapeHtml(data.sourceUrl)}" target="_blank" rel="noopener noreferrer">Official Portal</a>)` : ''} • <strong>${isTe ? 'మార్కెట్ తేదీ:' : 'Arrival Date:'}</strong> ${global.escapeHtml(arrDate)} • <strong>${isTe ? 'నవీకరణ:' : 'Updated:'}</strong> ${global.escapeHtml(updated)}</span>
+          ${renderStatusBadgeHtml(liveState, badgeLbl)}
         </div>
+
+        ${alertHits.length ? `
+          <div class="weather-advisory-box" style="border-color:var(--success-border); background:var(--success-bg); color:var(--success-fg); margin-bottom:0.85rem;">
+            🔔 <strong>${isTe ? 'మీ ధర అలర్ట్ అందుకుంది!' : 'Price Alert Target Reached!'}</strong>
+            ${alertHits.map((h) => `<div>• <strong>${global.escapeHtml(h.match.commodity)}</strong> at <strong>${global.escapeHtml(h.match.market)}</strong>: ₹${Number(h.match.modalPrice).toLocaleString('en-IN')}/Qtl (Target ≥ ₹${Number(h.alert.targetPrice).toLocaleString('en-IN')})</div>`).join('')}
+          </div>
+        ` : ''}
 
         <div class="kpi-grid-4" style="margin-bottom:0.85rem;">
           <div class="kpi-tile">
@@ -1006,6 +1123,7 @@
         </div>
 
         ${renderMandiChartSvg(data.records)}
+        ${renderMandiHistoryChartSvg(trendSeries, isTe)}
 
         <div class="data-table-wrap" style="margin-top:0.75rem;">
           <table class="agro-table">
@@ -1098,6 +1216,57 @@
       btn.onclick = () => global.openTool?.(btn.getAttribute('data-md-open-tool'));
     });
 
+    const renderAlertsPanel = () => {
+      const box = document.getElementById('md-alerts-panel');
+      if (!box) return;
+      const alerts = getPriceAlerts();
+      box.innerHTML = `
+        <div class="surface-subtle" style="padding:12px 14px; border-radius:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <strong style="font-size:0.9rem;">🔔 ${isTe ? 'పంట మార్కెట్ ధర అలర్ట్‌లు (Price Target Alerts)' : 'Crop-Wise Market Price Alerts'}</strong>
+            <span style="font-size:0.78rem; color:var(--muted);">${isTe ? 'లైవ్ మండి ధర ఈ లక్ష్యాన్ని దాటినప్పుడు అలర్ట్ చూపుతుంది' : 'Triggers alert when live mandi modal price meets or exceeds your target'}</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="md-alert-crop" class="form-control" style="max-width:180px; min-height:40px;" placeholder="${isTe ? 'పంట (ఉదా: Cotton)' : 'Crop (e.g. Cotton, Chilli)'}">
+            <input type="number" id="md-alert-price" class="form-control" style="max-width:150px; min-height:40px;" placeholder="${isTe ? 'ధర ₹/Qtl' : 'Target ₹/Qtl'}" min="100">
+            <button type="button" class="btn-export-pill" id="btn-md-add-alert">+ ${isTe ? 'అలర్ట్ జోడించు' : 'Set Price Alert'}</button>
+          </div>
+          ${alerts.length ? `
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+              ${alerts.map((a, idx) => `
+                <span class="preset-pill" style="display:inline-flex; align-items:center; gap:6px;">
+                  ${global.escapeHtml(a.commodity)} ≥ ₹${Number(a.targetPrice).toLocaleString('en-IN')}/Qtl
+                  <button type="button" data-del-alert="${idx}" aria-label="Remove alert" style="border:none;background:transparent;cursor:pointer;font-weight:700;">✕</button>
+                </span>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+      document.getElementById('btn-md-add-alert')?.addEventListener('click', () => {
+        const crop = document.getElementById('md-alert-crop')?.value?.trim() || '';
+        const targetPrice = Number(document.getElementById('md-alert-price')?.value || 0);
+        if (!crop || targetPrice <= 0) {
+          global.AgroLegacy?.showToast(isTe ? 'దయచేసి పంట పేరు మరియు లక్ష్య ధర నమోదు చేయండి.' : 'Enter both crop name and target ₹/Qtl.');
+          return;
+        }
+        const next = [...getPriceAlerts(), { commodity: crop, targetPrice }];
+        safeLSSet(MANDI_ALERTS_KEY, next);
+        renderAlertsPanel();
+        if (currentMandi) paintMandi(currentMandi);
+      });
+      box.querySelectorAll('[data-del-alert]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-del-alert'));
+          const next = getPriceAlerts().filter((_, i) => i !== idx);
+          safeLSSet(MANDI_ALERTS_KEY, next);
+          renderAlertsPanel();
+          if (currentMandi) paintMandi(currentMandi);
+        });
+      });
+    };
+
+    renderAlertsPanel();
     if (currentMandi && currentMandi.ok && currentMandi.records?.length) paintMandi(currentMandi);
     else runFetch();
   }

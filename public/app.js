@@ -694,7 +694,10 @@ function initLiveRatesEngine() {
   }
 
   if (navigator.onLine) {
-    fetchLiveRates(false).catch(() => {});
+    const startFetch = () => setTimeout(() => { fetchLiveRates(false).catch(() => {}); }, 250);
+    if (typeof document !== 'undefined' && document.readyState === 'complete') startFetch();
+    else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('load', startFetch, { once: true });
+    else startFetch();
   }
 
   window.addEventListener('online', () => {
@@ -1409,7 +1412,7 @@ function initLanguage() {
     }
     // Re-render Farmers News Hub immediately in selected language
     if (typeof renderFarmersNewsHub === 'function') {
-      renderFarmersNewsHub();
+      if (typeof renderFarmersNewsHub === 'function') renderFarmersNewsHub();
     }
     if (typeof updateFavoritesShelf === 'function') {
       updateFavoritesShelf();
@@ -1598,7 +1601,17 @@ function openNewsView() {
   const bottomNews = document.querySelector('.bottom-nav [data-nav="news"]');
   if (bottomNews) bottomNews.classList.add('active');
 
-  renderFarmersNewsHub();
+  if (typeof renderFarmersNewsHub === 'function') {
+    renderFarmersNewsHub();
+  } else if (typeof window !== 'undefined' && window.AgroLazy?.ensureNews) {
+    const nc = document.getElementById('news-hub-content') || newsView;
+    if (nc) nc.innerHTML = `<div class="tool-detail-card"><p class="text-muted">${STATE.lang === 'te' ? '⏳ వార్తలు & పథకాలు లోడ్ అవుతున్నాయి...' : '⏳ Loading Farmers News & Schemes...'}</p></div>`;
+    window.AgroLazy.ensureNews().then(() => {
+      if (typeof window.renderFarmersNewsHub === 'function') window.renderFarmersNewsHub();
+    }).catch((err) => {
+      if (nc) nc.innerHTML = `<div class="tool-detail-card"><p style="color:var(--danger);">${escapeHtml(err?.message || 'Failed to load news')}</p></div>`;
+    });
+  }
 }
 
 function syncFocusedToolHeader(toolId, customTitle) {
@@ -1655,6 +1668,22 @@ function openTool(toolId) {
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'auto' });
 
   syncFocusedToolHeader(toolId);
+
+  if (typeof window !== 'undefined' && window.AgroLazy?.needsForTool?.(toolId)) {
+    if (contentArea) {
+      contentArea.innerHTML = `<div class="tool-detail-card"><p class="text-muted">${STATE.lang === 'te' ? '⏳ కాలిక్యులేటర్ లోడ్ అవుతోంది...' : '⏳ Loading calculator...'}</p></div>`;
+    }
+    window.AgroLazy.ensureForTool(toolId)
+      .then(() => {
+        if (typeof window.openTool === 'function') window.openTool(toolId);
+      })
+      .catch((err) => {
+        if (contentArea) {
+          contentArea.innerHTML = `<div class="tool-detail-card"><p style="color:var(--danger); font-weight:700;">Could not load calculator (${escapeHtml(toolId)}): ${escapeHtml(err?.message || 'Network error')}</p></div>`;
+        }
+      });
+    return;
+  }
 
   try {
     if (typeof window !== 'undefined') window.__agroSkipHistorySave = true;
@@ -2263,36 +2292,36 @@ function renderVaddiTool(container, isTe) {
     outCard.innerHTML = `
       <div class="res-hero-box">
         <div class="res-hero-main">₹ ${grandTotal.toLocaleString('en-IN')}</div>
-        <div class="res-hero-sub">Principal ₹ ${P.toLocaleString('en-IN')} • Total Interest ₹ ${totalInterest.toLocaleString('en-IN')}</div>
+        <div class="res-hero-sub">${isTe ? `అసలు ₹ ${P.toLocaleString('en-IN')} • మొత్తం వడ్డీ ₹ ${totalInterest.toLocaleString('en-IN')}` : `Principal ₹ ${P.toLocaleString('en-IN')} • Total Interest ₹ ${totalInterest.toLocaleString('en-IN')}`}</div>
       </div>
 
       <div class="breakdown-table-card">
         <div class="breakdown-table-row">
-          <span class="breakdown-row-label">Principal Loan Amount</span>
+          <span class="breakdown-row-label">${isTe ? 'అసలు మొత్తం (Principal)' : 'Principal Loan Amount'}</span>
           <span class="breakdown-row-val">₹ ${P.toLocaleString('en-IN')}</span>
         </div>
         <div class="breakdown-table-row">
-          <span class="breakdown-row-label">Monthly Interest Rate</span>
-          <span class="breakdown-row-val">₹ ${r.toFixed(2)} per ₹100/mo (${paRate}% p.a.)</span>
+          <span class="breakdown-row-label">${isTe ? 'నెలవారీ వడ్డీ రేటు' : 'Monthly Interest Rate'}</span>
+          <span class="breakdown-row-val">₹ ${r.toFixed(2)} / ₹100 (${paRate}% p.a.)</span>
         </div>
         <div class="breakdown-table-row">
-          <span class="breakdown-row-label">Time Period</span>
-          <span class="breakdown-row-val">${timePeriodText}</span>
+          <span class="breakdown-row-label">${isTe ? 'వ్యవధి (Time Period)' : 'Time Period'}</span>
+          <span class="breakdown-row-val">${isTe ? `${months} నెలలు, ${days} రోజులు (${totalDays} రోజులు)` : timePeriodText}</span>
         </div>
         <div class="breakdown-table-row">
-          <span class="breakdown-row-label">1 Month Interest</span>
+          <span class="breakdown-row-label">${isTe ? '1 నెల వడ్డీ' : '1 Month Interest'}</span>
           <span class="breakdown-row-val">₹ ${oneMonthInt.toLocaleString('en-IN')}</span>
         </div>
         <div class="breakdown-table-row">
-          <span class="breakdown-row-label">1 Day Interest</span>
+          <span class="breakdown-row-label">${isTe ? '1 రోజు వడ్డీ' : '1 Day Interest'}</span>
           <span class="breakdown-row-val">₹ ${oneDayInt.toLocaleString('en-IN')}</span>
         </div>
         <div class="breakdown-table-row">
-          <span class="breakdown-row-label">Total Interest Payable</span>
+          <span class="breakdown-row-label">${isTe ? 'మొత్తం వడ్డీ (Total Interest)' : 'Total Interest Payable'}</span>
           <span class="breakdown-row-val" style="color:var(--primary);">₹ ${totalInterest.toLocaleString('en-IN')}</span>
         </div>
         <div class="breakdown-table-row">
-          <span class="breakdown-row-label">Grand Total Amount to Pay</span>
+          <span class="breakdown-row-label">${isTe ? 'చెల్లించాల్సిన మొత్తం (Grand Total)' : 'Grand Total Amount to Pay'}</span>
           <span class="breakdown-row-val" style="color:#10b981; font-weight:800; font-size:1.05rem;">₹ ${grandTotal.toLocaleString('en-IN')}</span>
         </div>
       </div>
@@ -2403,6 +2432,7 @@ function renderPaddyTool(container, isTe) {
           <label>${isTe ? 'మద్దతు ధర (Price ₹ / క్వింటాల్):' : 'Price per Quintal (₹):'}</label>
           <input type="number" id="pd-rate" class="form-control" placeholder="2320" value="2320" min="0" inputmode="decimal">
           <div class="preset-row">
+            <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2461', this)">₹2,461 (26-27 Gr-A)</button>
             <button type="button" class="preset-pill active" onclick="setPreset('pd-rate', '2320', this)">₹2,320 (Grade-A)</button>
             <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2300', this)">₹2,300</button>
             <button type="button" class="preset-pill" onclick="setPreset('pd-rate', '2600', this)">₹2,600</button>
@@ -6041,41 +6071,41 @@ function renderSurveyTool(container, isTe) {
       <!-- Mode: 4 Sides + Diagonal -->
       <div id="sv-panel-diag">
         <div class="form-grid-3">
-          <div class="form-group"><label>Side AB (Feet):</label><input type="number" id="sv-d-ab" class="form-control" value="60"></div>
-          <div class="form-group"><label>Side BC (Feet):</label><input type="number" id="sv-d-bc" class="form-control" value="40"></div>
-          <div class="form-group"><label>Diagonal AC (Feet):</label><input type="number" id="sv-d-ac" class="form-control" value="70"></div>
+          <div class="form-group"><label>${isTe ? 'భుజం AB (అడుగులు):' : 'Side AB (Feet):'}</label><input type="number" id="sv-d-ab" class="form-control" value="60"></div>
+          <div class="form-group"><label>${isTe ? 'భుజం BC (అడుగులు):' : 'Side BC (Feet):'}</label><input type="number" id="sv-d-bc" class="form-control" value="40"></div>
+          <div class="form-group"><label>${isTe ? 'కర్ణం AC (Diagonal - అడుగులు):' : 'Diagonal AC (Feet):'}</label><input type="number" id="sv-d-ac" class="form-control" value="70"></div>
         </div>
         <div class="form-grid-2">
-          <div class="form-group"><label>Side CD (Feet):</label><input type="number" id="sv-d-cd" class="form-control" value="55"></div>
-          <div class="form-group"><label>Side DA (Feet):</label><input type="number" id="sv-d-da" class="form-control" value="42"></div>
+          <div class="form-group"><label>${isTe ? 'భుజం CD (అడుగులు):' : 'Side CD (Feet):'}</label><input type="number" id="sv-d-cd" class="form-control" value="55"></div>
+          <div class="form-group"><label>${isTe ? 'భుజం DA (అడుగులు):' : 'Side DA (Feet):'}</label><input type="number" id="sv-d-da" class="form-control" value="42"></div>
         </div>
       </div>
 
       <!-- Mode: 4 Sides Average -->
       <div id="sv-panel-avg" style="display:none;">
         <div class="form-grid-2">
-          <div class="form-group"><label>North Side (Feet):</label><input type="number" id="sv-n" class="form-control" value="60"></div>
-          <div class="form-group"><label>South Side (Feet):</label><input type="number" id="sv-s" class="form-control" value="55"></div>
-          <div class="form-group"><label>East Side (Feet):</label><input type="number" id="sv-e" class="form-control" value="40"></div>
-          <div class="form-group"><label>West Side (Feet):</label><input type="number" id="sv-w" class="form-control" value="42"></div>
+          <div class="form-group"><label>${isTe ? 'ఉత్తరం వైపు (అడుగులు):' : 'North Side (Feet):'}</label><input type="number" id="sv-n" class="form-control" value="60"></div>
+          <div class="form-group"><label>${isTe ? 'దక్షిణం వైపు (అడుగులు):' : 'South Side (Feet):'}</label><input type="number" id="sv-s" class="form-control" value="55"></div>
+          <div class="form-group"><label>${isTe ? 'తూర్పు వైపు (అడుగులు):' : 'East Side (Feet):'}</label><input type="number" id="sv-e" class="form-control" value="40"></div>
+          <div class="form-group"><label>${isTe ? 'పడమర వైపు (అడుగులు):' : 'West Side (Feet):'}</label><input type="number" id="sv-w" class="form-control" value="42"></div>
         </div>
       </div>
 
       <!-- Mode: Triangle -->
       <div id="sv-panel-tri" style="display:none;">
         <div class="form-grid-3">
-          <div class="form-group"><label>Side A (Feet):</label><input type="number" id="sv-t-a" class="form-control" value="50"></div>
-          <div class="form-group"><label>Side B (Feet):</label><input type="number" id="sv-t-b" class="form-control" value="60"></div>
-          <div class="form-group"><label>Side C (Feet):</label><input type="number" id="sv-t-c" class="form-control" value="70"></div>
+          <div class="form-group"><label>${isTe ? 'భుజం A (అడుగులు):' : 'Side A (Feet):'}</label><input type="number" id="sv-t-a" class="form-control" value="50"></div>
+          <div class="form-group"><label>${isTe ? 'భుజం B (అడుగులు):' : 'Side B (Feet):'}</label><input type="number" id="sv-t-b" class="form-control" value="60"></div>
+          <div class="form-group"><label>${isTe ? 'భుజం C (అడుగులు):' : 'Side C (Feet):'}</label><input type="number" id="sv-t-c" class="form-control" value="70"></div>
         </div>
       </div>
 
       <!-- Mode: Trapezoid -->
       <div id="sv-panel-trap" style="display:none;">
         <div class="form-grid-3">
-          <div class="form-group"><label>Front Road Width (Feet):</label><input type="number" id="sv-tr-f" class="form-control" value="40"></div>
-          <div class="form-group"><label>Back Width (Feet):</label><input type="number" id="sv-tr-b" class="form-control" value="60"></div>
-          <div class="form-group"><label>Depth / Length (Feet):</label><input type="number" id="sv-tr-h" class="form-control" value="50"></div>
+          <div class="form-group"><label>${isTe ? 'ముందు రోడ్డు వెడల్పు (అడుగులు):' : 'Front Road Width (Feet):'}</label><input type="number" id="sv-tr-f" class="form-control" value="40"></div>
+          <div class="form-group"><label>${isTe ? 'వెనుక వెడల్పు (అడుగులు):' : 'Back Width (Feet):'}</label><input type="number" id="sv-tr-b" class="form-control" value="60"></div>
+          <div class="form-group"><label>${isTe ? 'లోతు / పొడవు (అడుగులు):' : 'Depth / Length (Feet):'}</label><input type="number" id="sv-tr-h" class="form-control" value="50"></div>
         </div>
       </div>
 
@@ -6204,20 +6234,20 @@ function renderDairyTool(container, isTe) {
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Morning Liters:</label><input type="number" step="0.5" id="dr-m" class="form-control" value="1.5"></div>
-        <div class="form-group"><label>Evening Liters:</label><input type="number" step="0.5" id="dr-e" class="form-control" value="1.0"></div>
-        <div class="form-group"><label>Rate (₹/L):</label><input type="number" id="dr-r" class="form-control" value="70"></div>
+        <div class="form-group"><label>${isTe ? 'ఉదయం లీటర్లు:' : 'Morning Liters:'}</label><input type="number" step="0.5" id="dr-m" class="form-control" value="1.5"></div>
+        <div class="form-group"><label>${isTe ? 'సాయంత్రం లీటర్లు:' : 'Evening Liters:'}</label><input type="number" step="0.5" id="dr-e" class="form-control" value="1.0"></div>
+        <div class="form-group"><label>${isTe ? 'లీటరు ధర (₹/L):' : 'Rate (₹/L):'}</label><input type="number" id="dr-r" class="form-control" value="70"></div>
       </div>
       <div class="form-grid-2">
-        <div class="form-group"><label>Month Days:</label><input type="number" id="dr-d" class="form-control" value="30"></div>
-        <div class="form-group"><label>Absent Days:</label><input type="number" id="dr-a" class="form-control" value="2"></div>
+        <div class="form-group"><label>${isTe ? 'నెల రోజులు:' : 'Month Days:'}</label><input type="number" id="dr-d" class="form-control" value="30"></div>
+        <div class="form-group"><label>${isTe ? 'సెలవు / లేని రోజులు:' : 'Absent Days:'}</label><input type="number" id="dr-a" class="form-control" value="2"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-dr"><span>⚡</span> Calculate Milk Bill</button>
+      <button class="btn-calc-large" id="btn-run-dr"><span>⚡</span> ${isTe ? 'పాల బిల్లు లెక్కించు' : 'Calculate Milk Bill'}</button>
       <div class="output-card" id="dr-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Total Monthly Bill</span><span class="output-hero-val" id="dr-bill">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'నెలవారీ మొత్తం బిల్లు' : 'Total Monthly Bill'}</span><span class="output-hero-val" id="dr-bill">₹0</span></div>
         <div class="output-breakdown-grid">
-          <div class="breakdown-item"><span class="breakdown-label">Total Liters</span><span class="breakdown-val" id="dr-lit">0 L</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'మొత్తం లీటర్లు' : 'Total Liters'}</span><span class="breakdown-val" id="dr-lit">0 L</span></div>
         </div>
         <div class="output-actions-row">
           <button class="btn-copy" id="dr-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
@@ -7161,17 +7191,17 @@ function renderSalaryTool(container, isTe) {
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Annual CTC (₹):</label><input type="number" id="sl-c" class="form-control" value="600000"></div>
-        <div class="form-group"><label>Monthly PF (₹):</label><input type="number" id="sl-p" class="form-control" value="${pfCfg.defaultMonthlyPfInr}"></div>
-        <div class="form-group"><label>Prof. Tax (PT ₹/mo):</label><input type="number" id="sl-t" class="form-control" value="${pfCfg.telanganaPtMonthlyInr}"></div>
+        <div class="form-group"><label>${isTe ? 'వార్షిక CTC (₹):' : 'Annual CTC (₹):'}</label><input type="number" id="sl-c" class="form-control" value="600000"></div>
+        <div class="form-group"><label>${isTe ? 'నెలవారీ PF (₹):' : 'Monthly PF (₹):'}</label><input type="number" id="sl-p" class="form-control" value="${pfCfg.defaultMonthlyPfInr}"></div>
+        <div class="form-group"><label>${isTe ? 'ప్రొఫెషనల్ టాక్స్ (PT ₹/నెల):' : 'Prof. Tax (PT ₹/mo):'}</label><input type="number" id="sl-t" class="form-control" value="${pfCfg.telanganaPtMonthlyInr}"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-sl"><span>⚡</span> Calculate In-Hand</button>
+      <button class="btn-calc-large" id="btn-run-sl"><span>⚡</span> ${isTe ? 'నికర జీతం లెక్కించు' : 'Calculate In-Hand'}</button>
       <div class="output-card" id="sl-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Monthly In-Hand Cash</span><span class="output-hero-val" id="sl-in">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'చేతికి వచ్చే నెల జీతం' : 'Monthly In-Hand Cash'}</span><span class="output-hero-val" id="sl-in">₹0</span></div>
         <div class="output-breakdown-grid">
-          <div class="breakdown-item"><span class="breakdown-label">Monthly Gross</span><span class="breakdown-val" id="sl-gross">₹0</span></div>
-          <div class="breakdown-item"><span class="breakdown-label">PF & PT Deductions</span><span class="breakdown-val" id="sl-ded" style="color:var(--danger);">-₹0</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'నెలవారీ స్థూల జీతం' : 'Monthly Gross'}</span><span class="breakdown-val" id="sl-gross">₹0</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'PF & PT తగ్గింపులు' : 'PF & PT Deductions'}</span><span class="breakdown-val" id="sl-ded" style="color:var(--danger);">-₹0</span></div>
         </div>
         <div class="output-actions-row">
           <button class="btn-copy" id="sl-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
@@ -7216,16 +7246,16 @@ function renderHouseTool(container, isTe) {
       </div>
 
       <div class="form-grid-2">
-        <div class="form-group"><label>Built-up Area (Sq. Ft):</label><input type="number" id="hs-a" class="form-control" value="1200"></div>
-        <div class="form-group"><label>Standard Rate (₹/sqft):</label><input type="number" id="hs-r" class="form-control" value="1900"></div>
+        <div class="form-group"><label>${isTe ? 'నిర్మాణ విస్తీర్ణం (Sq. Ft):' : 'Built-up Area (Sq. Ft):'}</label><input type="number" id="hs-a" class="form-control" value="1200"></div>
+        <div class="form-group"><label>${isTe ? 'చదరపు అడుగు రేటు (₹/sqft):' : 'Standard Rate (₹/sqft):'}</label><input type="number" id="hs-r" class="form-control" value="1900"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-hs"><span>⚡</span> Estimate Construction</button>
+      <button class="btn-calc-large" id="btn-run-hs"><span>⚡</span> ${isTe ? 'నిర్మాణ ఖర్చు లెక్కించు' : 'Estimate Construction'}</button>
       <div class="output-card" id="hs-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Total Construction Budget</span><span class="output-hero-val" id="hs-tot">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'మొత్తం నిర్మాణ బడ్జెట్' : 'Total Construction Budget'}</span><span class="output-hero-val" id="hs-tot">₹0</span></div>
         <div class="output-breakdown-grid">
-          <div class="breakdown-item"><span class="breakdown-label">Cement Bags</span><span class="breakdown-val" id="hs-c">0 Bags</span></div>
-          <div class="breakdown-item"><span class="breakdown-label">Steel</span><span class="breakdown-val" id="hs-s">0 Tons</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'సిమెంట్ బస్తాలు' : 'Cement Bags'}</span><span class="breakdown-val" id="hs-c">0 Bags</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'ఇనుము (Steel)' : 'Steel'}</span><span class="breakdown-val" id="hs-s">0 Tons</span></div>
         </div>
         <div class="output-actions-row">
           <button class="btn-copy" id="hs-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
@@ -7337,14 +7367,14 @@ function renderPowerTool(container, isTe) {
           ${isTe ? 'మీ ఇంట్లో వాడే వస్తువుల సంఖ్య మరియు గంటలు నమోదు చేయండి:' : 'Enter quantities and running hours for your household devices:'}
         </p>
         <div class="form-grid-3">
-          <div class="form-group"><label>Refrigerator (200W):</label><input type="number" id="eb-app-fridge" class="form-control" value="1" placeholder="count"></div>
-          <div class="form-group"><label>AC 1.5 Ton (1500W hrs/day):</label><input type="number" id="eb-app-ac" class="form-control" value="8" placeholder="hrs/day"></div>
-          <div class="form-group"><label>Ceiling Fans (75W count):</label><input type="number" id="eb-app-fans" class="form-control" value="3" placeholder="count"></div>
+          <div class="form-group"><label>${isTe ? 'ఫ్రిజ్ (200W సంఖ్య):' : 'Refrigerator (200W):'}</label><input type="number" id="eb-app-fridge" class="form-control" value="1" placeholder="count"></div>
+          <div class="form-group"><label>${isTe ? 'ఏసీ 1.5 టన్ (1500W గంటలు/రోజు):' : 'AC 1.5 Ton (1500W hrs/day):'}</label><input type="number" id="eb-app-ac" class="form-control" value="8" placeholder="hrs/day"></div>
+          <div class="form-group"><label>${isTe ? 'సీలింగ్ ఫ్యాన్లు (75W సంఖ్య):' : 'Ceiling Fans (75W count):'}</label><input type="number" id="eb-app-fans" class="form-control" value="3" placeholder="count"></div>
         </div>
         <div class="form-grid-3">
-          <div class="form-group"><label>LED Lights (15W count):</label><input type="number" id="eb-app-led" class="form-control" value="6" placeholder="count"></div>
-          <div class="form-group"><label>Water Geyser (2000W hrs/day):</label><input type="number" step="0.5" id="eb-app-geyser" class="form-control" value="1" placeholder="hrs/day"></div>
-          <div class="form-group"><label>Water Motor (750W hrs/day):</label><input type="number" step="0.5" id="eb-app-pump" class="form-control" value="1" placeholder="hrs/day"></div>
+          <div class="form-group"><label>${isTe ? 'LED లైట్లు (15W సంఖ్య):' : 'LED Lights (15W count):'}</label><input type="number" id="eb-app-led" class="form-control" value="6" placeholder="count"></div>
+          <div class="form-group"><label>${isTe ? 'వాటర్ గీజర్ (2000W గంటలు/రోజు):' : 'Water Geyser (2000W hrs/day):'}</label><input type="number" step="0.5" id="eb-app-geyser" class="form-control" value="1" placeholder="hrs/day"></div>
+          <div class="form-group"><label>${isTe ? 'నీళ్ల మోటార్ (750W గంటలు/రోజు):' : 'Water Motor (750W hrs/day):'}</label><input type="number" step="0.5" id="eb-app-pump" class="form-control" value="1" placeholder="hrs/day"></div>
         </div>
       </div>
 
@@ -8665,12 +8695,12 @@ function renderSipTool(container, isTe) {
         </div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-sip"><span>⚡</span> Calculate Wealth</button>
+      <button class="btn-calc-large" id="btn-run-sip"><span>⚡</span> ${isTe ? 'సంపద లెక్కించు' : 'Calculate Wealth'}</button>
       <div class="output-card" id="sip-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Maturity Wealth</span><span class="output-hero-val" id="sip-w">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'మెచ్యూరిటీ సంపద' : 'Maturity Wealth'}</span><span class="output-hero-val" id="sip-w">₹0</span></div>
         <div class="output-breakdown-grid">
-          <div class="breakdown-item"><span class="breakdown-label">Invested Amount</span><span class="breakdown-val" id="sip-inv">₹0</span></div>
-          <div class="breakdown-item"><span class="breakdown-label">Est. Gain</span><span class="breakdown-val" id="sip-gn">₹0</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'పెట్టిన మొత్తం (Invested)' : 'Invested Amount'}</span><span class="breakdown-val" id="sip-inv">₹0</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'అంచనా లాభం (Gain)' : 'Est. Gain'}</span><span class="breakdown-val" id="sip-gn">₹0</span></div>
         </div>
         <div class="output-actions-row">
           <button class="btn-copy" id="sip-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
@@ -8680,15 +8710,15 @@ function renderSipTool(container, isTe) {
     </div>
   `;
   document.getElementById('btn-run-sip').addEventListener('click', () => {
-    const P = parseFloat(document.getElementById('sip-m').value) || 0;
-    const r = parseFloat(document.getElementById('sip-r').value) || 0;
-    const y = parseFloat(document.getElementById('sip-y').value) || 0;
-    const n = y * 12;
+    const P = Math.max(0, parseFloat(document.getElementById('sip-m').value) || 0);
+    const r = Math.max(0, parseFloat(document.getElementById('sip-r').value) || 0);
+    const y = Math.max(0, parseFloat(document.getElementById('sip-y').value) || 0);
+    const n = Math.round(y * 12);
     const i = (r / 12) / 100;
-    const total = P * ((Math.pow(1 + i, n) - 1) / i) * (1 + i);
     const inv = P * n;
+    const total = n === 0 ? 0 : (i === 0 ? inv : P * ((Math.pow(1 + i, n) - 1) / i) * (1 + i));
 
-    const gain = total - inv;
+    const gain = Math.max(0, total - inv);
     document.getElementById('sip-w').textContent = formatCurrency(total);
     document.getElementById('sip-inv').textContent = formatCurrency(inv);
     document.getElementById('sip-gn').textContent = formatCurrency(gain);
@@ -8719,16 +8749,16 @@ function renderPercentageTool(container, isTe) {
       </div>
 
       <div class="form-grid-2">
-        <div class="form-group"><label>Price (₹):</label><input type="number" id="pct-p" class="form-control" value="2500"></div>
-        <div class="form-group"><label>Discount (%):</label><input type="number" id="pct-d" class="form-control" value="20"></div>
+        <div class="form-group"><label>${isTe ? 'ధర (Price ₹):' : 'Price (₹):'}</label><input type="number" id="pct-p" class="form-control" value="2500"></div>
+        <div class="form-group"><label>${isTe ? 'డిస్కౌంట్ (%):' : 'Discount (%):'}</label><input type="number" id="pct-d" class="form-control" value="20"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-pct"><span>⚡</span> Calculate Discount</button>
+      <button class="btn-calc-large" id="btn-run-pct"><span>⚡</span> ${isTe ? 'డిస్కౌంట్ లెక్కించు' : 'Calculate Discount'}</button>
       <div class="output-card" id="pct-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Final Price</span><span class="output-hero-val" id="pct-fin">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'చివరి ధర' : 'Final Price'}</span><span class="output-hero-val" id="pct-fin">₹0</span></div>
         <div class="output-breakdown-grid">
-          <div class="breakdown-item"><span class="breakdown-label">Original Price</span><span class="breakdown-val" id="pct-orig">₹0</span></div>
-          <div class="breakdown-item"><span class="breakdown-label">Discount Saved</span><span class="breakdown-val" id="pct-saved" style="color:var(--success);">₹0</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'అసలు ధర' : 'Original Price'}</span><span class="breakdown-val" id="pct-orig">₹0</span></div>
+          <div class="breakdown-item"><span class="breakdown-label">${isTe ? 'డిస్కౌంట్ ఆదా' : 'Discount Saved'}</span><span class="breakdown-val" id="pct-saved" style="color:var(--success);">₹0</span></div>
         </div>
         <div class="output-actions-row">
           <button class="btn-copy" id="pct-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
@@ -8870,14 +8900,14 @@ function renderRestaurantTool(container, isTe) {
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Bill Amount (₹):</label><input type="number" id="rst-b" class="form-control" value="1800"></div>
-        <div class="form-group"><label>Tip (%):</label><input type="number" id="rst-t" class="form-control" value="5"></div>
-        <div class="form-group"><label>People:</label><input type="number" id="rst-p" class="form-control" value="4"></div>
+        <div class="form-group"><label>${isTe ? 'బిల్లు మొత్తం (₹):' : 'Bill Amount (₹):'}</label><input type="number" id="rst-b" class="form-control" value="1800"></div>
+        <div class="form-group"><label>${isTe ? 'టిప్ (%):' : 'Tip (%):'}</label><input type="number" id="rst-t" class="form-control" value="5"></div>
+        <div class="form-group"><label>${isTe ? 'వ్యక్తుల సంఖ్య:' : 'People:'}</label><input type="number" id="rst-p" class="form-control" value="4"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-rst"><span>⚡</span> Split Bill</button>
+      <button class="btn-calc-large" id="btn-run-rst"><span>⚡</span> ${isTe ? 'బిల్లు పంచండి' : 'Split Bill'}</button>
       <div class="output-card" id="rst-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Per Person</span><span class="output-hero-val" id="rst-res">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'ఒక్కొక్కరి వాటా' : 'Per Person'}</span><span class="output-hero-val" id="rst-res">₹0</span></div>
         <div class="output-actions-row">
           <button class="btn-copy" id="rst-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
           <button class="btn-share" id="rst-share-btn">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
@@ -8919,14 +8949,14 @@ function renderWorkTool(container, isTe) {
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Hourly Rate (₹):</label><input type="number" id="wk-r" class="form-control" value="150"></div>
-        <div class="form-group"><label>Regular Shift Hours:</label><input type="number" id="wk-h" class="form-control" value="8"></div>
-        <div class="form-group"><label>Overtime (OT) Hours:</label><input type="number" id="wk-ot" class="form-control" value="3"></div>
+        <div class="form-group"><label>${isTe ? 'గంటకు రేటు (₹):' : 'Hourly Rate (₹):'}</label><input type="number" id="wk-r" class="form-control" value="150"></div>
+        <div class="form-group"><label>${isTe ? 'సాధారణ షిఫ్ట్ గంటలు:' : 'Regular Shift Hours:'}</label><input type="number" id="wk-h" class="form-control" value="8"></div>
+        <div class="form-group"><label>${isTe ? 'ఓవర్‌టైమ్ (OT) గంటలు:' : 'Overtime (OT) Hours:'}</label><input type="number" id="wk-ot" class="form-control" value="3"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-wk"><span>⚡</span> Calculate Wages</button>
+      <button class="btn-calc-large" id="btn-run-wk"><span>⚡</span> ${isTe ? 'కూలీ లెక్కించు' : 'Calculate Wages'}</button>
       <div class="output-card" id="wk-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Total Day Pay</span><span class="output-hero-val" id="wk-tot">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'మొత్తం రోజు కూలీ' : 'Total Day Pay'}</span><span class="output-hero-val" id="wk-tot">₹0</span></div>
         <div class="output-actions-row">
           <button class="btn-copy" id="wk-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
           <button class="btn-share" id="wk-share">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
@@ -9179,13 +9209,13 @@ function renderConverterTool(container, isTe) {
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Category:</label><select id="uc-c" class="select-control"><option value="land">Land (Gajalu, Gunthas, Acres)</option><option value="weight">Weight (KG, Grams, Tola)</option><option value="length">Length (Feet, Meter, Inch)</option></select></div>
-        <div class="form-group"><label>From:</label><select id="uc-f" class="select-control"></select></div>
-        <div class="form-group"><label>To:</label><select id="uc-t" class="select-control"></select></div>
+        <div class="form-group"><label>${isTe ? 'వర్గం (Category):' : 'Category:'}</label><select id="uc-c" class="select-control"><option value="land">${isTe ? 'భూమి (గజాలు, గుంటలు, ఎకరాలు)' : 'Land (Gajalu, Gunthas, Acres)'}</option><option value="weight">${isTe ? 'బరువు (KG, గ్రాములు, తులం)' : 'Weight (KG, Grams, Tola)'}</option><option value="length">${isTe ? 'పొడవు (అడుగులు, మీటర్లు, అంగుళాలు)' : 'Length (Feet, Meter, Inch)'}</option></select></div>
+        <div class="form-group"><label>${isTe ? 'నుండి (From):' : 'From:'}</label><select id="uc-f" class="select-control"></select></div>
+        <div class="form-group"><label>${isTe ? 'కు (To):' : 'To:'}</label><select id="uc-t" class="select-control"></select></div>
       </div>
-      <div class="form-group" style="margin-top:0.75rem;"><label>Value:</label><input type="number" id="uc-v" class="form-control" value="10"></div>
+      <div class="form-group" style="margin-top:0.75rem;"><label>${isTe ? 'విలువ (Value):' : 'Value:'}</label><input type="number" id="uc-v" class="form-control" value="10"></div>
       <div class="output-card" style="margin-top:1rem;">
-        <span class="output-hero-label">Converted Result</span>
+        <span class="output-hero-label">${isTe ? 'మార్చిన ఫలితం' : 'Converted Result'}</span>
         <span class="output-hero-val" id="uc-res">0</span>
       </div>
     </div>
@@ -9366,12 +9396,14 @@ function initHistoryDrawer() {
     if (document.body) document.body.style.overflow = '';
     drawer.classList.add('open');
     backdrop.classList.add('open');
+    drawer.inert = false;
     drawer.setAttribute('aria-hidden', 'false');
   }
   function close() {
     drawer.classList.remove('open');
     backdrop.classList.remove('open');
     drawer.setAttribute('aria-hidden', 'true');
+    drawer.inert = true;
   }
 
   openBtn.addEventListener('click', open);
@@ -9494,6 +9526,7 @@ function renderCottonTool(container, isTe) {
           <div class="preset-row">
             <button type="button" class="preset-pill" onclick="setPreset('ct-rate', '7122', this)">₹7,122 (Med MSP)</button>
             <button type="button" class="preset-pill active" onclick="setPreset('ct-rate', '7521', this)">₹7,521 (Long MSP)</button>
+            <button type="button" class="preset-pill" onclick="setPreset('ct-rate', '8667', this)">₹8,667 (26-27 MSP)</button>
             <button type="button" class="preset-pill" onclick="setPreset('ct-rate', '7800', this)">₹7,800 (Yard)</button>
             <button type="button" class="preset-pill" onclick="setPreset('ct-rate', '8200', this)">₹8,200 (Private)</button>
           </div>
@@ -10619,14 +10652,14 @@ function renderFencingTool(container, isTe) {
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Perimeter (Running Feet):</label><input type="number" id="fc-p" class="form-control" value="200"></div>
-        <div class="form-group"><label>Fencing Type:</label><select id="fc-t" class="select-control"><option value="wall">Brick Compound Wall (5 ft high)</option><option value="wire">Barbed Wire Fencing (5 rows + stone poles)</option></select></div>
-        <div class="form-group"><label>Rate (₹ / Running Foot):</label><input type="number" id="fc-r" class="form-control" value="850"></div>
+        <div class="form-group"><label>${isTe ? 'చుట్టుకొలత (రన్నింగ్ ఫీట్):' : 'Perimeter (Running Feet):'}</label><input type="number" id="fc-p" class="form-control" value="200"></div>
+        <div class="form-group"><label>${isTe ? 'కంచె రకం (Fencing Type):' : 'Fencing Type:'}</label><select id="fc-t" class="select-control"><option value="wall">${isTe ? 'ఇటుకల కాంపౌండ్ గోడ (5 అడుగుల ఎత్తు)' : 'Brick Compound Wall (5 ft high)'}</option><option value="wire">${isTe ? 'ముళ్లకంచె ఫెన్సింగ్ (5 వరుసలు + రాతి స్తంభాలు)' : 'Barbed Wire Fencing (5 rows + stone poles)'}</option></select></div>
+        <div class="form-group"><label>${isTe ? 'రేటు (₹ / రన్నింగ్ ఫుట్):' : 'Rate (₹ / Running Foot):'}</label><input type="number" id="fc-r" class="form-control" value="850"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-fc"><span>⚡</span> Calculate Fencing Budget</button>
+      <button class="btn-calc-large" id="btn-run-fc"><span>⚡</span> ${isTe ? 'ఫెన్సింగ్ బడ్జెట్ లెక్కించు' : 'Calculate Fencing Budget'}</button>
       <div class="output-card" id="fc-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Total Boundary Cost</span><span class="output-hero-val" id="fc-tot">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'మొత్తం సరిహద్దు ఖర్చు' : 'Total Boundary Cost'}</span><span class="output-hero-val" id="fc-tot">₹0</span></div>
         <div class="output-actions-row">
           <button class="btn-copy" id="fc-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
           <button class="btn-share" id="fc-share">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
@@ -10665,13 +10698,13 @@ function renderWaterBillTool(container, isTe) {
       </div>
 
       <div class="form-grid-2">
-        <div class="form-group"><label>Connection Type:</label><select id="wb-t" class="select-control"><option value="flat">Domestic Flat Rate (₹350/mo)</option><option value="meter">Metered (KL / Kilo Liters)</option><option value="comm">Commercial Connection (₹1200/mo)</option></select></div>
-        <div class="form-group"><label>Consumed (KL - if metered):</label><input type="number" id="wb-u" class="form-control" value="20"></div>
+        <div class="form-group"><label>${isTe ? 'కనెక్షన్ రకం:' : 'Connection Type:'}</label><select id="wb-t" class="select-control"><option value="flat">${isTe ? 'గృహ ఫ్లాట్ రేటు (₹350/నెల)' : 'Domestic Flat Rate (₹350/mo)'}</option><option value="meter">${isTe ? 'మీటర్ బిల్లింగ్ (KL / కిలో లీటర్లు)' : 'Metered (KL / Kilo Liters)'}</option><option value="comm">${isTe ? 'కమర్షియల్ కనెక్షన్ (₹1200/నెల)' : 'Commercial Connection (₹1200/mo)'}</option></select></div>
+        <div class="form-group"><label>${isTe ? 'వాడిన నీరు (KL - మీటర్ అయితే):' : 'Consumed (KL - if metered):'}</label><input type="number" id="wb-u" class="form-control" value="20"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-wb"><span>⚡</span> Calculate Water Bill</button>
+      <button class="btn-calc-large" id="btn-run-wb"><span>⚡</span> ${isTe ? 'నీళ్ల బిల్లు లెక్కించు' : 'Calculate Water Bill'}</button>
       <div class="output-card" id="wb-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Total Water Bill</span><span class="output-hero-val" id="wb-tot">₹0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'మొత్తం నీళ్ల బిల్లు' : 'Total Water Bill'}</span><span class="output-hero-val" id="wb-tot">₹0</span></div>
         <div class="output-actions-row">
           <button class="btn-copy" id="wb-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
           <button class="btn-share" id="wb-share">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
@@ -11274,14 +11307,14 @@ function renderGeomTool(container, isTe) {
       </div>
 
       <div class="form-grid-3">
-        <div class="form-group"><label>Shape:</label><select id="gm-shape" class="select-control"><option value="circle">Circle (Area & Circumference)</option><option value="cylinder">Cylinder (Volume & Surface Area)</option><option value="sphere">Sphere (Volume & Area)</option><option value="box">Box / Cuboid (Volume)</option></select></div>
-        <div class="form-group"><label>Radius / Length (r / l):</label><input type="number" id="gm-r" class="form-control" value="5"></div>
-        <div class="form-group"><label>Height (h - if 3D):</label><input type="number" id="gm-h" class="form-control" value="10"></div>
+        <div class="form-group"><label>${isTe ? 'ఆకారం (Shape):' : 'Shape:'}</label><select id="gm-shape" class="select-control"><option value="circle">${isTe ? 'వృత్తం (వైశాల్యం & చుట్టుకొలత)' : 'Circle (Area & Circumference)'}</option><option value="cylinder">${isTe ? 'స్థూపం (ఘనపరిమాణం & ఉపరితల వైశాల్యం)' : 'Cylinder (Volume & Surface Area)'}</option><option value="sphere">${isTe ? 'గోళం (ఘనపరిమాణం & వైశాల్యం)' : 'Sphere (Volume & Area)'}</option><option value="box">${isTe ? 'దీర్ఘచతురస్రం / చతురస్ర బాక్స్ (l × l × h)' : 'Square-Base Box (Volume = l² × h)'}</option></select></div>
+        <div class="form-group"><label>${isTe ? 'వ్యాసార్థం / పొడవు (r / l):' : 'Radius / Length (r / l):'}</label><input type="number" id="gm-r" class="form-control" value="5"></div>
+        <div class="form-group"><label>${isTe ? 'ఎత్తు (h - 3D అయితే):' : 'Height (h - if 3D):'}</label><input type="number" id="gm-h" class="form-control" value="10"></div>
       </div>
 
-      <button class="btn-calc-large" id="btn-run-gm"><span>⚡</span> Calculate Geometry</button>
+      <button class="btn-calc-large" id="btn-run-gm"><span>⚡</span> ${isTe ? 'జ్యామితి లెక్కించు' : 'Calculate Geometry'}</button>
       <div class="output-card" id="gm-output" style="display:none;">
-        <div class="output-hero"><span class="output-hero-label">Primary Result</span><span class="output-hero-val" id="gm-res">0</span></div>
+        <div class="output-hero"><span class="output-hero-label">${isTe ? 'ప్రధాన ఫలితం' : 'Primary Result'}</span><span class="output-hero-val" id="gm-res">0</span></div>
         <div class="output-actions-row">
           <button class="btn-copy" id="gm-copy">📋 ${isTe ? 'కాపీ' : 'Copy'}</button>
           <button class="btn-share" id="gm-share">💬 ${isTe ? 'వాట్సాప్ షేర్' : 'WhatsApp Share'}</button>
@@ -11298,7 +11331,7 @@ function renderGeomTool(container, isTe) {
     if (s === 'circle') res = `Area = ${(Math.PI * r * r).toFixed(2)} | Circumference = ${(2 * Math.PI * r).toFixed(2)}`;
     else if (s === 'cylinder') res = `Volume = ${(Math.PI * r * r * h).toFixed(2)} | Surface = ${(2*Math.PI*r*(h+r)).toFixed(2)}`;
     else if (s === 'sphere') res = `Volume = ${((4/3) * Math.PI * Math.pow(r,3)).toFixed(2)} | Surface = ${(4*Math.PI*r*r).toFixed(2)}`;
-    else res = `Volume = ${(r * h).toFixed(2)}`;
+    else res = `Volume = ${(r * r * h).toFixed(2)} | Base Area = ${(r * r).toFixed(2)}`;
 
     document.getElementById('gm-res').textContent = res;
     document.getElementById('gm-output').style.display = 'flex';
@@ -14754,48 +14787,48 @@ function renderFarmersNewsHub() {
     {
       id: 'scheme-rythu-bharosa',
       category: 'schemes',
-      badge: '₹15,000 / Acre / Yr',
-      title: isTe ? '🌾 రైతు భరోసా (రైతు బంధు) పథకం' : '🌾 Rythu Bharosa / Rythu Bandhu Scheme',
-      sub: isTe ? 'రైతులకు ప్రతి ఎకరాకు సంవత్సరానికి ₹15,000 పంట పెట్టుబడి సాయం.' : 'Financial investment support of ₹15,000 per acre per year directly into farmer bank accounts.',
-      eligibility: isTe ? 'ధరణి ఇ-పట్టాదారు పాస్‌బుక్ ఉన్న భూయజమానులు, RoFR పట్టాదారులు మరియు వెరిఫైడ్ కౌలు రైతులు.' : 'All landowning farmers with Dharani e-pattadar passbook, RoFR forest rights holders, and verified tenant farmers.',
+      badge: '₹12,000 / Acre / Yr',
+      title: isTe ? '🌾 రైతు భరోసా పథకం (Rythu Bharosa)' : '🌾 Telangana Rythu Bharosa Scheme',
+      sub: isTe ? 'రైతులకు ప్రతి ఎకరాకు సంవత్సరానికి ₹12,000 (సీజన్‌కు ₹6,000) పంట పెట్టుబడి సాయం.' : 'Financial investment support of ₹12,000 per acre per year (₹6,000 per season) directly via DBT.',
+      eligibility: isTe ? 'భూ భారతి / పట్టాదారు పాస్‌బుక్ ఉన్న సాగు భూయజమానులు మరియు అర్హత గల RoFR పట్టాదారులు.' : 'Cultivable agricultural landholders with valid Bhu Bharati / Pattadar Passbook and eligible RoFR holders.',
       videoUrl: 'https://www.youtube.com/results?search_query=telangana+rythu+bharosa+how+to+apply',
       videoTitle: isTe ? 'రైతు భరోసా దరఖాస్తు పూర్తి వీడియో ప్రాసెస్' : 'Rythu Bharosa Full Application Video Process',
       videoSteps: isTe ? [
-        '0:15 - ధరణి పోర్టల్‌లో పట్టాదారు పాస్‌బుక్ నంబర్ ఎంట్రీ',
-        '1:10 - ఆధార్ కార్డు & బ్యాంక్ ఖాతా లింక్ ధృవీకరణ',
-        '2:05 - రైతు వేదిక లేదా AEO వద్ద డిజిటల్ సంతకం',
-        '3:20 - బ్యాంక్ ఖాతాలో ₹7,500 విడత జమ రశీదు'
+        '0:15 - భూ భారతి (bhubharati.telangana.gov.in) పోర్టల్‌లో పట్టాదారు పాస్‌బుక్ తనిఖీ',
+        '1:10 - ఆధార్ కార్డు & బ్యాంక్ ఖాతా NPCI DBT లింక్ ధృవీకరణ',
+        '2:05 - రైతు వేదిక లేదా AEO వద్ద వివరాల నిర్ధారణ',
+        '3:20 - బ్యాంక్ ఖాతాలో ₹6,000 / ఎకరం సీజనల్ విడత జమ రశీదు'
       ] : [
-        '0:15 - Entering Dharani Pattadar Passbook Number',
-        '1:10 - Aadhaar Card & Bank Account Seeding Check',
+        '0:15 - Verifying Pattadar Passbook on Bhu Bharati portal',
+        '1:10 - Aadhaar Card & Bank Account NPCI DBT Seeding Check',
         '2:05 - Digital verification at Rythu Vedika / AEO',
-        '3:20 - DBT installment status & receipt download'
+        '3:20 - Seasonal DBT installment (₹6,000/acre) status check'
       ],
       steps: [
         {
           num: 1,
-          title: isTe ? 'ధరణి పోర్టల్‌లో భూమి రికార్డు తనిఖీ' : 'Dharani Portal Land Seeding',
-          desc: isTe ? 'ధరణి లేదా మీభూమి పోర్టల్‌లో మీ ఖాతా నంబర్, సర్వే నంబర్ మరియు విస్తీర్ణం వివరాలు ఆన్‌లైన్‌లో యాక్టివ్‌గా ఉన్నాయో లేదో సరిచూసుకోండి.' : 'Check your Khata number, survey numbers, and land area on the Dharani portal to confirm active digital title.'
+          title: isTe ? 'భూ భారతి పోర్టల్‌లో భూమి రికార్డు తనిఖీ' : 'Bhu Bharati Portal Land Seeding',
+          desc: isTe ? 'భూ భారతి (bhubharati.telangana.gov.in) పోర్టల్‌లో మీ ఖాతా నంబర్, సర్వే నంబర్ మరియు సాగు విస్తీర్ణం వివరాలు ఆన్‌లైన్‌లో యాక్టివ్‌గా ఉన్నాయో లేదో సరిచూసుకోండి.' : 'Check your Khata number, survey numbers, and cultivable land area on Bhu Bharati (bhubharati.telangana.gov.in) to confirm active title.'
         },
         {
           num: 2,
-          title: isTe ? 'రైతు వేదిక లేదా AEO వద్ద డాక్యుమెంట్లు సమర్పణ' : 'Document Submission at Rythu Vedika / AEO',
-          desc: isTe ? 'మీ గ్రామ అగ్రికల్చర్ ఎక్స్‌టెన్షన్ ఆఫీసర్ (AEO) లేదా రైతు వేదిక వద్ద ఆధార్ కార్డు జిరాక్స్, పాస్‌బుక్ కాపీ, మరియు బ్యాంక్ పాస్‌బుక్ సమర్పించండి.' : 'Submit Dharani e-passbook copy, Aadhaar card photocopy, and active Bank Passbook to the village AEO or Rythu Vedika.'
+          title: isTe ? 'రైతు వేదిక లేదా AEO వద్ద డాక్యుమెంట్లు సమర్పణ' : 'Document Verification at Rythu Vedika / AEO',
+          desc: isTe ? 'మీ గ్రామ అగ్రికల్చర్ ఎక్స్‌టెన్షన్ ఆఫీసర్ (AEO) లేదా రైతు వేదిక వద్ద ఆధార్ కార్డు, పట్టాదారు పాస్‌బుక్ మరియు బ్యాంక్ పాస్‌బుక్ వివరాలు చూపించండి.' : 'Submit/verify Pattadar Passbook copy, Aadhaar card, and active Bank Passbook with your village AEO or Rythu Vedika.'
         },
         {
           num: 3,
           title: isTe ? 'ఆధార్ NPCI / DBT లింక్ వెరిఫికేషన్' : 'NPCI Aadhaar DBT Seeding',
-          desc: isTe ? 'మీ బ్యాంక్ ఖాతాకు ఆధార్ NPCI సీడింగ్ (DBT) యాక్టివ్‌గా ఉండాలి. లేదంటే పోస్టల్ పేమెంట్స్ బ్యాంక్ (IPPB) ద్వారా తక్షణమే అనుసంధానించవచ్చు.' : 'Ensure your bank account is linked with NPCI Aadhaar DBT for direct electronic fund transfer without rejections.'
+          desc: isTe ? 'మీ బ్యాంక్ ఖాతాకు ఆధార్ NPCI సీడింగ్ (DBT) యాక్టివ్‌గా ఉండాలి. లేదంటే బ్యాంక్ లేదా పోస్టల్ పేమెంట్స్ బ్యాంక్ (IPPB) ద్వారా లింక్ చేసుకోవచ్చు.' : 'Ensure your bank account is linked with NPCI Aadhaar DBT for direct electronic fund transfer without rejections.'
         },
         {
           num: 4,
           title: isTe ? 'ఇ-పంట (e-Crop) సర్వే & నిధుల జమ' : 'e-Crop Digital Survey & Direct DBT',
-          desc: isTe ? 'AEO జియో-ట్యాగింగ్ పూర్తి చేసిన వెంటనే ప్రతి సీజన్‌కు ₹7,500 చొప్పున నేరుగా మీ ఖాతాలో జమ అవుతాయి.' : 'Following seasonal crop digital survey, funds of ₹7,500 per acre per season are credited directly to your bank account.'
+          desc: isTe ? 'AEO సాగు సర్వే పూర్తి చేసిన తర్వాత వానాకాలం మరియు యాసంగి సీజన్లకు ఎకరాకు ₹6,000 చొప్పున (ఏడాదికి ₹12,000) ఖాతాలో జమ అవుతాయి.' : 'Following seasonal crop verification, ₹6,000 per acre per season (₹12,000/year) is credited directly to your bank account.'
         }
       ],
-      docs: isTe ? ['ధరణి ఇ-పాస్‌బుక్', 'ఆధార్ కార్డు', 'బ్యాంక్ పాస్‌బుక్', 'మొబైల్ నంబర్'] : ['Dharani e-Passbook', 'Aadhaar Card', 'Bank Passbook (IFSC)', 'Active Mobile No.'],
-      portal: 'https://dharani.telangana.gov.in',
-      portalLabel: 'Dharani Telangana Portal',
+      docs: isTe ? ['పట్టాదారు ఇ-పాస్‌బుక్', 'ఆధార్ కార్డు', 'బ్యాంక్ పాస్‌బుక్', 'మొబైల్ నంబర్'] : ['Pattadar Passbook', 'Aadhaar Card', 'Bank Passbook (IFSC)', 'Active Mobile No.'],
+      portal: 'https://rythubharosa.telangana.gov.in',
+      portalLabel: 'Rythu Bharosa Portal',
       helpline: '1800 200 1001 (Toll-Free Agri Dept)'
     },
     {
@@ -14989,9 +15022,9 @@ function renderFarmersNewsHub() {
     {
       id: 'scheme-msp-procurement',
       category: 'schemes',
-      badge: '₹2,820 / Qtl (₹500 Bonus)',
+      badge: '₹2,461 + ₹500 Bonus (KMS 2026-27)',
       title: isTe ? '🌾 ధాన్యం & పత్తి కొనుగోలు కేంద్రాల విధానం (MSP)' : '🌾 Paddy & Cotton MSP Procurement Centers',
-      sub: isTe ? 'గ్రేడ్-ఏ వరికి మద్దతు ధరతో పాటు ₹500 బోనస్; పత్తికి ₹7,521 మద్దతు ధర నేరుగా బ్యాంక్ ఖాతాలో జమ.' : 'Official government purchase centers with guaranteed Minimum Support Price (MSP) and bonus directly via DBT.',
+      sub: isTe ? 'గ్రేడ్-ఏ వరికి ₹2,461 + ₹500 బోనస్ (₹2,961/Qtl); పొడవు పింజ పత్తికి ₹8,667/Qtl MSP (KMS 2026-27).' : 'Official procurement centers with KMS 2026-27 MSP (Grade-A Paddy ₹2,461 + ₹500 TG bonus; Cotton ₹8,667/Qtl) via DBT.',
       eligibility: isTe ? 'ఇ-పంట (e-Crop) సర్వేలో నమోదైన తెలంగాణ మరియు భారతీయ రైతులందరూ.' : 'All farmers whose crop was recorded in the seasonal digital crop survey (e-Panta).',
       videoUrl: 'https://www.youtube.com/results?search_query=telangana+paddy+procurement+token+booking+portal',
       videoTitle: isTe ? 'ధాన్యం కొనుగోలు టోకెన్ స్లాట్ బుకింగ్ & ₹500 బోనస్ వీడియో' : 'Paddy Procurement Slot Booking & ₹500 Bonus Process Video',
@@ -15028,167 +15061,117 @@ function renderFarmersNewsHub() {
           desc: isTe ? 'మద్దతు ధర మరియు ₹500 బోనస్ మొత్తం ఎలాంటి మధ్యవర్తులు లేకుండా నేరుగా మీ ఆధార్ లింక్డ్ బ్యాంక్ ఖాతాలో జమ అవుతుంది.' : 'Payment with official bonus is credited directly into the farmer’s bank account within 2-3 working days.'
         }
       ],
-      docs: isTe ? ['ధరణి పాస్‌బుక్', 'ఆధార్ కార్డు', 'బ్యాంక్ పాస్‌బుక్ కాపీ'] : ['Dharani Passbook', 'Farmer Aadhaar Card', 'Bank Passbook with IFSC'],
+      docs: isTe ? ['భూ భారతి పాస్‌బుక్', 'ఆధార్ కార్డు', 'బ్యాంక్ పాస్‌బుక్ కాపీ'] : ['Bhu Bharati / Pattadar Passbook', 'Farmer Aadhaar Card', 'Bank Passbook with IFSC'],
       portal: 'https://epaddy.telangana.gov.in',
       portalLabel: 'e-Paddy Procurement Portal',
       helpline: '1967 (Civil Supplies Toll-Free) / 1800 425 00333'
     }
   ];
 
-  // 2. LIVE IMD RAIN & WEATHER ALERTS (DISTRICT-WISE)
-  const weatherAlerts = [
+  // 2. GENERAL EXTENSION WEATHER CHECKLIST (NEVER DISGUISED AS LIVE FORECAST)
+  const weatherAdvisoriesRef = [
     {
-      id: 'rain-nalgonda',
-      district: isTe ? 'నల్గొండ & సూర్యాపేట' : 'Nalgonda & Suryapet',
-      condition: isTe ? 'భారీ వర్ష సూచన (హెచ్చరిక)' : 'Heavy Rain Warning (Alert)',
+      id: 'ext-heavy-rain',
+      district: isTe ? 'భారీ వర్షం / అకాల వర్ష సూచన ఉన్నప్పుడు' : 'During Heavy Rain Alerts (Extension Protocol)',
+      condition: isTe ? 'సాధారణ వ్యవసాయ సూచన' : 'General Advisory (Not Live Forecast)',
       type: 'heavy',
-      temp: '26°C',
-      rainfall: '65 mm (Expected)',
-      wind: '35 km/h',
-      humidity: '88%',
-      advisory: isTe ? '⚠️ రైతులకు హెచ్చరిక: కళ్లాల్లో మరియు కొనుగోలు కేంద్రాల్లో ఉన్న వరి ధాన్యం రాశులపై టార్పాలిన్లు కప్పి భద్రపరచండి. పత్తి మరియు మిర్చి చేలల్లో నిలిచిన నీటిని కాలువల ద్వారా బయటకు పంపించండి.' : '⚠️ Farmer Advisory: Cover harvested Paddy grain heaps with waterproof tarpaulins immediately. Ensure quick field drainage for Cotton and Chilli crops.'
+      advisory: isTe
+        ? 'కళ్లాల్లో మరియు కొనుగోలు కేంద్రాల్లో ఉన్న వరి ధాన్యం రాశులపై టార్పాలిన్లు కప్పండి. పత్తి మరియు మిర్చి చేలల్లో నిలిచిన నీటిని కాలువల ద్వారా బయటకు పంపించండి.'
+        : 'Cover harvested Paddy heaps with waterproof tarpaulins and open field drainage channels in Cotton and Chilli plots.'
     },
     {
-      id: 'rain-warangal',
-      district: isTe ? 'వరంగల్ & మహబూబాబాద్' : 'Warangal & Mahabubabad',
-      condition: isTe ? 'ఉరుములు, ఈదురుగాలులు' : 'Thunderstorm & Gusty Winds',
+      id: 'ext-spray-wind',
+      district: isTe ? 'బలమైన గాలులు (>20 km/h) ఉన్నప్పుడు' : 'During High Wind (>20 km/h) or Rain',
+      condition: isTe ? 'పిచికారీ జాగ్రత్త సూచన' : 'Spray Window Advisory',
       type: 'thunder',
-      temp: '27°C',
-      rainfall: '35 mm',
-      wind: '42 km/h',
-      humidity: '82%',
-      advisory: isTe ? '⚠️ పురుగుమందుల పిచికారీ నిలిపివేయండి: బలమైన ఈదురుగాలుల వల్ల నేడు పత్తి మరియు మిర్చి తోటల్లో రసాయన మందులు లేదా ఎరువుల పిచికారీ చేయవద్దు. పశువులను చెట్ల కింద కట్టేయకండి.' : '⚠️ Spray Advisory: Suspend all pesticide and fertiliser spraying on Cotton and Chilli crops today due to gusty winds and thunder. Keep livestock safe indoors.'
-    },
-    {
-      id: 'rain-khammam',
-      district: isTe ? 'ఖమ్మం & కొత్తగూడెం' : 'Khammam & Kothagudem',
-      condition: isTe ? 'మధ్యస్థ వర్షం' : 'Moderate Rainfall',
-      type: 'heavy',
-      temp: '28°C',
-      rainfall: '40 mm',
-      wind: '25 km/h',
-      humidity: '85%',
-      advisory: isTe ? 'మిర్చి మరియు మొక్కజొన్న చేలల్లో నీటి నిల్వను నివారించండి. కొనుగోలు కేంద్రాల్లో ధాన్యం తేమ శాతం పెరగకుండా గన్నీ బ్యాగులను పొడిగా ఉంచండి.' : 'Prevent water logging in Chilli and Maize fields. Ensure gunny bags at procurement centers remain dry.'
-    },
-    {
-      id: 'rain-karimnagar',
-      district: isTe ? 'కరీంనగర్ & పెద్దపల్లి' : 'Karimnagar & Peddapalli',
-      condition: isTe ? 'మేఘావృతం / తేలికపాటి జల్లులు' : 'Partly Cloudy / Light Showers',
-      type: 'fair',
-      temp: '29°C',
-      rainfall: '10 mm',
-      wind: '18 km/h',
-      humidity: '72%',
-      advisory: isTe ? 'వరి కోతలకు అనుకూల వాతావరణం. మధ్యాహ్నం తర్వాత కంబైన్ హార్వెస్టర్ల ద్వారా కోతలు చేపట్టవచ్చు. తేమ 17% లోపు ఉండేలా చూసుకోండి.' : 'Favourable weather for harvesting. Combine harvesters can operate smoothly. Ensure paddy moisture stays under 17%.'
-    },
-    {
-      id: 'rain-nizamabad',
-      district: isTe ? 'నిజామాబాద్ & కామారెడ్డి' : 'Nizamabad & Kamareddy',
-      condition: isTe ? 'పొడి వాతావరణం / ఎండ' : 'Dry & Sunny Weather',
-      type: 'fair',
-      temp: '31°C',
-      rainfall: '0 mm',
-      wind: '14 km/h',
-      humidity: '58%',
-      advisory: isTe ? 'సోయాబీన్, పసుపు మరియు వరి ధాన్యం ఎండబెట్టడానికి అత్యంత అనుకూలం. మార్కెట్ యార్డులకు ధాన్యం రవాణా నిరభ్యంతరంగా చేయవచ్చు.' : 'Excellent drying weather for Paddy, Soybean, and Turmeric. Ideal for transporting produce to agricultural market yards.'
+      advisory: isTe
+        ? 'బలమైన ఈదురుగాలులు లేదా వర్షం పడే అవకాశం ఉన్నప్పుడు పురుగుమందులు మరియు యూరియా పిచికారీ ఆపండి. మీ గ్రామ లైవ్ వాతావరణం కోసం Village Weather చూడండి.'
+        : 'Pause foliar pesticide spraying and urea top-dressing when wind exceeds 20 km/h or rain probability is >=60%. Open Village Weather for live local readings.'
     }
   ];
 
-  // 3. DAILY MANDI CROP PRICES (LIVE MSP & YARD RATES)
-  const mandiData = {
-    suryapet: {
-      name: isTe ? 'సూర్యాపేట మార్కెట్ యార్డ్' : 'Suryapet Agri Market',
-      crops: [
-        { name: isTe ? 'సన్న వడ్లు (గ్రేడ్-ఏ / BPT/RNR)' : 'Paddy Grade-A (Superfine BPT/RNR)', bonus: isTe ? '+₹500 బోనస్' : '+₹500 Bonus', modal: '₹ 2,820', min: '₹ 2,320', max: '₹ 2,820', trend: 'up', unit: 'Quintal' },
-        { name: isTe ? 'దొడ్డు వడ్లు (కామన్ వెరైటీ)' : 'Common Paddy (Coarse Variety)', bonus: isTe ? 'MSP కొనుగోలు' : 'Govt MSP', modal: '₹ 2,300', min: '₹ 2,200', max: '₹ 2,300', trend: 'stable', unit: 'Quintal' },
-        { name: isTe ? 'పత్తి (పొడవు పింజ / Kapas)' : 'Cotton (Long Staple Kapas)', bonus: isTe ? 'CCI కౌంటర్లు' : 'CCI Centers', modal: '₹ 7,521', min: '₹ 7,100', max: '₹ 7,650', trend: 'up', unit: 'Quintal' },
-        { name: isTe ? 'కంది (రెడ్ గ్రామ్)' : 'Red Gram / Toor Dal (Kandi)', bonus: isTe ? 'రైతు మద్దతు ధర' : 'Procurement', modal: '₹ 7,550', min: '₹ 7,200', max: '₹ 7,800', trend: 'up', unit: 'Quintal' }
-      ]
-    },
-    warangal: {
-      name: isTe ? 'వరంగల్ ఎనుమాముల మార్కెట్' : 'Warangal Enumamula Market Yard',
-      crops: [
-        { name: isTe ? 'పత్తి (Kapas Cotton)' : 'Cotton (Kapas)', bonus: isTe ? 'భారీ రాబడులు' : 'High Volume', modal: '₹ 7,580', min: '₹ 7,200', max: '₹ 7,720', trend: 'up', unit: 'Quintal' },
-        { name: isTe ? 'తేజ మిర్చి (రెడ్ చిల్లీ)' : 'Red Chilli (Teja Mirchi)', bonus: isTe ? 'ఎగుమతి డిమాండ్' : 'Export Quality', modal: '₹ 16,800', min: '₹ 14,000', max: '₹ 18,500', trend: 'up', unit: 'Quintal' },
-        { name: isTe ? 'సన్న వడ్లు (+₹500 బోనస్)' : 'Superfine Paddy (+₹500 Bonus)', bonus: isTe ? 'ప్రభుత్వ బోనస్' : 'Govt Bonus', modal: '₹ 2,820', min: '₹ 2,320', max: '₹ 2,820', trend: 'stable', unit: 'Quintal' },
-        { name: isTe ? 'మొక్కజొన్న (Maize Corn)' : 'Maize / Corn (Mokka Jonna)', bonus: isTe ? 'స్థిర ధర' : 'Stable Rate', modal: '₹ 2,225', min: '₹ 2,050', max: '₹ 2,280', trend: 'stable', unit: 'Quintal' }
-      ]
-    },
-    khammam: {
-      name: isTe ? 'ఖమ్మం మిర్చి & అగ్రికల్చర్ యార్డ్' : 'Khammam Mirchi & Agri Market',
-      crops: [
-        { name: isTe ? 'ఖమ్మం తేజ మిర్చి (Grade-1)' : 'Khammam Teja Red Chilli', bonus: isTe ? 'టాప్ డిమాండ్' : 'Top Rate', modal: '₹ 17,400', min: '₹ 15,000', max: '₹ 18,900', trend: 'up', unit: 'Quintal' },
-        { name: isTe ? 'పత్తి (Kapas)' : 'Cotton (Kapas)', bonus: isTe ? 'CCI ధర' : 'CCI MSP', modal: '₹ 7,521', min: '₹ 7,150', max: '₹ 7,600', trend: 'stable', unit: 'Quintal' },
-        { name: isTe ? 'వరి ధాన్యం (సన్నాలు)' : 'Fine Paddy (BPT 5204)', bonus: isTe ? 'బోనస్ వర్తింపు' : 'Bonus Active', modal: '₹ 2,820', min: '₹ 2,320', max: '₹ 2,820', trend: 'up', unit: 'Quintal' }
-      ]
-    },
-    nizamabad: {
-      name: isTe ? 'నిజామాబాద్ పసుపు & ధాన్యం యార్డ్' : 'Nizamabad Turmeric & Grain Market',
-      crops: [
-        { name: isTe ? 'పసుపు (నిజామాబాద్ అమ్ముర్)' : 'Turmeric (Armoor Nizamabad)', bonus: isTe ? 'బోర్డు ప్రారంభం' : 'Board Active', modal: '₹ 13,800', min: '₹ 12,200', max: '₹ 14,900', trend: 'up', unit: 'Quintal' },
-        { name: isTe ? 'సోయాబీన్ (Soybean)' : 'Soybean Yellow', bonus: isTe ? 'ఆయిల్ మిల్లులు' : 'High Demand', modal: '₹ 4,892', min: '₹ 4,600', max: '₹ 5,050', trend: 'up', unit: 'Quintal' },
-        { name: isTe ? 'వరి సన్నాలు (+₹500 బోనస్)' : 'Superfine Paddy (RNR 15048)', bonus: isTe ? 'బోనస్ అమలు' : 'Bonus Implemented', modal: '₹ 2,820', min: '₹ 2,320', max: '₹ 2,820', trend: 'stable', unit: 'Quintal' }
-      ]
-    },
-    nalgonda: {
-      name: isTe ? 'నల్గొండ ధాన్యం & పత్తి మార్కెట్' : 'Nalgonda Paddy & Cotton Market',
-      crops: [
-        { name: isTe ? 'సన్న వడ్లు (BPT / తెలంగాణ సోనా)' : 'Fine Paddy (Telangana Sona)', bonus: isTe ? '+₹500 బోనస్' : '+₹500 Bonus', modal: '₹ 2,820', min: '₹ 2,320', max: '₹ 2,820', trend: 'up', unit: 'Quintal' },
-        { name: isTe ? 'పత్తి (Cotton)' : 'Cotton (CCI Purchase)', bonus: isTe ? 'తేమ 12% లోపు' : 'Moisture < 12%', modal: '₹ 7,521', min: '₹ 7,050', max: '₹ 7,620', trend: 'stable', unit: 'Quintal' },
-        { name: isTe ? 'కంది (Toor Dal)' : 'Red Gram (Kandi)', bonus: isTe ? 'మద్దతు ధర' : 'MSP Center', modal: '₹ 7,550', min: '₹ 7,150', max: '₹ 7,700', trend: 'up', unit: 'Quintal' }
-      ]
-    }
+  // 3. OFFICIAL CACP MSP REFERENCE (KMS 2026-27 — CLEARLY LABELED AS STATUTORY MSP, NOT LIVE MANDI BIDS)
+  const mspCfg = (typeof window !== 'undefined' && window.AGRO_RATES_CONFIG?.msp) || {
+    paddyCommon: 2441, paddyGradeA: 2461, tgPaddyFineBonus: 500,
+    cottonMediumStaple: 8267, cottonLongStaple: 8667, turRedGram: 8450, maize: 2410, soybean: 5708
   };
+  const officialMspRefRows = [
+    { name: isTe ? 'సన్న వడ్లు (గ్రేడ్-ఏ + TG బోనస్)' : 'Paddy Grade-A (MSP + ₹500 TG Bonus)', agency: 'CACP / TG Civil Supplies (KMS 2026-27)', msp: `₹ ${(mspCfg.paddyGradeA + mspCfg.tgPaddyFineBonus).toLocaleString('en-IN')}`, base: `₹ ${mspCfg.paddyGradeA.toLocaleString('en-IN')}`, unit: 'Quintal' },
+    { name: isTe ? 'సాధారణ వడ్లు (Common Paddy)' : 'Paddy Common (KMS 2026-27 MSP)', agency: 'CACP / Govt of India', msp: `₹ ${mspCfg.paddyCommon.toLocaleString('en-IN')}`, base: `₹ ${mspCfg.paddyCommon.toLocaleString('en-IN')}`, unit: 'Quintal' },
+    { name: isTe ? 'పత్తి (లాంగ్ స్టేపుల్ Kapas)' : 'Cotton Long Staple (CCI MSP)', agency: 'CACP / CCI (KMS 2026-27)', msp: `₹ ${mspCfg.cottonLongStaple.toLocaleString('en-IN')}`, base: `₹ ${mspCfg.cottonMediumStaple.toLocaleString('en-IN')} (Med)`, unit: 'Quintal' },
+    { name: isTe ? 'కందులు (Tur / Red Gram)' : 'Tur / Red Gram (Arhar MSP)', agency: 'CACP / NAFED (KMS 2026-27)', msp: `₹ ${mspCfg.turRedGram.toLocaleString('en-IN')}`, base: `₹ ${mspCfg.turRedGram.toLocaleString('en-IN')}`, unit: 'Quintal' },
+    { name: isTe ? 'మొక్కజొన్న (Maize)' : 'Maize / Corn (KMS 2026-27)', agency: 'CACP / Govt of India', msp: `₹ ${mspCfg.maize.toLocaleString('en-IN')}`, base: `₹ ${mspCfg.maize.toLocaleString('en-IN')}`, unit: 'Quintal' },
+    { name: isTe ? 'సోయాబీన్ (Soybean Yellow)' : 'Soybean Yellow (KMS 2026-27)', agency: 'CACP / Govt of India', msp: `₹ ${mspCfg.soybean.toLocaleString('en-IN')}`, base: `₹ ${mspCfg.soybean.toLocaleString('en-IN')}`, unit: 'Quintal' }
+  ];
 
-  // 4. DAILY FARMERS NEWS FEED (TELANGANA & INDIA) + DEVELOPER CUSTOM NEWS
+  // 4. VERIFIED DATED BULLETINS (NO MISLEADING "TODAY" LABELS)
   const defaultNewsItems = [
     {
       id: 'news-tg-1',
       category: 'tg-news',
       tag: isTe ? 'తెలంగాణ మద్దతు ధర' : 'TELANGANA MSP',
-      date: isTe ? 'నేడు, 14 నవంబర్ 2026' : 'Today, 14 Nov 2026',
-      title: isTe ? 'వరి కొనుగోళ్లు ముమ్మరం: సన్న రకాలకు ₹500 బోనస్‌తో ₹2,820 చెల్లింపు' : 'Telangana Paddy Procurement: Fine Varieties Get ₹500 Bonus (₹2,820/Qtl)',
-      desc: isTe ? 'రాష్ట్రవ్యాప్తంగా 7,145 కొనుగోలు కేంద్రాలు ప్రారంభమయ్యాయి. సన్న బియ్యం రకాలకు ప్రభుత్వం క్వింటాలుకు ₹500 బోనస్ అందిస్తోంది. ధాన్యంలో తేమ 17% మించకుండా చూసుకోవాలని అధికారులు సూచించారు.' : 'Over 7,145 purchase centers active across Telangana. Grade-A fine paddy receives ₹500/quintal bonus reaching ₹2,820. Moisture must remain below 17%.'
+      date: '2026-11-18',
+      lastVerified: '2026-12-25',
+      sourceName: 'Telangana Civil Supplies & CACP KMS 2026-27',
+      sourceUrl: 'https://epaddy.telangana.gov.in',
+      title: isTe ? 'వరి కొనుగోలు నియమాలు: సన్న రకాలకు ₹500 బోనస్ & 17% తేమ పరిమితి' : 'Paddy & Cotton MSP Procurement: Moisture Limit (17%) & Bonus Rules',
+      desc: isTe ? 'కొనుగోలు కేంద్రాల్లో ధాన్యం తేమ 17% లోపు, పత్తి తేమ 8-12% మధ్య ఉండాలి. గ్రేడ్-ఏ వరికి మద్దతు ధరపై ₹500 బోనస్ అందుతుంది.' : 'Keep paddy moisture below 17% and cotton 8-12% at IKP/PACS/CCI yards to avoid weight cuts. Eligible fine paddy receives ₹500/qtl state bonus over CACP MSP.'
     },
     {
       id: 'news-tg-2',
       category: 'tg-news',
+      tag: isTe ? 'రైతు భరోసా గైడ్' : 'TELANGANA SCHEME',
+      date: '2026-11-15',
+      lastVerified: '2026-12-25',
+      sourceName: 'Telangana Agriculture Dept (Rythu Bharosa)',
+      sourceUrl: 'https://rythubharosa.telangana.gov.in',
+      title: isTe ? 'రైతు భరోసా DBT చెక్‌లిస్ట్: భూ భారతి & NPCI ఆధార్ లింక్' : 'Rythu Bharosa Financial Support: Land Seeding & NPCI DBT Checklist',
+      desc: isTe ? 'ఎకరాకు ఏడాదికి ₹12,000 (సీజన్‌కు ₹6,000) సాయం కోసం భూ భారతి పాస్‌బుక్, e-Crop సర్వే మరియు ఆధార్ NPCI సీడింగ్ చురుకుగా ఉండాలి.' : 'Confirm Bhu Bharati pattadar records, seasonal e-Crop survey, and active NPCI Aadhaar DBT mapping for ₹6,000/acre/season (₹12,000/year) transfers.'
+    },
+    {
+      id: 'news-tg-3',
+      category: 'tg-news',
       tag: isTe ? 'రైతు రుణమాఫీ' : 'TELANGANA LOAN',
-      date: isTe ? 'నేడు, 14 నవంబర్ 2026' : 'Today, 14 Nov 2026',
-      title: isTe ? 'రైతు రుణమాఫీ 4వ విడత: రేషన్ కార్డు గ్రీవెన్స్‌ల పరిష్కారం' : 'Rythu Runa Mafi Phase 4: Special Counters for Ration Card Grievances',
-      desc: isTe ? 'కుటుంబ ఆధార్ లేదా రేషన్ కార్డు సమస్యలతో నిలిచిపోయిన రుణాల పరిష్కారానికి అన్ని మండల కేంద్రాల్లో ప్రత్యేక హెల్ప్ డెస్కులు ఏర్పాటు చేశారు. సరైన పత్రాలు సమర్పించిన వెంటనే నిధులు విడుదలవుతాయి.' : 'Special helpdesks opened at Mandal Agriculture Offices to resolve family Aadhaar and ration card discrepancies for instant loan waiver clearance.'
+      date: '2026-11-12',
+      lastVerified: '2026-12-25',
+      sourceName: 'Telangana Crop Loan Waiver Guidelines',
+      sourceUrl: 'https://clw.telangana.gov.in',
+      title: isTe ? 'రైతు రుణమాఫీ: బ్యాంక్ జాబితా & రేషన్ కార్డు గ్రీవెన్స్ పరిష్కారం' : 'Crop Loan Waiver (Rythu Runa Mafi): Bank Verification & Family Grievance Guide',
+      desc: isTe ? 'కుటుంబ ఆధార్ లేదా రేషన్ కార్డు సమస్యలతో నిలిచిపోయిన రుణాల పరిష్కారానికి మండల వ్యవసాయ అధికారి (MAO) వద్ద గ్రీవెన్స్ సమర్పించవచ్చు.' : 'Submit ration card or Aadhaar family mapping grievances at your Mandal Agriculture Office (MAO) and collect a Zero-Balance NOC once settled.'
     },
     {
       id: 'news-india-1',
       category: 'india-news',
       tag: isTe ? 'కేంద్ర పథకం' : 'INDIA SCHEME',
-      date: isTe ? '14 నవంబర్ 2026' : '14 Nov 2026',
-      title: isTe ? 'పీఎం కిసాన్ 19వ విడత: ఇ-కేవైసీ (e-KYC) పూర్తి చేయాలని కేంద్రం ఆదేశం' : 'PM-Kisan 19th Installment: Complete e-KYC Verification Deadline',
-      desc: isTe ? 'పీఎం కిసాన్ తదుపరి విడత ₹2,000 పొందడానికి రైతులు pmkisan.gov.in లో లేదా సమీప సీఎస్‌సీ కేంద్రంలో ఫేషియల్ లేదా ఆధార్ ఓటీపీ ద్వారా ఇ-కేవైసీ పూర్తి చేయాలని వ్యవసాయ మంత్రిత్వ శాఖ కోరింది.' : 'Ministry reminds farmers to complete mandatory OTP or facial e-KYC on pmkisan.gov.in to receive the upcoming ₹2,000 credit without interruption.'
-    },
-    {
-      id: 'news-tg-3',
-      category: 'tg-news',
-      tag: isTe ? 'డ్రిప్ సబ్సిడీ' : 'TELANGANA DRIP',
-      date: isTe ? '13 నవంబర్ 2026' : '13 Nov 2026',
-      title: isTe ? 'సూక్ష్మ సేద్యం (డ్రిప్ & స్ప్రింక్లర్) తాజా కోటా విడుదల: 80-90% సబ్సిడీ' : 'Fresh Quota Released for Drip & Sprinkler Micro-Irrigation (80-90% Subsidy)',
-      desc: isTe ? 'ఉద్యానవన శాఖ ఆధ్వర్యంలో తాజా డ్రిప్ కోటా మంజూరైంది. చిన్న, సన్నకారు రైతులకు 80-90%, ఎస్సీ/ఎస్టీలకు 100% సబ్సిడీ లభిస్తుంది. మీసేవ కేంద్రాల ద్వారా దరఖాస్తు చేసుకోవచ్చు.' : 'Horticulture Department opened fresh quotas for subsidized drip irrigation. SC/ST farmers get 100% subsidy, while small farmers receive 80-90%.'
-    },
-    {
-      id: 'news-india-2',
-      category: 'india-news',
-      tag: isTe ? 'ఎరువుల లభ్యత' : 'INDIA FERTILISER',
-      date: isTe ? '13 నవంబర్ 2026' : '13 Nov 2026',
-      title: isTe ? 'రబీ సీజన్‌కు యూరియా, డీఏపీ నిల్వలు పుష్కలం: కేంద్ర మంత్రిత్వ శాఖ' : 'Adequate Urea & DAP Fertiliser Stocks Assured for Rabi Season',
-      desc: isTe ? 'రబీ సాగుకు దేశవ్యాప్తంగా నానో యూరియా మరియు డీఏపీ నిల్వలు పుష్కలంగా ఉన్నాయని, నిర్ణీత ఎంఆర్‌పీ ధరలకే సహకార సంఘాల ద్వారా పంపిణీ చేయబడుతుందని కేంద్ర ఎరువుల శాఖ ప్రకటించింది.' : 'Central ministry confirmed sufficient availability of DAP, Urea, and Nano Urea for Rabi cropping with strict monitoring against black marketing.'
+      date: '2026-11-10',
+      lastVerified: '2026-12-25',
+      sourceName: 'PM-KISAN Official Portal (pmkisan.gov.in)',
+      sourceUrl: 'https://pmkisan.gov.in',
+      title: isTe ? 'పీఎం కిసాన్ సమ్మాన్ నిధి: ఇ-కేవైసీ & ల్యాండ్ సీడింగ్ నిర్ధారణ' : 'PM-KISAN Samman Nidhi: Resolving e-KYC, Land & Bank Seeding Blocks',
+      desc: isTe ? 'pmkisan.gov.in లో Know Your Status ద్వారా Land Seeding, e-KYC, మరియు Aadhaar Bank Seeding మూడు ఆకుపచ్చ టిక్కులు ఉన్నాయో సరిచూసుకోండి.' : 'Verify all three green statuses (Land Seeding, e-KYC, Aadhaar Bank Seeding) on pmkisan.gov.in to avoid DBT installment holds.'
     },
     {
       id: 'news-tg-4',
       category: 'tg-news',
-      tag: isTe ? 'వ్యవసాయ విద్యుత్' : 'TELANGANA POWER',
-      date: isTe ? '12 నవంబర్ 2026' : '12 Nov 2026',
-      title: isTe ? 'ఉచిత 24 గంటల విద్యుత్: మోటార్లకు కెపాసిటర్లు తప్పనిసరి' : '24x7 Free Farm Electricity: Discoms Advise Automatic Capacitors',
-      desc: isTe ? 'వ్యవసాయ పంపుసెట్లకు లోవోల్టేజ్ సమస్య రాకుండా మరియు ట్రాన్స్‌ఫార్మర్లు కాలిపోకుండా నిరోధించడానికి ప్రతి బోరు మోటారుకు కెపాసిటర్లను బిగించాలని విద్యుత్ పంపిణీ సంస్థలు (డిస్కంలు) కోరాయి.' : 'Discoms advise farmers to install 10-15 KVAR capacitors on agricultural pump motors to avoid low-voltage burnouts and stabilize local transformers.'
+      tag: isTe ? 'డ్రిప్ & సోలార్' : 'TELANGANA DRIP',
+      date: '2026-11-08',
+      lastVerified: '2026-12-25',
+      sourceName: 'TSMIP Horticulture & TSREDCO Guidelines',
+      sourceUrl: 'https://tsmip.telangana.gov.in',
+      title: isTe ? 'TSMIP డ్రిప్ సబ్సిడీ (80-100%) & PM-KUSUM సోలార్ పంపు గైడ్' : 'TSMIP Micro-Irrigation (80-100%) & PM-KUSUM Solar Pump Checklists',
+      desc: isTe ? 'బోరుబావి ఉన్న రైతులు మీసేవ ద్వారా TSMIP డ్రిప్ సబ్సిడీకి మరియు గ్రిడ్ కనెక్షన్ లేని వారు TSREDCO కుసుమ్ సోలార్ పంపుకు దరఖాస్తు చేయవచ్చు.' : 'Apply via MeeSeva / TSMIP for drip subsidy and TSREDCO for 60% PM-KUSUM off-grid solar water pumps (3HP-7.5HP).'
+    },
+    {
+      id: 'news-archive-1',
+      category: 'india-news',
+      archived: true,
+      tag: isTe ? 'పాత సీజనల్ సూచన [ARCHIVED]' : 'ARCHIVED ADVISORY',
+      date: '2026-10-20',
+      lastVerified: '2026-11-25',
+      sourceName: 'AgroCalc Extension Archive',
+      sourceUrl: '/village-weather',
+      title: isTe ? '[ఆర్కైవ్] ఖరీఫ్ కోతల తర్వాత వర్ష రక్షణ & డ్రైనేజీ మార్గదర్శకాలు' : '[Archived Seasonal Advisory] Post-Harvest Rain Drainage & Tarpaulin Protocol',
+      desc: isTe ? 'ఇది పాత ఖరీఫ్ సీజన్ సూచన. నేటి నిజమైన వర్షం, గాలి వేగం కోసం Village Weather మాడ్యూల్ చూడండి.' : 'Archived general extension protocol — not today’s forecast. Always open Village Weather for live hourly/7-day observations.'
     }
   ];
 
@@ -15214,8 +15197,8 @@ function renderFarmersNewsHub() {
       return matchCat && matchSearch;
     });
 
-    // Filter Weather Alerts
-    const filteredWeather = weatherAlerts.filter(item => {
+    // Filter Weather Advisories (General Extension Protocol)
+    const filteredWeather = weatherAdvisoriesRef.filter(item => {
       const matchCat = activeFilter === 'all' || activeFilter === 'weather';
       const text = (item.district + ' ' + item.condition + ' ' + item.advisory).toLowerCase();
       const matchSearch = !q || text.includes(q);
@@ -15227,13 +15210,14 @@ function renderFarmersNewsHub() {
       const matchCat = activeFilter === 'all' ||
         (activeFilter === 'tg-news' && (item.category === 'tg-news' || item.tag.includes('TELANGANA'))) ||
         (activeFilter === 'india-news' && (item.category === 'india-news' || item.tag.includes('INDIA')));
-      const text = (item.title + ' ' + item.desc + ' ' + item.tag).toLowerCase();
+      const text = (item.title + ' ' + item.desc + ' ' + item.tag + ' ' + (item.sourceName || '')).toLowerCase();
       const matchSearch = !q || text.includes(q);
       return matchCat && matchSearch;
     });
 
     const isPushActive = typeof Notification !== 'undefined' && Notification.permission === 'granted';
-    const activeMandiObj = mandiData[activeMandi] || mandiData.suryapet;
+    const cachedMandi = typeof window !== 'undefined' ? window.AgroMarketStore?.getCachedMandi?.() : null;
+    const cachedWx = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('agrocalc_weather_cache_v2') || 'null') : null;
 
     container.innerHTML = `
       <!-- Hero Banner -->
@@ -15274,8 +15258,8 @@ function renderFarmersNewsHub() {
         <div class="stat-strip-card">
           <div class="stat-strip-icon" style="background:#dcfce7; color:#15803d;">🌾</div>
           <div>
-            <div class="stat-strip-val">₹ 2,820 / Qtl</div>
-            <div class="stat-strip-lbl">${isTe ? 'వరి మద్దతు ధర (సూచన)' : 'Paddy MSP Reference (+₹500 Bonus)'}</div>
+            <div class="stat-strip-val">₹ ${(mspCfg.paddyGradeA + mspCfg.tgPaddyFineBonus).toLocaleString('en-IN')} / Qtl</div>
+            <div class="stat-strip-lbl">${isTe ? 'వరి గ్రేడ్-ఏ MSP + ₹500 బోనస్ (2026-27)' : 'Grade-A Paddy MSP + ₹500 Bonus (KMS 2026-27)'}</div>
           </div>
         </div>
         <div class="stat-strip-card">
@@ -15333,98 +15317,89 @@ function renderFarmersNewsHub() {
         </div>
       </div>
 
-      <!-- SECTION 1: LIVE RAIN & WEATHER ALERTS (IMD DISTRICTS) -->
+      <!-- SECTION 1: LIVE WEATHER LINK & EXTENSION RAIN CHECKLIST -->
       ${(activeFilter === 'all' || activeFilter === 'weather') && filteredWeather.length > 0 ? `
         <div class="news-section-header" style="margin-top:1.5rem;">
           <h3>
             <span>🌧️</span>
-            <span>${isTe ? 'జిల్లా వాతావరణ సూచనలు (లైవ్ API కోసం Live Weather చూడండి)' : 'District Weather Reference (Use Live Weather & Mandi Tab for Live API)'}</span>
+            <span>${isTe ? 'వాతావరణ రక్షణ మార్గదర్శకాలు (లైవ్ కోసం Village Weather చూడండి)' : 'Farm Weather Safety Checklist (Open Village Weather for Live Forecast)'}</span>
           </h3>
-          <span class="news-section-badge">${filteredWeather.length} ${isTe ? 'జిల్లాలు' : 'Districts'}</span>
+          <button type="button" class="btn-export-pill" onclick="window.openPlatformSection && window.openPlatformSection('weather')">🌦️ ${isTe ? 'లైవ్ గ్రామ వాతావరణం ➔' : 'Open Live Weather ➔'}</button>
         </div>
+
+        ${cachedWx?.ok && cachedWx?.current ? `
+          <div class="source-badge-strip" style="margin-bottom:0.75rem;">
+            <span>📍 <strong>${escapeHtml(cachedWx.location?.name || 'Saved Village')}</strong>: ${cachedWx.current.tempC ?? '--'}°C • ${isTe ? 'చివరి పరిశీలన:' : 'Last Observed:'} ${escapeHtml(cachedWx.lastUpdated ? new Date(cachedWx.lastUpdated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : 'N/A')}</span>
+            <span class="status-badge status-cached">${isTe ? 'క్యాష్ డేటా' : 'Cached Forecast'}</span>
+          </div>
+        ` : ''}
 
         <div class="weather-card-grid">
           ${filteredWeather.map(w => `
             <div class="weather-alert-card rain-${w.type}">
               <div class="weather-card-header">
                 <div class="weather-district-name">
-                  <span>📍</span>
+                  <span>🌾</span>
                   <span>${w.district}</span>
                 </div>
                 <span class="weather-condition-pill ${w.type}">${w.condition}</span>
               </div>
-
-              <div class="weather-metrics-row">
-                <span class="weather-metric-pill">🌡️ ${w.temp}</span>
-                <span class="weather-metric-pill">🌧️ ${w.rainfall}</span>
-                <span class="weather-metric-pill">💨 ${w.wind}</span>
-                <span class="weather-metric-pill">💧 ${w.humidity}</span>
-              </div>
-
               <div class="weather-advisory-box">
                 ${w.advisory}
               </div>
-
               <button class="btn-share-news" style="width:100%;" data-share-weather="${w.id}">
                 <span>💬</span>
-                <span>${isTe ? 'రైతు గ్రూపులకు హెచ్చరిక షేర్' : 'Share Weather Warning on WhatsApp'}</span>
+                <span>${isTe ? 'రైతు గ్రూపులకు సూచన షేర్' : 'Share Safety Checklist on WhatsApp'}</span>
               </button>
             </div>
           `).join('')}
         </div>
       ` : ''}
 
-      <!-- SECTION 2: LIVE MANDI CROP PRICES & MSP PROCUREMENTS -->
+      <!-- SECTION 2: OFFICIAL CACP MSP REFERENCE & LIVE MANDI LINK -->
       ${(activeFilter === 'all' || activeFilter === 'mandi') ? `
         <div class="news-section-header" style="margin-top:2rem;">
           <h3>
             <span>💰</span>
-            <span>${isTe ? 'నేటి లైవ్ మార్కెట్ యార్డ్ పంట ధరలు (Mandi Crop Prices)' : 'Today\'s Live Agricultural Mandi Crop Prices'}</span>
+            <span>${isTe ? 'అధికారిక CACP మద్దతు ధరలు (MSP KMS 2026-27 సూచన)' : 'Official CACP / Telangana MSP Reference (KMS 2026-27)'}</span>
           </h3>
-          <span class="news-section-badge">MSP + Bonus</span>
+          <button type="button" class="btn-export-pill" onclick="window.openPlatformSection && window.openPlatformSection('mandi')">🌾 ${isTe ? 'లైవ్ మండి ధరలు ➔' : 'Open Live Mandi Feed ➔'}</button>
         </div>
 
-        <!-- Mandi District Selector -->
-        <div class="mandi-selector-row">
-          <span style="font-size:0.85rem; font-weight:700; color:var(--text-sub);">${isTe ? 'మార్కెట్ యార్డ్ ఎంపిక:' : 'Select Mandi Yard:'}</span>
-          <button class="mandi-pill ${activeMandi === 'suryapet' ? 'active' : ''}" data-mandi="suryapet">Suryapet</button>
-          <button class="mandi-pill ${activeMandi === 'warangal' ? 'active' : ''}" data-mandi="warangal">Warangal</button>
-          <button class="mandi-pill ${activeMandi === 'khammam' ? 'active' : ''}" data-mandi="khammam">Khammam</button>
-          <button class="mandi-pill ${activeMandi === 'nizamabad' ? 'active' : ''}" data-mandi="nizamabad">Nizamabad</button>
-          <button class="mandi-pill ${activeMandi === 'nalgonda' ? 'active' : ''}" data-mandi="nalgonda">Nalgonda</button>
+        <div class="source-badge-strip" style="margin-bottom:0.75rem;">
+          <span>ℹ️ ${isTe ? 'క్రిందివి ప్రభుత్వ MSP సూచన ధరలు మాత్రమే — లైవ్ మార్కెట్ యార్డ్ ధరలు కావు.' : 'Statutory MSP reference benchmarks (not live yard bids). Open Live Mandi Feed for real-time arrivals.'}</span>
+          <span class="status-badge status-reference">${isTe ? 'అధికారిక MSP' : 'MSP Reference'}</span>
         </div>
+
+        ${cachedMandi?.ok && Array.isArray(cachedMandi.records) && cachedMandi.records.length ? `
+          <div class="source-badge-strip" style="margin-bottom:0.75rem;">
+            <span>📦 <strong>${isTe ? 'చివరి క్యాష్ మండి రికార్డు:' : 'Latest Cached Yard Snapshot:'}</strong> ${escapeHtml(cachedMandi.records[0].market)} — ${escapeHtml(cachedMandi.records[0].commodity)} ₹${Number(cachedMandi.records[0].modalPrice).toLocaleString('en-IN')}/Qtl (${escapeHtml(cachedMandi.arrivalDate || '')})</span>
+            <span class="status-badge status-cached">${isTe ? 'క్యాష్' : 'Cached'}</span>
+          </div>
+        ` : ''}
 
         <div class="mandi-price-grid">
-          ${activeMandiObj.crops.map(c => `
+          ${officialMspRefRows.map(c => `
             <div class="crop-price-card">
               <div>
                 <div class="crop-card-top">
                   <div>
                     <h4 class="crop-name">${c.name}</h4>
-                    <span class="crop-variety">${activeMandiObj.name}</span>
+                    <span class="crop-variety">${c.agency}</span>
                   </div>
-                  <span class="price-trend-tag ${c.trend}">
-                    ${c.trend === 'up' ? '▲ ' + (isTe ? 'పెరిగింది' : 'Up') : c.trend === 'down' ? '▼ ' + (isTe ? 'తగ్గింది' : 'Down') : '━ ' + (isTe ? 'స్థిరం' : 'Stable')}
-                  </span>
+                  <span class="status-badge status-reference">MSP</span>
                 </div>
-
                 <div class="crop-price-hero">
                   <div>
-                    <div style="font-size:0.75rem; color:var(--text-sub); text-transform:uppercase;">Modal Price / సగటు ధర</div>
-                    <div class="crop-hero-val">${c.modal} <span style="font-size:0.85rem; color:var(--text-sub); font-weight:600;">/ ${c.unit}</span></div>
+                    <div style="font-size:0.75rem; color:var(--text-sub); text-transform:uppercase;">Statutory MSP / మద్దతు ధర</div>
+                    <div class="crop-hero-val">${c.msp} <span style="font-size:0.85rem; color:var(--text-sub); font-weight:600;">/ ${c.unit}</span></div>
                   </div>
-                  <span class="crop-hero-bonus">${c.bonus}</span>
-                </div>
-
-                <div class="crop-range-strip">
-                  <span>Min: <strong>${c.min}</strong></span>
-                  <span>Max: <strong>${c.max}</strong></span>
+                  <span class="crop-hero-bonus">Base: ${c.base}</span>
                 </div>
               </div>
-
-              <button class="btn-share-news" style="width:100%;" data-share-crop="${c.name}" data-crop-price="${c.modal}" data-crop-mandi="${activeMandiObj.name}">
+              <button class="btn-share-news" style="width:100%;" data-share-crop="${escapeHtml(c.name)}" data-crop-price="${escapeHtml(c.msp)}" data-crop-mandi="${escapeHtml(c.agency)}">
                 <span>💬</span>
-                <span>${isTe ? 'మార్కెట్ ధర షేర్ చేయండి' : 'Share Rate on WhatsApp'}</span>
+                <span>${isTe ? 'MSP వివరాలు షేర్ చేయండి' : 'Share MSP Reference on WhatsApp'}</span>
               </button>
             </div>
           `).join('')}
@@ -15515,38 +15490,45 @@ function renderFarmersNewsHub() {
         </div>
       ` : ''}
 
-      <!-- SECTION 4: TELANGANA & ALL-INDIA FARMERS NEWS FEED -->
+      <!-- SECTION 4: TELANGANA & ALL-INDIA VERIFIED FARMER BULLETINS -->
       ${(activeFilter === 'all' || activeFilter === 'tg-news' || activeFilter === 'india-news') && filteredNews.length > 0 ? `
         <div class="news-section-header" style="margin-top:2rem;">
           <h3>
             <span>📰</span>
-            <span>${isTe ? 'తాజా వ్యవసాయ & రైతు వార్తలు (Daily Farmers News Feed)' : 'Today\'s Daily Farmers News Feed'}</span>
+            <span>${isTe ? 'ధృవీకరించిన రైతు సమాచారం & పథకాల బులెటిన్లు' : 'Verified Farmer Bulletins & Scheme Guides'}</span>
           </h3>
-          <span class="news-section-badge">${filteredNews.length} ${isTe ? 'వార్తలు' : 'Articles'}</span>
+          <span class="news-section-badge">${filteredNews.length} ${isTe ? 'బులెటిన్లు' : 'Bulletins'}</span>
         </div>
 
         <div class="news-grid">
           ${filteredNews.map(n => {
             const safeTag = escapeHtml(n.tag);
             const safeDate = escapeHtml(n.date);
+            const safeVerified = escapeHtml(n.lastVerified || n.date);
             const safeTitle = escapeHtml(n.title);
             const safeDesc = escapeHtml(n.desc);
+            const safeSrcName = escapeHtml(n.sourceName || 'AgroCalc Editorial');
+            const safeSrcUrl = safeUrl(n.sourceUrl || n.link || '');
             const safeVid = safeUrl(n.videoUrl);
             return `
             <div class="news-article-card ${n.isCustom ? 'custom-dev-card' : ''}">
               <div>
                 <div class="news-card-top">
-                  <div style="display:flex; align-items:center; gap:0.4rem;">
-                    <span class="news-tag ${String(n.tag).includes('ALERT') ? 'alert-tag' : String(n.tag).includes('MSP') || String(n.tag).includes('TELANGANA') ? 'scheme-tag' : ''}">${safeTag}</span>
+                  <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+                    <span class="news-tag ${n.archived || String(n.tag).includes('ALERT') ? 'alert-tag' : String(n.tag).includes('MSP') || String(n.tag).includes('TELANGANA') ? 'scheme-tag' : ''}">${safeTag}</span>
                     ${n.isCustom ? `<span class="dev-badge-posted">⚡ ADMIN POSTED</span>` : ''}
                   </div>
                   <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <span class="news-date">${safeDate}</span>
+                    <span class="news-date">${isTe ? 'ప్రచురణ:' : 'Published:'} ${safeDate}</span>
                     ${n.isCustom ? `<button class="btn-dev-delete" data-delete-news="${escapeHtml(n.id)}" title="Delete this post">🗑️</button>` : ''}
                   </div>
                 </div>
                 <h4 class="news-card-title">${safeTitle}</h4>
                 <p class="news-card-desc">${safeDesc}</p>
+                <div style="font-size:0.75rem; color:var(--muted); margin-top:0.4rem;">
+                  ${isTe ? 'చివరి తనిఖీ:' : 'Last Verified:'} ${safeVerified} • ${isTe ? 'మూలం:' : 'Source:'}
+                  ${safeSrcUrl ? `<a href="${escapeHtml(safeSrcUrl)}" target="_blank" rel="noopener noreferrer">${safeSrcName} ↗</a>` : safeSrcName}
+                </div>
                 ${safeVid ? `
                   <div style="margin:0.5rem 0;">
                     <button class="btn-video-guide" style="padding:0.35rem 0.75rem; font-size:0.75rem;" data-open-url="${escapeHtml(safeVid)}">
@@ -15701,40 +15683,37 @@ function renderFarmersNewsHub() {
       };
     });
 
-    // 10. Weather WhatsApp Share
+    // 10. Weather Safety Checklist WhatsApp Share
     document.querySelectorAll('[data-share-weather]').forEach(btn => {
       btn.onclick = () => {
         const wId = btn.getAttribute('data-share-weather');
-        const w = weatherAlerts.find(x => x.id === wId);
+        const w = weatherAdvisoriesRef.find(x => x.id === wId);
         if (!w) return;
 
-        const slip = `🌧️ *AgroCalc - వర్ష & వాతావరణ హెచ్చరిక (Weather Warning)*\n` +
-          `📍 *జిల్లా / District*: ${w.district}\n` +
-          `⚠️ *పరిస్థితి*: ${w.condition}\n` +
-          `🌡️ ఉష్ణోగ్రత: ${w.temp} | వర్షం: ${w.rainfall}\n` +
+        const slip = `🌧️ *AgroCalc - Farm Weather Safety Checklist*\n` +
+          `📌 *${w.district}*\n` +
           `-----------------------------------\n` +
           `${w.advisory}\n` +
           `-----------------------------------\n` +
-          `📲 Shared via AgroCalc Weather Network`;
+          `📲 Check live forecast in AgroCalc Village Weather`;
 
         shareWhatsApp(slip);
       };
     });
 
-    // 11. Mandi Crop Price Share
+    // 11. MSP Reference Share
     document.querySelectorAll('[data-share-crop]').forEach(btn => {
       btn.onclick = () => {
         const cropName = btn.getAttribute('data-share-crop');
         const price = btn.getAttribute('data-crop-price');
         const mandi = btn.getAttribute('data-crop-mandi');
 
-        const slip = `💰 *AgroCalc - మార్కెట్ యార్డ్ లైవ్ పంట ధర*\n` +
-          `📍 *మార్కెట్*: ${mandi}\n` +
-          `🌾 *పంట*: ${cropName}\n` +
-          `👉 *సగటు రేటు (Modal Price)*: ${price} / Quintal\n` +
-          `📅 *తేదీ*: ${new Date().toLocaleDateString('en-IN')}\n` +
+        const slip = `💰 *AgroCalc - Official CACP MSP Reference*\n` +
+          `🏛️ *Source*: ${mandi}\n` +
+          `🌾 *Crop*: ${cropName}\n` +
+          `👉 *MSP*: ${price} / Quintal\n` +
           `-----------------------------------\n` +
-          `📲 Check all mandi rates on AgroCalc App`;
+          `📲 Check live mandi yard rates on AgroCalc App`;
 
         shareWhatsApp(slip);
       };
@@ -15796,7 +15775,7 @@ function requestPushPermission() {
         isTe ? '🌾 ఆగ్రోకాల్క్ అలర్ట్స్ యాక్టివ్' : '🌾 AgroCalc Alerts Active',
         isTe ? 'తెలంగాణ పథకాలు, వర్ష హెచ్చరికలు మరియు మార్కెట్ ధరల అలర్ట్స్ మీకు అందుతాయి.' : 'You will now receive instant scheme updates, rain advisories, and crop prices!'
       );
-      renderFarmersNewsHub();
+      if (typeof renderFarmersNewsHub === 'function') renderFarmersNewsHub();
     } else {
       showToast(isTe ? '⚠️ నోటిఫికేషన్లు అనుమతించబడలేదు. బ్రౌజర్ సెట్టింగ్స్‌లో అనుమతించండి.' : '⚠️ Notification permission was not granted.');
     }
@@ -15927,7 +15906,9 @@ if (typeof window !== 'undefined') {
     shareWhatsApp,
     formatCurrency,
     saveHistory,
-    renderFarmersNewsHub,
+    renderFarmersNewsHub: (...args) => (typeof renderFarmersNewsHub === 'function'
+      ? renderFarmersNewsHub(...args)
+      : window.AgroLazy?.ensureNews?.().then(() => window.renderFarmersNewsHub?.(...args))),
     updateFavoritesShelf
   });
 }

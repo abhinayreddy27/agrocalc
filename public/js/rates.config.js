@@ -1,7 +1,7 @@
 /**
  * AgroCalc Central Rates & Rules Configuration
  * Single source of truth for configurable statutory rates, subsidies, slabs, and conversion constants.
- * Confirm statutory changes periodically against official circulars (RBI, India Post, CACP, MNRE, TSMIP, Dharani).
+ * Confirm statutory changes periodically against official circulars (RBI, India Post, CACP/PIB, MNRE, TSMIP, Bhu Bharati).
  */
 (function (root) {
   'use strict';
@@ -34,15 +34,23 @@
       asOf: '2026-11-01'
     },
     msp: {
-      paddyCommon: 2300,
-      paddyGradeA: 2320,
+      paddyCommon: 2441,
+      paddyGradeA: 2461,
       tgPaddyFineBonus: 500,
-      cottonLongStaple: 7521,
-      turRedGram: 7550,
-      maize: 2225,
-      soybean: 4892,
+      cottonMediumStaple: 8267,
+      cottonLongStaple: 8667,
+      turRedGram: 8450,
+      maize: 2410,
+      soybean: 5708,
       unit: 'INR/Quintal',
-      source: 'CACP / Ministry of Agriculture & Telangana Civil Supplies Reference',
+      source: 'CACP / PIB Kharif Marketing Season (KMS 2026-27) & Telangana Civil Supplies Reference',
+      asOf: '2026-10-01'
+    },
+    rythuBharosa: {
+      annualPerAcreInr: 12000,
+      seasonalPerAcreInr: 6000,
+      seasonsPerYear: 2,
+      source: 'Telangana Agriculture Dept — Rythu Bharosa (rythubharosa.telangana.gov.in)',
       asOf: '2026-10-01'
     },
     pmSuryaGhar: {
@@ -87,7 +95,7 @@
       stampDutyPlusRegPct: 7.5,
       agriRegPct: 6.0,
       mutationAgriInr: 300,
-      source: 'Telangana Stamps & Registration / Dharani Portal (confirm current SRO circular)',
+      source: 'Telangana Stamps & Registration / Bhu Bharati Portal (bhubharati.telangana.gov.in)',
       asOf: '2026-10-01'
     },
     goldLoan: {

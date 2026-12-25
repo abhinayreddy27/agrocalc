@@ -1291,6 +1291,146 @@
     }
   }
 
+  const EXTRA_TE_MAP = {
+    'Total Benefit': 'మొత్తం ప్రయోజనం',
+    'Total Storage + Settlement': 'మొత్తం నిల్వ + సెటిల్‌మెంట్',
+    'Tax-Free Maturity Value': 'పన్ను రహిత మెచ్యూరిటీ విలువ',
+    'Estimated EPF Corpus': 'అంచనా EPF నిధి',
+    'Estimated Monthly Pension': 'అంచనా నెలవారీ పెన్షన్',
+    'Future Value': 'భవిష్యత్ విలువ',
+    'Step-Up SIP Corpus': 'స్టెప్-అప్ SIP నిధి',
+    'Remaining Final Balance': 'మిగిలిన తుది బ్యాలెన్స్',
+    'Exempt HRA (Tax-Free)': 'పన్ను మినహాయింపు HRA',
+    'Annualized CAGR': 'వార్షిక వృద్ధి రేటు (CAGR)',
+    'Cement Required': 'అవసరమైన సిమెంట్',
+    'Total Steel Weight': 'మొత్తం స్టీల్ బరువు',
+    'Estimated Backup Time': 'అంచనా బ్యాకప్ సమయం',
+    'Recommended AC Capacity': 'సిఫార్సు చేసిన AC సామర్థ్యం',
+    'Annual Harvestable Water': 'వార్షిక వర్షపు నీటి సేకరణ',
+    'Binary & Roman Equivalent': 'బైనరీ & రోమన్ విలువలు',
+    'Equal Share Per Person': 'ఒక్కొక్కరి సమాన వాటా',
+    'Final Payable Price': 'చెల్లించాల్సిన తుది ధర',
+    'Total Maturity Amount': 'మొత్తం మెచ్యూరిటీ మొత్తం',
+    'Estimated Harvest Date': 'అంచనా కోత తేదీ',
+    'Farmer Contribution': 'రైతు వాటా ఖర్చు',
+    'Estimated Output Weight': 'అంచనా ఉత్పత్తి బరువు',
+    'Annualized Return (CAGR)': 'వార్షిక రాబడి (CAGR)',
+    'Farmer Premium Share (Statutory Cap)': 'రైతు ప్రీమియం వాటా (గరిష్ట పరిమితి)',
+    'Converted Percentage': 'మార్చిన శాతం (%)',
+    'Estimated Annual Fuel Savings (EV)': 'అంచనా వార్షిక ఇంధన ఆదా (EV)',
+    'Land Area': 'భూమి విస్తీర్ణం',
+    'Rythu Bharosa': 'రైతు భరోసా',
+    'Fine Paddy Bonus': 'సన్న వరి బోనస్',
+    'Total Weight': 'మొత్తం బరువు',
+    'Storage Rent': 'నిల్వ అద్దె',
+    'Hamali + Loan Int.': 'హమాలీ + రుణ వడ్డీ',
+    'New Regime Tax': 'కొత్త విధానం పన్ను',
+    'Old Regime Tax': 'పాత విధానం పన్ను',
+    'Effective Rate': 'నికర పన్ను రేటు',
+    'Total Invested': 'మొత్తం పెట్టుబడి',
+    'Total Interest': 'మొత్తం వడ్డీ',
+    'Tenure': 'కాలపరిమితి',
+    'Total Corpus': 'మొత్తం నిధి',
+    'Total Contribution': 'మొత్తం జమ',
+    'Interest Earned': 'వచ్చిన వడ్డీ',
+    'Emp + Empr': 'ఉద్యోగి + సంస్థ వాటా',
+    'Lump-Sum (Tax-Free)': 'పన్ను రహిత లంప్-సమ్',
+    'Annuity Corpus': 'యాన్యుటీ (పెన్షన్) నిధి',
+    'Invested': 'పెట్టుబడి',
+    'Est. Returns': 'అంచనా రాబడి',
+    'Multiplier': 'పెట్టుబడి రెట్లు',
+    'Wealth Gain': 'సంపద వృద్ధి',
+    'Final Yr SIP': 'చివరి ఏడాది SIP',
+    'Initial Corpus': 'ప్రారంభ నిధి',
+    'Total Withdrawn': 'మొత్తం ఉపసంహరణ',
+    'Duration': 'వ్యవధి',
+    'Taxable HRA': 'పన్ను వర్తించే HRA',
+    'Rent - 10% Basic': 'అద్దె - 10% బేసిక్',
+    'City Cap': 'నగర పరిమితి',
+    'Monthly Basic+DA': 'నెలవారీ బేసిక్+DA',
+    'Service Years': 'సర్వీసు సంవత్సరాలు',
+    'Tax-Free Limit': 'పన్ను మినహాయింపు పరిమితి',
+    'SGB Final Value': 'SGB తుది విలువ',
+    'Physical Gold Value': 'భౌతిక బంగారం విలువ',
+    'SGB 2.5% Interest': 'SGB 2.5% వడ్డీ',
+    'Break-Even Sales': 'బ్రేక్-ఈవెన్ అమ్మకాలు',
+    'Margin / Unit': 'యూనిట్ లాభం',
+    'Margin %': 'లాభ శాతం %',
+    'Total ROI': 'మొత్తం రాబడి (ROI)',
+    'Net Gain': 'నికర లాభం',
+    'Multiple': 'గుణిజం',
+    'Net Area': 'నికర విస్తీర్ణం',
+    'Sand (CFT)': 'ఇసుక (CFT)',
+    'Dry Mortar': 'పొడి మోర్టార్',
+    'Quintals / Tons': 'క్వింటాళ్లు / టన్నులు',
+    'Est. Cost': 'అంచనా ఖర్చు',
+    'Weight / Meter': 'మీటరుకు బరువు',
+    'Total Load': 'మొత్తం లోడ్',
+    'Recommended VA': 'సిఫార్సు చేసిన VA',
+    'Usable Energy': 'వినియోగ శక్తి',
+    'Room Area': 'గది విస్తీర్ణం',
+    'Est. Monthly Bill': 'అంచనా నెలవారీ బిల్లు',
+    'Calculated Load': 'లెక్కించిన లోడ్',
+    'Roof Area': 'పైకప్పు విస్తీర్ణం',
+    'Tankers (10k L)': 'ట్యాంకర్లు (10 వేల లీ.)',
+    'Efficiency': 'సామర్థ్యం',
+    'Offer A Total': 'ఆఫర్ A మొత్తం',
+    'Offer B Total': 'ఆఫర్ B మొత్తం',
+    'Net Savings': 'నికర ఆదా',
+    'Simplified Ratio': 'సరళీకృత నిష్పత్తి',
+    'Decimal Value': 'దశాంశ విలువ',
+    'Percentage': 'శాతం (%)',
+    'Hexadecimal': 'హెక్సాడెసిమల్',
+    'Octal': 'ఆక్టల్',
+    'Roman Numeral': 'రోమన్ సంఖ్య',
+    'Total Group Spend': 'మొత్తం గ్రూప్ ఖర్చు',
+    'Person 1 Balance': '1వ వ్యక్తి బ్యాలెన్స్',
+    'Person 2 Balance': '2వ వ్యక్తి బ్యాలెన్స్',
+    'You Save': 'మీ ఆదా',
+    'Effective Off': 'నికర తగ్గింపు',
+    'Original MRP': 'అసలు MRP ధర',
+    'Compound Interest': 'చక్రవడ్డీ',
+    'Principal': 'అసలు',
+    'Compounding': 'చక్రవడ్డీ లెక్క',
+    'Nursery / Germination': 'నారు / మొలకెత్తు దశ',
+    '1st Top-Dressing (20 Days)': '1వ ఎరువు దశ (20 రోజులు)',
+    '2nd Top-Dressing (45 Days)': '2వ ఎరువు దశ (45 రోజులు)',
+    'Peak Irrigation / Flowering': 'పూత / కీలక నీటి దశ',
+    'Crop Duration': 'పంట కాలం',
+    'Benchmark Pump Cost': 'బెంచ్‌మార్క్ పంపు ధర',
+    'Est. Annual Diesel Savings': 'వార్షిక డీజిల్ ఆదా',
+    'Farmer Payback Period': 'పెట్టుబడి తిరిగి వచ్చే కాలం',
+    'Pit Volume': 'గుంట పరిమాణం',
+    'Est. Acres Covered (@ 2t/ac)': 'సరిపడే ఎకరాలు (@ 2ట/ఎ)',
+    '50 kg Bags Equivalent': '50 కిలోల బస్తాలు',
+    'NPS Total Corpus': 'NPS మొత్తం నిధి',
+    'NPS 60% Tax-Free Lump Sum': 'NPS 60% పన్ను రహిత మొత్తం',
+    'NPS 40% Est. Monthly Pension': 'NPS 40% అంచనా నెలవారీ పెన్షన్',
+    'Absolute Gain / Loss': 'నికర లాభం / నష్టం',
+    'Total Return (%)': 'మొత్తం రాబడి (%)',
+    'Wealth Multiplier': 'సంపద రెట్లు',
+    'Total Sum Insured': 'మొత్తం బీమా విలువ',
+    'Govt Premium Subsidy Share': 'ప్రభుత్వ ప్రీమియం సబ్సిడీ వాటా',
+    'Effective Farmer Rate': 'రైతు ప్రీమియం రేటు',
+    'Classification': 'గ్రేడ్ / వర్గీకరణ',
+    'Equivalent Marks (out of 1000)': 'సమాన మార్కులు (1000కి)',
+    'Formula Basis': 'సూత్ర ఆధారం',
+    'EV Cost per km': 'EV ఖర్చు / కి.మీ',
+    'Petrol Cost per km': 'పెట్రోల్ ఖర్చు / కి.మీ',
+    'Monthly Savings': 'నెలవారీ ఆదా',
+    '5-Year Fuel Savings': '5-ఏళ్ళ ఇంధన ఆదా'
+  };
+
+  function trExtraLabel(label, isTe) {
+    if (!isTe || !label) return label;
+    if (EXTRA_TE_MAP[label]) return EXTRA_TE_MAP[label];
+    return String(label)
+      .replace(/^Govt Subsidy \(/, 'ప్రభుత్వ సబ్సిడీ (')
+      .replace(/^Est\. Claim @ (.+) Shortfall$/, 'అంచనా బీమా క్లెయిమ్ ($1 నష్టానికి)')
+      .replace(/^PPF Corpus \((.+) Yrs @ 7\.1%\)$/, 'PPF నిధి ($1 సం. @ 7.1%)')
+      .replace(/ Saves /, ' ఆదా: ');
+  }
+
   function renderExtraCalculator(calc, container, isTe) {
     const esc = global.escapeHtml || ((s) => String(s ?? ''));
     const state = {};
@@ -1362,9 +1502,11 @@
         state[inp.id] = (inp.type === 'select' || inp.type === 'date' || inp.type === 'text') ? el.value : (parseFloat(el.value) || 0);
       });
       const res = calc.calculate(state);
-      document.getElementById('ex-hero-lbl').textContent = res.heroLabel;
+      const heroLabelText = trExtraLabel(res.heroLabel, isTe);
+      const metricRows = (res.metrics || []).map(([k, v]) => [trExtraLabel(k, isTe), v]);
+      document.getElementById('ex-hero-lbl').textContent = heroLabelText;
       document.getElementById('ex-hero-val').textContent = res.heroValue;
-      document.getElementById('ex-metrics').innerHTML = (res.metrics || []).map(([k, v]) => `
+      document.getElementById('ex-metrics').innerHTML = metricRows.map(([k, v]) => `
         <div class="breakdown-item">
           <span class="breakdown-label">${esc(k)}</span>
           <span class="breakdown-val">${esc(v)}</span>
@@ -1372,18 +1514,21 @@
       `).join('');
       document.getElementById('ex-formula').innerHTML = `<strong>${isTe ? 'లెక్కింపు విధానం:' : 'Step-by-Step Breakdown:'}</strong> ${esc(res.formula)}`;
 
-      const summary = `🌾 AgroCalc — ${calc.title}\nResult: ${res.heroValue}\n${(res.metrics || []).map(([k, v]) => `${k}: ${v}`).join('\n')}`;
-      document.getElementById('ex-save').onclick = () => global.saveHistory?.(calc.title, res.heroValue);
+      const titleText = isTe ? (calc.titleTe || calc.title) : calc.title;
+      const summary = `🌾 AgroCalc — ${titleText}\n${isTe ? 'ఫలితం' : 'Result'}: ${res.heroValue}\n${metricRows.map(([k, v]) => `${k}: ${v}`).join('\n')}`;
+      document.getElementById('ex-save').onclick = () => global.saveHistory?.(titleText, res.heroValue);
       document.getElementById('ex-copy').onclick = () => global.copyText?.(summary);
       document.getElementById('ex-wa').onclick = () => global.shareWhatsApp?.(summary);
-      document.getElementById('ex-pdf').onclick = () => {
+      document.getElementById('ex-pdf').onclick = async () => {
+        if (!global.AgroExports && global.AgroLazy?.ensureExports) await global.AgroLazy.ensureExports().catch(() => {});
         if (!global.AgroExports) return;
-        const blob = global.AgroExports.buildPdfBlob(calc.title, 'AgroCalc Calculation Receipt', [{ heading: res.heroLabel, rows: res.metrics || [] }]);
+        const blob = global.AgroExports.buildPdfBlob(titleText, isTe ? 'AgroCalc గణన రసీదు' : 'AgroCalc Calculation Receipt', [{ heading: heroLabelText, rows: metricRows }]);
         global.AgroExports.triggerDownload(blob, `${calc.id}.pdf`);
       };
-      document.getElementById('ex-xls').onclick = () => {
+      document.getElementById('ex-xls').onclick = async () => {
+        if (!global.AgroExports && global.AgroLazy?.ensureExports) await global.AgroLazy.ensureExports().catch(() => {});
         if (!global.AgroExports) return;
-        const blob = global.AgroExports.buildExcelBlob(calc.id, ['Metric', 'Value'], res.metrics || []);
+        const blob = global.AgroExports.buildExcelBlob(calc.id, isTe ? ['వివరం', 'విలువ'] : ['Metric', 'Value'], metricRows);
         global.AgroExports.triggerDownload(blob, `${calc.id}.xls`);
       };
     };
@@ -1469,6 +1614,7 @@
   }
 
   global.AgroExtraTools = {
+    __fullLoaded: true,
     CALCULATORS,
     injectExtraCards,
     renderById: function (toolId, container, isTe) {

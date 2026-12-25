@@ -889,7 +889,7 @@
       if (open) {
         const hd = document.getElementById('history-drawer');
         const bd = document.getElementById('drawer-backdrop');
-        if (hd) { hd.classList.remove('open'); hd.setAttribute('aria-hidden', 'true'); }
+        if (hd) { hd.classList.remove('open'); hd.setAttribute('aria-hidden', 'true'); hd.inert = true; }
         if (bd) bd.classList.remove('open');
       }
     };

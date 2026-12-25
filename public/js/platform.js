@@ -102,6 +102,18 @@
     if (mTitle && global.AgroShell?.syncTopPageTitle) {
       global.AgroShell.syncTopPageTitle(mTitle[0], mTitle[1], 'AgroCalc Farmer & Utility Platform', 'రైతు మరియు ఆర్థిక కాలిక్యులేటర్ ప్లాట్‌ఫామ్');
     }
+    const missingModule =
+      ((sectionId === 'weather' || sectionId === 'live-agri' || sectionId === 'mandi') && !global.AgroLiveAgri) ||
+      (sectionId === 'farm-manager' && !global.AgroFarmManager) ||
+      ((sectionId === 'crop-disease' || sectionId === 'schemes') && !global.AgroDiseaseSchemes) ||
+      ((sectionId === 'admin' || sectionId === 'feedback') && !global.AgroAdmin);
+    if (missingModule && global.AgroLazy?.ensureForSection) {
+      pContent.innerHTML = `<div class="tool-detail-card"><p class="text-muted">${isTe ? '⏳ లోడ్ అవుతోంది...' : '⏳ Loading module...'}</p></div>`;
+      global.AgroLazy.ensureForSection(sectionId).then(() => renderPlatformSection(sectionId)).catch((err) => {
+        pContent.innerHTML = `<div class="tool-detail-card"><p style="color:var(--danger);font-weight:700;">Failed to load section: ${err?.message || 'Network error'}</p></div>`;
+      });
+      return;
+    }
     if (sectionId === 'weather' || sectionId === 'live-agri') {
       if (badge) badge.textContent = isTe ? '🌦️ గ్రామ వాతావరణం' : '🌦️ Village Weather';
       if (global.AgroLiveAgri?.renderWeatherView) global.AgroLiveAgri.renderWeatherView(pContent);
@@ -384,8 +396,9 @@
     if (global.navigator?.serviceWorker && typeof global.navigator.serviceWorker.getRegistration === 'function') {
       let dismissedUpdateVersion = null;
       let refreshing = false;
+      const hadControllerAtBoot = Boolean(global.navigator.serviceWorker.controller);
       global.navigator.serviceWorker.addEventListener?.('controllerchange', () => {
-        if (!refreshing) {
+        if (hadControllerAtBoot && !refreshing) {
           refreshing = true;
           global.location?.reload?.();
         }

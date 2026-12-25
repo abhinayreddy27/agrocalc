@@ -259,6 +259,11 @@
     const mountEl = document.getElementById('seo-app-mount');
     if (!mountEl || !toolId) return false;
     const isTe = document.documentElement?.lang === 'te';
+    if (global.AgroLazy?.needsForTool?.(toolId)) {
+      mountEl.innerHTML = `<div class="tool-detail-card"><p class="text-muted">${isTe ? '⏳ లోడ్ అవుతోంది...' : '⏳ Loading calculator...'}</p></div>`;
+      global.AgroLazy.ensureForTool(toolId).then(() => mountStandaloneToolHost(toolId)).catch(() => {});
+      return true;
+    }
     if (global.STATE) global.STATE.lang = isTe ? 'te' : 'en';
     const dummyBadge = document.createElement('span');
     let rendered = false;

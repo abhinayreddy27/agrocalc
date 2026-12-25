@@ -1,9 +1,12 @@
-function jsonRes(body: unknown, status = 200) {
+import { checkRateLimit } from "../../netlify/functions/_lib/rate-limit.mts";
+
+function jsonRes(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 }
@@ -16,7 +19,18 @@ function sanitizeText(val: unknown, maxLen = 200): string {
     .slice(0, maxLen);
 }
 
+const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+
 export const onRequestPost = async (context: { request: Request; env?: { GEMINI_API_KEY?: string } }) => {
+  const rl = checkRateLimit(context.request, "disease-guide", 15, 60_000);
+  if (!rl.allowed) {
+    return jsonRes(
+      { ok: false, status: "rate_limited", error: `Too many requests. Retry in ${rl.retryAfterSec}s.` },
+      429,
+      { "Retry-After": String(rl.retryAfterSec) }
+    );
+  }
+
   let body: { crop?: string; symptoms?: string; imageBase64?: string; mimeType?: string; lang?: string };
   try {
     body = (await context.request.json()) as typeof body;
@@ -28,7 +42,8 @@ export const onRequestPost = async (context: { request: Request; env?: { GEMINI_
   const symptoms = sanitizeText(body.symptoms || "", 400);
   const lang = body.lang === "te" ? "te" : "en";
   const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-  const mimeType = sanitizeText(body.mimeType || "image/jpeg", 40);
+  const rawMime = sanitizeText(body.mimeType || "image/jpeg", 40).toLowerCase();
+  const mimeType = ALLOWED_IMAGE_MIME.has(rawMime) ? rawMime : "image/jpeg";
 
   if (!symptoms && !imageBase64) {
     return jsonRes({ ok: false, error: "Please enter crop symptoms or upload a leaf photo." }, 400);
@@ -56,7 +71,7 @@ export const onRequestPost = async (context: { request: Request; env?: { GEMINI_
       `Analyze the crop (${crop}) and farmer-described symptoms ("${symptoms || "none provided"}") ` +
       `${imageBase64 ? "along with the attached leaf/plant photo" : ""}. ` +
       `Respond concisely in ${lang === "te" ? "Telugu with English chemical names" : "English"} with: ` +
-      `1) Likely condition(s) & confidence disclaimer (recommend local AEO/KVK verification before spraying), ` +
+      `1) Likely condition(s) & explicit uncertainty disclaimer (NOT a confirmed lab diagnosis — verify with local AEO/KVK before spraying), ` +
       `2) Key diagnostic signs to verify, 3) Integrated Pest/Disease Management (cultural + biological + recommended chemical active ingredient & dosage).`;
 
     const parts: Array<Record<string, unknown>> = [{ text: prompt }];
@@ -71,6 +86,7 @@ export const onRequestPost = async (context: { request: Request; env?: { GEMINI_
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ parts }] }),
+        signal: AbortSignal.timeout(15000),
       }
     );
     if (!res.ok) {
@@ -84,7 +100,9 @@ export const onRequestPost = async (context: { request: Request; env?: { GEMINI_
     return jsonRes({
       ok: true,
       status: "live",
-      source: "Gemini Vision + ICAR/PJTSAU Guidance",
+      aiGenerated: true,
+      source: "AI Suggestion (Gemini Vision) — Verify with ICAR/PJTSAU & Local AEO",
+      disclaimer: "AI-generated suggestions are advisory only and not a confirmed laboratory diagnosis.",
       lastUpdated: new Date().toISOString(),
       advice,
     });

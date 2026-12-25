@@ -615,7 +615,6 @@ function renderHead({ lang, title, desc, canonical, altEn, altTe, keywords, sche
   <meta name="agro-clarity-id" content="">
   <meta name="agro-adsense-id" content="ca-pub-4357800227466407">
   <meta name="google-adsense-account" content="ca-pub-4357800227466407">
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4357800227466407" crossorigin="anonymous"></script>
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">
   <meta name="keywords" content="${esc(keywords)}">
@@ -636,8 +635,7 @@ ${hreflangTags.join('\n')}
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="${assetPrefix}css/tokens.css?v=62">
-  <link rel="stylesheet" href="${assetPrefix}style.css?v=62">
+  <link rel="stylesheet" href="${assetPrefix}dist/app.min.css?v=68">
 ${schemas.map((s) => `  <script type="application/ld+json">${s}</script>`).join('\n')}`;
 }
 
@@ -697,8 +695,8 @@ function renderLightweightPage(p, relatedList) {
     schemas: [appSchema, faqSchema, bcSchema],
     assetPrefix: prefix
   })}
-  <script defer src="${prefix}js/seo-widget.js?v=61"></script>
-  <script defer src="${prefix}js/telemetry.js?v=56"></script>
+  <script defer src="${prefix}dist/seo-widget.min.js?v=68"></script>
+  <script defer src="${prefix}dist/lazy-loader.min.js?v=68"></script>
 </head>
 <body class="light-theme" data-seo-slug="${p.slug}" data-seo-tool="${p.toolId}">
   <div class="app-container">
@@ -844,18 +842,10 @@ function renderFullMountToolPage(tool, isTe, relatedList) {
     schemas: [appSchema, faqSchema, bcSchema],
     assetPrefix: prefix
   })}
-  <script defer src="${prefix}js/rates.config.js?v=44"></script>
-  <script defer src="${prefix}js/calculator-registry.js?v=55"></script>
-  <script defer src="${prefix}js/icons.js?v=44"></script>
-  <script defer src="${prefix}app.js?v=61"></script>
-  <script defer src="${prefix}js/core.js?v=61"></script>
-  <script defer src="${prefix}js/exports.js?v=60"></script>
-  <script defer src="${prefix}js/agri-tools.js?v=44"></script>
-  <script defer src="${prefix}js/extra-tools.js?v=55"></script>
-  <script defer src="${prefix}js/price-compare.js?v=44"></script>
-  <script defer src="${prefix}js/calc-shell.js?v=61"></script>
-  <script defer src="${prefix}js/seo-widget.js?v=61"></script>
-  <script defer src="${prefix}js/telemetry.js?v=56"></script>
+  <script defer src="${prefix}dist/core-bundle.min.js?v=68"></script>
+  <script defer src="${prefix}dist/app-core.min.js?v=68"></script>
+  <script defer src="${prefix}dist/ui-bundle.min.js?v=68"></script>
+  <script defer src="${prefix}dist/seo-widget.min.js?v=68"></script>
 </head>
 <body class="light-theme" data-seo-standalone="1" data-seo-slug="${slugPath}" data-seo-tool="${tool.id}">
   <div class="app-container">
@@ -936,8 +926,8 @@ function renderCategoryHubPage(cat, useDirSlug = false) {
     schemas: [collectionSchema, bcSchema],
     assetPrefix
   })}
-  <script defer src="${assetPrefix}js/seo-widget.js?v=61"></script>
-  <script defer src="${assetPrefix}js/telemetry.js?v=56"></script>
+  <script defer src="${assetPrefix}dist/seo-widget.min.js?v=68"></script>
+  <script defer src="${assetPrefix}dist/lazy-loader.min.js?v=68"></script>
 </head>
 <body class="light-theme" data-seo-slug="${slug}" data-seo-tool="calc">
   <div class="app-container">
@@ -996,8 +986,8 @@ function renderAllCalculatorsDirectoryPage() {
     schemas: [listSchema, bcSchema],
     assetPrefix: ''
   })}
-  <script defer src="js/seo-widget.js?v=61"></script>
-  <script defer src="js/telemetry.js?v=56"></script>
+  <script defer src="dist/seo-widget.min.js?v=68"></script>
+  <script defer src="dist/lazy-loader.min.js?v=68"></script>
 </head>
 <body class="light-theme" data-seo-slug="calculators" data-seo-tool="calc">
   <div class="app-container">
@@ -1076,8 +1066,8 @@ function renderTrustPage(tp) {
     schemas: [webSchema, bcSchema],
     assetPrefix: ''
   })}
-  <script defer src="js/seo-widget.js?v=61"></script>
-  <script defer src="js/telemetry.js?v=56"></script>
+  <script defer src="dist/seo-widget.min.js?v=68"></script>
+  <script defer src="dist/lazy-loader.min.js?v=68"></script>
 </head>
 <body class="light-theme" data-seo-slug="${tp.slug}" data-seo-tool="calc">
   <div class="app-container">
@@ -1153,8 +1143,8 @@ function renderNewsIndexPage(filterCat = null) {
     schemas: [colSchema, bcSchema],
     assetPrefix
   })}
-  <script defer src="${assetPrefix}js/seo-widget.js?v=61"></script>
-  <script defer src="${assetPrefix}js/telemetry.js?v=56"></script>
+  <script defer src="${assetPrefix}dist/seo-widget.min.js?v=68"></script>
+  <script defer src="${assetPrefix}dist/lazy-loader.min.js?v=68"></script>
 </head>
 <body class="light-theme" data-seo-slug="${slug}" data-seo-tool="calc">
   <div class="app-container">
@@ -1218,8 +1208,8 @@ function renderNewsArticlePage(art) {
     ogType: 'article',
     extraMeta: `<meta property="article:published_time" content="${esc(art.datePublished)}">\n  <meta property="article:modified_time" content="${esc(art.dateModified)}">`
   })}
-  <script defer src="${assetPrefix}js/seo-widget.js?v=61"></script>
-  <script defer src="${assetPrefix}js/telemetry.js?v=56"></script>
+  <script defer src="${assetPrefix}dist/seo-widget.min.js?v=68"></script>
+  <script defer src="${assetPrefix}dist/lazy-loader.min.js?v=68"></script>
 </head>
 <body class="light-theme" data-seo-slug="${slug}" data-seo-tool="calc">
   <div class="app-container">
@@ -1279,8 +1269,8 @@ function renderGuideArticlePage(g) {
     schemas: [articleSchema, bcSchema],
     assetPrefix: ''
   })}
-  <script defer src="js/seo-widget.js?v=61"></script>
-  <script defer src="js/telemetry.js?v=56"></script>
+  <script defer src="dist/seo-widget.min.js?v=68"></script>
+  <script defer src="dist/lazy-loader.min.js?v=68"></script>
 </head>
 <body class="light-theme" data-seo-slug="${g.slug}" data-seo-tool="vaddi">
   <div class="app-container">

@@ -1,6 +1,6 @@
 # Node & IDE
 node_modules/
-dist/
+/dist/
 .vscode/
 .idea/
 .netlify/

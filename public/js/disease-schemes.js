@@ -88,13 +88,13 @@
     },
     {
       id: 'rythu-bharosa',
-      name: 'Telangana Rythu Bharosa / Rythu Bandhu',
+      name: 'Telangana Rythu Bharosa',
       level: 'State (Telangana)',
-      benefit: 'Investment support per acre per season (check current TG Agri Dept circular)',
-      portal: 'https://dharani.telangana.gov.in',
+      benefit: '₹12,000 / acre / year (₹6,000 Vanakalam + ₹6,000 Yasangi via DBT)',
+      portal: 'https://rythubharosa.telangana.gov.in',
       check: (f) => f.state === 'Telangana' && (f.ownsLand || f.isTenantWithCard),
-      reasonOk: 'Telangana agricultural landholders / verified RoFR & eligible farmers qualify via Dharani / AEO.',
-      reasonNo: 'Specific to Telangana State agricultural cultivators.'
+      reasonOk: 'Telangana agricultural landholders with valid Bhu Bharati / revenue pattadar passbooks (and eligible RoFR/verified cultivators) qualify via AEO / Rythu Vedika.',
+      reasonNo: 'Specific to Telangana State cultivable agricultural landholders.'
     },
     {
       id: 'pmfby',
@@ -148,7 +148,14 @@
     container.innerHTML = `
       <div class="platform-hero">
         <h2>🍃 ${isTe ? 'పంట రోగాల సమాచారం & చిత్ర ఆధారిత మార్గదర్శనం' : 'Crop Disease Guide & Image-Based Guidance'}</h2>
-        <p>${isTe ? 'పంట ఆకుల ఫోటో అప్‌లోడ్ చేయండి లేదా లక్షణాలను ఎంచుకుని ICAR/PJTSAU సూచనలు చూడండి.' : 'Upload a leaf/crop photo for AI vision guidance (when AI Vision is enabled) or match symptoms offline using ICAR/PJTSAU advisories.'}</p>
+        <p>${isTe ? 'పంట ఆకుల ఫోటో అప్‌లోడ్ చేయండి లేదా లక్షణాలను ఎంచుకుని ICAR/PJTSAU సూచనలు చూడండి.' : 'Upload a leaf/crop photo for AI vision suggestions (when AI Vision is enabled) or match symptoms offline using verified ICAR/PJTSAU advisories.'}</p>
+      </div>
+
+      <div class="weather-advisory-box" style="margin-bottom:0.85rem; border-color:var(--info-border); background:var(--info-bg); color:var(--info-fg);">
+        ℹ️ <strong>${isTe ? 'ముఖ్య గమనిక (Verified vs AI):' : 'Guidance Notice (Verified vs AI):'}</strong>
+        ${isTe
+          ? 'దిగువ సూచికలోని సమాచారం ధృవీకరించబడిన ICAR / PJTSAU సూచనలు. AI ఫోటో సూచనలు కేవలం ప్రాథమిక మార్గదర్శకం మాత్రమే — నిర్ధారించిన ఫలితం కాదు. పిచికారీ చేసే ముందు స్థానిక AEO లేదా KVK నిపుణులను సంప్రదించండి.'
+          : 'Entries in the ICAR / PJTSAU Reference below are verified extension guidelines. Any AI photo/symptom output is an advisory suggestion only — NOT a confirmed lab diagnosis. Always verify with your village AEO or KVK specialist before spraying.'}
       </div>
 
       <div class="platform-card">
@@ -271,7 +278,13 @@
         const data = await res.json();
         if (res.ok && data.ok) {
           box.innerHTML = `
-            <div class="source-badge-strip"><span><strong>Source:</strong> ${global.escapeHtml(data.source)}</span><span class="status-pill live">AI Vision</span></div>
+            <div class="source-badge-strip">
+              <span><strong>${isTe ? 'మూలం:' : 'Source:'}</strong> ${global.escapeHtml(data.source)}</span>
+              <span class="status-badge status-reference">🤖 ${isTe ? 'AI సూచన (నిర్ధారణ కాదు)' : 'AI Suggestion (Not Confirmed Diagnosis)'}</span>
+            </div>
+            <div class="weather-advisory-box" style="border-color:var(--warn-border); background:var(--warn-bg); color:var(--warn-fg); margin-bottom:0.5rem;">
+              ⚠️ ${isTe ? 'ఇది AI ప్రాథమిక సూచన మాత్రమే. మందు పిచికారీ చేసే ముందు స్థానిక AEO / KVK తో నిర్ధారించుకోండి.' : 'Advisory only — AI suggestions are probabilistic and NOT a confirmed diagnosis. Confirm with your local AEO/KVK before spraying.'}
+            </div>
             <div class="weather-advisory-box">${global.escapeHtml(data.advice).replace(/\n/g, '<br>')}</div>
           `;
           return;

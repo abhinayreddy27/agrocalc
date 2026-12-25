@@ -62,7 +62,7 @@ for (const slug of seoSlugs) {
   assert.ok(/[\u0C00-\u0C7F]/.test(doc.body.textContent), `${slug} missing Telugu content`);
   assert.ok(doc.querySelector('meta[name="google-site-verification"]'), `${slug} missing google-site-verification meta`);
   assert.ok(doc.querySelector('meta[property="og:title"]'), `${slug} missing Open Graph title`);
-  assert.ok(doc.querySelector('script[src*="telemetry.js"]'), `${slug} missing telemetry loader`);
+  assert.ok(doc.querySelector('script[src*="telemetry.js"], script[src*="lazy-loader"]'), `${slug} missing telemetry loader`);
   assert.ok(doc.querySelector('a[href^="./?tool="]'), `${slug} missing deep link back to full SPA calculator`);
   assert.ok(doc.querySelector('a[href="./index.html"]'), `${slug} missing link to index.html`);
 

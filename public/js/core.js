@@ -222,7 +222,19 @@
     'tool-house-tax', 'tool-land-partition', 'tool-agri-loan', 'tool-gold', 'tool-gold-exchange',
     'tool-gold-chit', 'tool-gold-loan', 'tool-chit', 'tool-post-office', 'tool-ssy', 'tool-gst',
     'tool-loan', 'tool-flat-loan', 'tool-mudra', 'tool-car-loan', 'tool-fd', 'tool-bank-rd',
-    'tool-salary', 'tool-power', 'tool-solar', 'tool-water-bill', 'tool-sip'
+    'tool-salary', 'tool-power', 'tool-solar', 'tool-water-bill', 'tool-sip',
+    'tool-income-tax', 'tool-ppf', 'tool-epf', 'tool-nps', 'tool-lumpsum', 'tool-stepup-sip',
+    'tool-swp', 'tool-hra', 'tool-gratuity', 'tool-sgb-gold', 'tool-break-even', 'tool-loan-compare',
+    'tool-compound', 'tool-cagr', 'tool-roi', 'tool-rythu-bharosa', 'tool-pmfby-insurance',
+    'tool-kusum-pump', 'tool-fertilizer', 'tool-spray', 'tool-seed-rate', 'tool-irrigation',
+    'tool-crop-profit', 'tool-paddy', 'tool-kata', 'tool-mirchi', 'tool-cotton',
+    'tool-bmi', 'tool-calorie', 'tool-health'
+  ]);
+  const HEALTH_DISCLAIMER_TOOLS = new Set(['tool-bmi', 'tool-calorie', 'tool-health']);
+  const AGRI_DISCLAIMER_TOOLS = new Set([
+    'tool-fertilizer', 'tool-spray', 'tool-seed-rate', 'tool-irrigation', 'tool-crop-profit',
+    'tool-paddy', 'tool-kata', 'tool-mirchi', 'tool-cotton', 'tool-drip', 'tool-rythu-bharosa',
+    'tool-pmfby-insurance', 'tool-kusum-pump', 'tool-agri-loan'
   ]);
 
   const TOOL_KEYWORDS = {
@@ -462,9 +474,19 @@
     if (INDICATIVE_DISCLAIMER_TOOLS.has(toolId) && !cardTarget.querySelector('.indicative-disclaimer-box')) {
       const disc = document.createElement('div');
       disc.className = 'indicative-disclaimer-box';
-      disc.textContent = isTe
-        ? '⚠️ ఇది కేవలం అంచనా మాత్రమే. తుది నిర్ణయం తీసుకునే ముందు మీ బ్యాంక్ / మీసేవ / సంబంధిత శాఖలో నిర్ధారించుకోండి.'
-        : '⚠️ Indicative only. Confirm with your bank / MeeSeva / department before acting.';
+      if (HEALTH_DISCLAIMER_TOOLS.has(toolId)) {
+        disc.textContent = isTe
+          ? '⚠️ ఆరోగ్య సమాచారం మాత్రమే — ఇది వైద్య సలహా కాదు. చికిత్స కోసం వైద్యుడిని సంప్రదించండి.'
+          : '⚠️ Informational estimate only — not medical advice. Consult a qualified physician for health decisions.';
+      } else if (AGRI_DISCLAIMER_TOOLS.has(toolId)) {
+        disc.textContent = isTe
+          ? '⚠️ అంచనా సూచన మాత్రమే. పంట మోతాదు, తేమ లేదా పథకం వివరాలను మీ AEO / KVK / మార్కెట్ యార్డ్‌తో నిర్ధారించుకోండి.'
+          : '⚠️ Reference estimate only. Confirm dosages, moisture norms, and scheme slabs with your local AEO, KVK, or official portal.';
+      } else {
+        disc.textContent = isTe
+          ? '⚠️ ఇది కేవలం అంచనా మాత్రమే. తుది నిర్ణయం తీసుకునే ముందు మీ బ్యాంక్ / మీసేవ / సంబంధిత శాఖలో నిర్ధారించుకోండి.'
+          : '⚠️ Indicative only. Confirm final rates, taxes, and terms with your bank, CA, or official government portal before acting.';
+      }
       cardTarget.appendChild(disc);
     }
 
@@ -607,8 +629,11 @@
           global.AgroLegacy?.shareWhatsApp?.(collectActiveResultText(container));
         }
       };
-      bar.querySelector('[data-save-to-farm]')?.addEventListener('click', () => {
+      bar.querySelector('[data-save-to-farm]')?.addEventListener('click', async () => {
         if (moreMenu) moreMenu.style.display = 'none';
+        if (!global.AgroFarmManager && global.AgroLazy?.load) {
+          await global.AgroLazy.load('farmManager').catch(() => {});
+        }
         const heroValText = container.querySelector('.res-hero-main, .output-hero-val')?.textContent || '0';
         const numMatch = heroValText.replace(/,/g, '').match(/\d+(?:\.\d+)?/);
         const amt = numMatch ? Math.round(Number(numMatch[0])) : 0;
@@ -623,8 +648,16 @@
           global.AgroLegacy?.showToast?.(isTe ? '⚠️ మొదట విలువను లెక్కించండి' : '⚠️ Run a calculation first before saving to My Farm');
         }
       });
-      bar.querySelector('[data-export-pdf]').onclick = () => { if (dlMenu) dlMenu.style.display = 'none'; global.AgroExports?.exportActiveToolPDF(); };
-      bar.querySelector('[data-export-excel]').onclick = () => { if (dlMenu) dlMenu.style.display = 'none'; global.AgroExports?.exportActiveToolExcel(); };
+      bar.querySelector('[data-export-pdf]').onclick = async () => {
+        if (dlMenu) dlMenu.style.display = 'none';
+        if (!global.AgroExports && global.AgroLazy?.ensureExports) await global.AgroLazy.ensureExports().catch(() => {});
+        global.AgroExports?.exportActiveToolPDF();
+      };
+      bar.querySelector('[data-export-excel]').onclick = async () => {
+        if (dlMenu) dlMenu.style.display = 'none';
+        if (!global.AgroExports && global.AgroLazy?.ensureExports) await global.AgroLazy.ensureExports().catch(() => {});
+        global.AgroExports?.exportActiveToolExcel();
+      };
       bar.querySelector('[data-export-print]').onclick = () => { if (dlMenu) dlMenu.style.display = 'none'; window.print(); };
       bar.querySelector('[data-tool-feedback]').onclick = () => {
         if (moreMenu) moreMenu.style.display = 'none';

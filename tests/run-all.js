@@ -10,7 +10,8 @@ const tests = [
   path.join(__dirname, 'edge-cases.test.js'),
   path.join(__dirname, 'security.test.js'),
   path.join(__dirname, 'seo-and-farm.test.js'),
-  path.join(__dirname, 'v4-qa.test.js')
+  path.join(__dirname, 'v4-qa.test.js'),
+  path.join(__dirname, 'v4-validation.test.js')
 ];
 
 for (const t of tests) {

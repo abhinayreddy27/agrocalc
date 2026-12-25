@@ -308,7 +308,19 @@
         const out = pass ? await encryptBackupBundle(base, pass) : base;
         const jsonStr = JSON.stringify(out, null, 2);
         const blob = new Blob([jsonStr], { type: 'application/json' });
-        global.AgroExports?.triggerDownload?.(blob, `agrocalc_backup_${new Date().toISOString().slice(0, 10)}.agrocalc.json`);
+        const dlName = `agrocalc_backup_${new Date().toISOString().slice(0, 10)}.agrocalc.json`;
+        if (global.AgroExports?.triggerDownload) {
+          global.AgroExports.triggerDownload(blob, dlName);
+        } else {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = dlName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
         global.localStorage?.setItem(BACKUP_META_KEY, JSON.stringify({ at: new Date().toISOString(), encrypted: Boolean(pass) }));
         global.AgroLegacy?.showToast?.(te ? '✓ బ్యాకప్ డౌన్‌లోడ్ పూర్తయింది!' : '✓ Backup exported successfully!');
         openBackupModal();

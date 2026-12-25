@@ -8,6 +8,21 @@ function jsonRes(body: unknown, status = 200, cacheSec = 600) {
   });
 }
 
+async function fetchWithRetry(url: string, timeoutMs = 8000, retries = 1): Promise<Response> {
+  let lastErr: unknown = null;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+      if (res.status >= 500 && i < retries) continue;
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (i >= retries) throw lastErr;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Weather fetch failed");
+}
+
 function buildAgriAdvisory(rainMm: number, rainProbPct: number, windKmh: number, tempMax: number, humidity: number) {
   const alerts: string[] = [];
   if (rainMm >= 35) {
@@ -56,12 +71,15 @@ export const onRequestGet = async (context: { request: Request }) => {
 
   try {
     let location: { name: string; district: string; state: string; country: string; lat: number; lon: number };
-    if (latParam && lonParam && Number.isFinite(Number(latParam)) && Number.isFinite(Number(lonParam))) {
-      location = { name: query || "Selected Coordinates", district: "", state: "India", country: "India", lat: Number(latParam), lon: Number(lonParam) };
+    const latNum = latParam !== null ? Number(latParam) : NaN;
+    const lonNum = lonParam !== null ? Number(lonParam) : NaN;
+    if (latParam && lonParam && Number.isFinite(latNum) && Number.isFinite(lonNum) && Math.abs(latNum) <= 90 && Math.abs(lonNum) <= 180) {
+      location = { name: query || "Selected Coordinates", district: "", state: "India", country: "India", lat: latNum, lon: lonNum };
     } else {
-      const gRes = await fetch(
+      const gRes = await fetchWithRetry(
         `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=en&format=json&countryCode=IN`,
-        { signal: AbortSignal.timeout(9000) }
+        8000,
+        1
       );
       if (!gRes.ok) throw new Error(`Geocoding HTTP ${gRes.status}`);
       const gData = (await gRes.json()) as { results?: Array<Record<string, unknown>> };
@@ -84,7 +102,7 @@ export const onRequestGet = async (context: { request: Request }) => {
       `&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,wind_speed_10m,wind_direction_10m,weather_code` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset` +
       `&timezone=Asia%2FKolkata&forecast_days=7`;
-    const wRes = await fetch(wUrl, { signal: AbortSignal.timeout(9000) });
+    const wRes = await fetchWithRetry(wUrl, 8500, 1);
     if (!wRes.ok) throw new Error(`Open-Meteo HTTP ${wRes.status}`);
     const wData = (await wRes.json()) as { current?: Record<string, number>; daily?: Record<string, unknown[]> };
 

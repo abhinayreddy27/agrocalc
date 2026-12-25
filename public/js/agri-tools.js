@@ -180,10 +180,10 @@
           <div class="res-hero-sub">${acres.toFixed(2)} Acres • Adjusted @ ${germ}% Germination • Est. Cost ₹${Math.round(totalCost).toLocaleString('en-IN')}</div>
         </div>
         <div class="breakdown-table-card">
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Adjusted Seed / Acre</span><span class="breakdown-row-val">${adjPerAcre.toFixed(2)} kg</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Total Seed Quantity</span><span class="breakdown-row-val">${totalKg.toFixed(2)} kg</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Seed Treatment Chemical (~2.5g/kg)</span><span class="breakdown-row-val">${Math.round(treatmentGm)} grams</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Estimated Seed Cost</span><span class="breakdown-row-val">₹${Math.round(totalCost).toLocaleString('en-IN')}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'ఎకరాకు విత్తన మోతాదు' : 'Adjusted Seed / Acre'}</span><span class="breakdown-row-val">${adjPerAcre.toFixed(2)} kg</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'మొత్తం విత్తన పరిమాణం' : 'Total Seed Quantity'}</span><span class="breakdown-row-val">${totalKg.toFixed(2)} kg</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'విత్తన శుద్ధి మందు (~2.5g/kg)' : 'Seed Treatment Chemical (~2.5g/kg)'}</span><span class="breakdown-row-val">${Math.round(treatmentGm)} grams</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'అంచనా విత్తన ఖర్చు' : 'Estimated Seed Cost'}</span><span class="breakdown-row-val">₹${Math.round(totalCost).toLocaleString('en-IN')}</span></div>
         </div>
         <div class="tool-action-trio">
           <button type="button" class="btn-action-save" id="sr-save">💾 ${isTe ? 'సేవ్' : 'Save Record'}</button>
@@ -275,10 +275,10 @@
           <div class="res-hero-sub">Pump Run Time: ${pumpHrsDay.toFixed(2)} hrs/day • Water Saved vs Flood: ${waterSavedPct.toFixed(0)}%</div>
         </div>
         <div class="breakdown-table-card">
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Net Crop Water Depth</span><span class="breakdown-row-val">${netMmDay.toFixed(2)} mm/day</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Daily Gross Water Volume</span><span class="breakdown-row-val">${Math.round(grossLitersDay).toLocaleString('en-IN')} Liters</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Weekly Irrigation Volume</span><span class="breakdown-row-val">${(weeklyLiters / 1000).toFixed(1)} kL</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Daily Bore/Motor Run Time</span><span class="breakdown-row-val">${pumpHrsDay.toFixed(2)} hours</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'నికర పంట నీటి లోతు' : 'Net Crop Water Depth'}</span><span class="breakdown-row-val">${netMmDay.toFixed(2)} mm/day</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'రోజువారీ మొత్తం నీరు' : 'Daily Gross Water Volume'}</span><span class="breakdown-row-val">${Math.round(grossLitersDay).toLocaleString('en-IN')} ${isTe ? 'లీటర్లు' : 'Liters'}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'వారపు నీటి పరిమాణం' : 'Weekly Irrigation Volume'}</span><span class="breakdown-row-val">${(weeklyLiters / 1000).toFixed(1)} kL</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'రోజువారీ బోరు/మోటార్ సమయం' : 'Daily Bore/Motor Run Time'}</span><span class="breakdown-row-val">${pumpHrsDay.toFixed(2)} ${isTe ? 'గంటలు' : 'hours'}</span></div>
         </div>
         <div class="tool-action-trio">
           <button type="button" class="btn-action-save" id="ir-save">💾 ${isTe ? 'సేవ్' : 'Save Record'}</button>
@@ -340,10 +340,10 @@
           <div class="res-hero-sub">${netProfit >= 0 ? 'Net Profit' : 'Net Loss'} • ROI: ${roi.toFixed(1)}% • ₹${Math.round(netProfit / ac).toLocaleString('en-IN')} / Acre</div>
         </div>
         <div class="breakdown-table-card">
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Gross Crop Revenue</span><span class="breakdown-row-val">₹${Math.round(grossRev).toLocaleString('en-IN')}</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Total Input Cost</span><span class="breakdown-row-val">₹${Math.round(totalCost).toLocaleString('en-IN')}</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Break-Even Mandi Price</span><span class="breakdown-row-val">₹${Math.round(breakEvenPrice).toLocaleString('en-IN')} / Qtl</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Break-Even Yield</span><span class="breakdown-row-val">${breakEvenYield.toFixed(2)} Quintals</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'మొత్తం పంట ఆదాయం' : 'Gross Crop Revenue'}</span><span class="breakdown-row-val">₹${Math.round(grossRev).toLocaleString('en-IN')}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'మొత్తం సాగు పెట్టుబడి' : 'Total Input Cost'}</span><span class="breakdown-row-val">₹${Math.round(totalCost).toLocaleString('en-IN')}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'బ్రేక్-ఈవెన్ మండి ధర' : 'Break-Even Mandi Price'}</span><span class="breakdown-row-val">₹${Math.round(breakEvenPrice).toLocaleString('en-IN')} / Qtl</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'బ్రేక్-ఈవెన్ దిగుబడి' : 'Break-Even Yield'}</span><span class="breakdown-row-val">${breakEvenYield.toFixed(2)} ${isTe ? 'క్వింటాళ్లు' : 'Quintals'}</span></div>
         </div>
         <div class="tool-action-trio">
           <button type="button" class="btn-action-save" id="cp-save">💾 ${isTe ? 'సేవ్' : 'Save Record'}</button>
@@ -416,9 +416,9 @@
           <div class="res-hero-sub">${Math.round(perAcre).toLocaleString('en-IN')} plants/acre • Includes +${gap}% gap buffer</div>
         </div>
         <div class="breakdown-table-card">
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Plants per Acre (Exact)</span><span class="breakdown-row-val">${Math.round(perAcre).toLocaleString('en-IN')}</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Total Plants (${ac} Acres)</span><span class="breakdown-row-val">${Math.round(totalExact).toLocaleString('en-IN')}</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Total Seedlings w/ ${gap}% Buffer</span><span class="breakdown-row-val">${Math.round(totalWithGap).toLocaleString('en-IN')}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'ఎకరాకు మొక్కలు (ఖచ్చితం)' : 'Plants per Acre (Exact)'}</span><span class="breakdown-row-val">${Math.round(perAcre).toLocaleString('en-IN')}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? `మొత్తం మొక్కలు (${ac} ఎకరాలు)` : `Total Plants (${ac} Acres)`}</span><span class="breakdown-row-val">${Math.round(totalExact).toLocaleString('en-IN')}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? `+${gap}% గ్యాప్ బఫర్‌తో మొత్తం` : `Total Seedlings w/ ${gap}% Buffer`}</span><span class="breakdown-row-val">${Math.round(totalWithGap).toLocaleString('en-IN')}</span></div>
         </div>
         <div class="tool-action-trio">
           <button type="button" class="btn-action-save" id="pp-save">💾 ${isTe ? 'సేవ్' : 'Save Record'}</button>
@@ -476,9 +476,9 @@
           <div class="res-hero-sub">Machinery: ₹${Math.round(machCost).toLocaleString('en-IN')} • Labour: ₹${Math.round(labCost).toLocaleString('en-IN')} • ₹${Math.round(total / ac).toLocaleString('en-IN')}/Acre</div>
         </div>
         <div class="breakdown-table-card">
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Machinery & Rental Total</span><span class="breakdown-row-val">₹${Math.round(machCost).toLocaleString('en-IN')}</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Farm Labour Wages Total</span><span class="breakdown-row-val">₹${Math.round(labCost).toLocaleString('en-IN')}</span></div>
-          <div class="breakdown-table-row"><span class="breakdown-row-label">Per Acre Expense</span><span class="breakdown-row-val">₹${Math.round(total / ac).toLocaleString('en-IN')} / Acre</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'యంత్రాలు & అద్దె మొత్తం' : 'Machinery & Rental Total'}</span><span class="breakdown-row-val">₹${Math.round(machCost).toLocaleString('en-IN')}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'మొత్తం కూలీల వేతనాలు' : 'Farm Labour Wages Total'}</span><span class="breakdown-row-val">₹${Math.round(labCost).toLocaleString('en-IN')}</span></div>
+          <div class="breakdown-table-row"><span class="breakdown-row-label">${isTe ? 'ఎకరాకు సగటు ఖర్చు' : 'Per Acre Expense'}</span><span class="breakdown-row-val">₹${Math.round(total / ac).toLocaleString('en-IN')} / ${isTe ? 'ఎకరం' : 'Acre'}</span></div>
         </div>
         <div class="tool-action-trio">
           <button type="button" class="btn-action-save" id="ml-save">💾 ${isTe ? 'సేవ్' : 'Save Record'}</button>
@@ -534,6 +534,7 @@
   }
 
   global.AgroAgriTools = {
+    __fullLoaded: true,
     NEW_AGRI_CARDS,
     initAgriTools: function () {
       wrapRenderToolContent();
@@ -542,4 +543,7 @@
       if (langBtn) langBtn.addEventListener('click', () => setTimeout(injectAgriCards, 30));
     }
   };
+  if (typeof document !== 'undefined' && document.readyState !== 'loading') {
+    global.AgroAgriTools.initAgriTools();
+  }
 })(window);
